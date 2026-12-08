@@ -497,7 +497,7 @@
                             </div>
                             <div class="landing-cta-actions" data-anime-stagger>
                                 <a href="{{ route('login') }}" class="landing-pill landing-pill-white">Buka logbook <span class="landing-pill-icon" aria-hidden="true"><i data-lucide="arrow-right" class="w-4 h-4"></i></span></a>
-                                <a href="{{ route('peserta.absensi') }}" class="landing-pill landing-pill-ghost"><i data-lucide="calendar-check" class="w-4 h-4" aria-hidden="true"></i> Absensi sekarang</a>
+                                <a href="{{ route('login') }}" class="landing-pill landing-pill-ghost"><i data-lucide="book-open" class="w-4 h-4" aria-hidden="true"></i> Lihat laporan harian</a>
                                 <small>Akses sesuai peran akun yang diberikan admin.</small>
                             </div>
                         </div>

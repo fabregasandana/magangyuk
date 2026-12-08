@@ -36,46 +36,45 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::middleware(['auth', 'role:peserta'])->name('peserta.')->group(function () {
     Route::get('/dashboard', [PesertaPageController::class, 'dashboard'])->name('dashboard');
 
-    Route::get('/absen', [PesertaPageController::class, 'absensi'])->name('absensi');
-    Route::post('/absen', [PesertaPageController::class, 'storeAbsen'])->name('absen.store');
+    Route::post('/profil/password', [PesertaPageController::class, 'gantiPassword'])->name('password.update');
 
     Route::get('/riwayat', [PesertaPageController::class, 'riwayat'])->name('riwayat');
+    Route::get('/laporan-harian', [PesertaPageController::class, 'laporanHarian'])->name('laporan-harian');
     Route::get('/grafik', [PesertaPageController::class, 'grafik'])->name('grafik');
     Route::get('/penilaian', [PesertaPageController::class, 'penilaian'])->name('penilaian');
 
-    Route::get('/laporan', [PesertaPageController::class, 'laporan'])->name('laporan');
-    Route::post('/laporan', [PesertaPageController::class, 'storeLaporan'])->name('laporan.store');
-
     Route::get('/sertifikat', [PesertaPageController::class, 'sertifikat'])->name('sertifikat');
-
-    Route::get('/izin', [PesertaPageController::class, 'izin'])->name('izin');
-    Route::post('/izin', [PesertaPageController::class, 'storeIzin'])->name('izin.store');
+    Route::get('/sertifikat/cetak', [PesertaPageController::class, 'cetakSertifikat'])->name('sertifikat.cetak');
 
     Route::get('/profil', [PesertaPageController::class, 'profil'])->name('profil');
 });
 
 /*
 |--------------------------------------------------------------------------
-| PEMBIMBING
+| PEMBIMBING & PENGUJI (dashboard bersama, menu sidebar berbeda)
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', 'role:pembimbing'])->name('pembimbing.')->group(function () {
+Route::middleware(['auth', 'role:pembimbing,penguji'])->name('pembimbing.')->group(function () {
     Route::get('/dashboardpembimbing', [PembimbingPageController::class, 'dashboard'])->name('dashboard');
     Route::get('/peserta', [PembimbingPageController::class, 'peserta'])->name('peserta');
     Route::get('/detailpeserta/{peserta?}', [PembimbingPageController::class, 'detailPeserta'])
         ->whereNumber('peserta')
         ->name('detailpeserta');
-    Route::get('/penilaianpeserta', [PembimbingPageController::class, 'penilaianPeserta'])->name('penilaianpeserta');
     Route::get('/logbook', [PembimbingPageController::class, 'logbook'])->name('logbook');
+    Route::get('/absensi', [PembimbingPageController::class, 'absensi'])->name('absensi');
     Route::get('/laporanbimbingan', [PembimbingPageController::class, 'laporanBimbingan'])->name('laporanbimbingan');
     Route::get('/profile', [PembimbingPageController::class, 'profile'])->name('profile');
 
-    Route::post('/penilaianpeserta', [PembimbingPageController::class, 'simpanPenilaian'])->name('penilaian.store');
-    Route::post('/logbook/review', [PembimbingPageController::class, 'reviewLogbook'])->name('logbook.review');
     Route::post('/laporan/review', [PembimbingPageController::class, 'reviewLaporan'])->name('laporan.review');
     Route::post('/izin/review', [PembimbingPageController::class, 'reviewIzin'])->name('izin.review');
     Route::post('/profile', [PembimbingPageController::class, 'simpanProfil'])->name('profile.update');
     Route::post('/profile/password', [PembimbingPageController::class, 'gantiPassword'])->name('password.update');
+
+    // Penilaian akhir hanya untuk penguji.
+    Route::middleware('role:penguji')->group(function () {
+        Route::get('/penilaianpeserta', [PembimbingPageController::class, 'penilaianPeserta'])->name('penilaianpeserta');
+        Route::post('/penilaianpeserta', [PembimbingPageController::class, 'simpanPenilaian'])->name('penilaian.store');
+    });
 });
 
 /*
@@ -86,7 +85,7 @@ Route::middleware(['auth', 'role:pembimbing'])->name('pembimbing.')->group(funct
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin', [AdminPageController::class, 'dashboard'])->name('admin.dashboard');
     Route::get('/manajemen', [AdminPageController::class, 'manajemenPeserta'])->name('admin.manajemen-peserta');
-    Route::get('/manajemenpembimbing', [AdminPageController::class, 'manajemenPembimbing'])->name('admin.manajemen-pembimbing');
+    Route::get('/manajemenpenilai', [AdminPageController::class, 'manajemenPenilai'])->name('admin.manajemen-penilai');
     Route::get('/monitoring', [AdminPageController::class, 'monitoring'])->name('admin.monitoring');
     Route::get('/kelolapenilaian', [AdminPageController::class, 'kelolaPenilaian'])->name('admin.kelola-penilaian');
     Route::get('/cms', [AdminPageController::class, 'cms'])->name('admin.cms');
@@ -102,13 +101,15 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
         Route::post('/admin/peserta/import', [AdminPageController::class, 'importPeserta'])->name('peserta.import');
         Route::post('/admin/peserta/export', [AdminPageController::class, 'exportPeserta'])->name('peserta.export');
 
-        // Pembimbing
-        Route::post('/admin/pembimbing/store', [AdminPageController::class, 'storePembimbing'])->name('pembimbing.store');
-        Route::post('/admin/pembimbing/update', [AdminPageController::class, 'updatePembimbing'])->name('pembimbing.update');
-        Route::post('/admin/pembimbing/toggle', [AdminPageController::class, 'togglePembimbing'])->name('pembimbing.toggle');
-        Route::post('/admin/pembimbing/delete', [AdminPageController::class, 'destroyPembimbing'])->name('pembimbing.delete');
+        // Penilai (pembimbing & penguji)
+        Route::post('/admin/penilai/store', [AdminPageController::class, 'storePenilai'])->name('penilai.store');
+        Route::post('/admin/penilai/update', [AdminPageController::class, 'updatePenilai'])->name('penilai.update');
+        Route::post('/admin/penilai/toggle', [AdminPageController::class, 'togglePenilai'])->name('penilai.toggle');
+        Route::post('/admin/penilai/delete', [AdminPageController::class, 'destroyPenilai'])->name('penilai.delete');
         Route::post('/admin/pembimbing/assign', [AdminPageController::class, 'assignPembimbing'])->name('pembimbing.assign');
         Route::post('/admin/pembimbing/unassign', [AdminPageController::class, 'unassignPembimbing'])->name('pembimbing.unassign');
+        Route::post('/admin/penguji/assign', [AdminPageController::class, 'assignPenguji'])->name('penguji.assign');
+        Route::post('/admin/penguji/unassign', [AdminPageController::class, 'unassignPenguji'])->name('penguji.unassign');
 
         // Monitoring
         Route::post('/admin/monitoring/export', [AdminPageController::class, 'exportLaporan'])->name('monitoring.export');

@@ -214,20 +214,20 @@ class AdminPageController extends Controller
     /** Matriks permission default (grup => daftar item). */
     private const PERMISSION_DEFAULT = [
         ['grup' => 'Dashboard', 'items' => [
-            ['label' => 'Lihat Dashboard Admin', 'admin' => true, 'pembimbing' => false, 'peserta' => false],
-            ['label' => 'Lihat Dashboard Pembimbing', 'admin' => true, 'pembimbing' => true, 'peserta' => false],
+            ['label' => 'Lihat Dashboard Admin', 'admin' => true, 'pembimbing' => false, 'penguji' => false, 'peserta' => false],
+            ['label' => 'Lihat Dashboard Pembimbing', 'admin' => true, 'pembimbing' => true, 'penguji' => true, 'peserta' => false],
         ]],
         ['grup' => 'Logbook', 'items' => [
-            ['label' => 'Isi logbook sendiri', 'admin' => false, 'pembimbing' => false, 'peserta' => true],
-            ['label' => 'Approve / Reject logbook', 'admin' => true, 'pembimbing' => true, 'peserta' => false],
+            ['label' => 'Isi logbook sendiri', 'admin' => false, 'pembimbing' => false, 'penguji' => false, 'peserta' => true],
+            ['label' => 'Approve / Reject logbook', 'admin' => true, 'pembimbing' => true, 'penguji' => false, 'peserta' => false],
         ]],
         ['grup' => 'Penilaian', 'items' => [
-            ['label' => 'Memberi penilaian', 'admin' => true, 'pembimbing' => true, 'peserta' => false],
-            ['label' => 'Atur bobot penilaian', 'admin' => true, 'pembimbing' => false, 'peserta' => false],
+            ['label' => 'Memberi penilaian akhir', 'admin' => true, 'pembimbing' => false, 'penguji' => true, 'peserta' => false],
+            ['label' => 'Atur bobot penilaian', 'admin' => true, 'pembimbing' => false, 'penguji' => false, 'peserta' => false],
         ]],
         ['grup' => 'Sistem', 'items' => [
-            ['label' => 'Manajemen periode & institusi', 'admin' => true, 'pembimbing' => false, 'peserta' => false],
-            ['label' => 'Pengaturan sistem & role', 'admin' => true, 'pembimbing' => false, 'peserta' => false],
+            ['label' => 'Manajemen periode & institusi', 'admin' => true, 'pembimbing' => false, 'penguji' => false, 'peserta' => false],
+            ['label' => 'Pengaturan sistem & role', 'admin' => true, 'pembimbing' => false, 'penguji' => false, 'peserta' => false],
         ]],
     ];
 
@@ -239,7 +239,11 @@ class AdminPageController extends Controller
         ],
         'pembimbing' => [
             'nama' => 'Pembimbing', 'initial' => 'P', 'gradient' => 'from-komdigi-blue to-komdigi-cerulean',
-            'deskripsi' => 'Membimbing, menilai, dan menyetujui logbook',
+            'deskripsi' => 'Membimbing dan menyetujui logbook peserta',
+        ],
+        'penguji' => [
+            'nama' => 'Penguji', 'initial' => 'U', 'gradient' => 'from-violet-500 to-purple-400',
+            'deskripsi' => 'Memberi penilaian akhir di penghujung periode magang',
         ],
         'peserta' => [
             'nama' => 'Peserta', 'initial' => 'S', 'gradient' => 'from-emerald-500 to-teal-400',
@@ -249,7 +253,7 @@ class AdminPageController extends Controller
 
     private const NOTIF_KEY = [
         'notif_logbook' => ['label' => 'Logbook Pending', 'deskripsi' => 'Pengingat jika logbook menunggu > 3 hari'],
-        'notif_penilaian' => ['label' => 'Penilaian Baru', 'deskripsi' => 'Notifikasi saat pembimbing memberi nilai'],
+        'notif_penilaian' => ['label' => 'Penilaian Baru', 'deskripsi' => 'Notifikasi saat penguji memberi nilai akhir'],
         'notif_izin' => ['label' => 'Pengajuan Izin', 'deskripsi' => 'Notifikasi pengajuan izin / sakit peserta'],
         'notif_ringkasan' => ['label' => 'Email Ringkasan Mingguan', 'deskripsi' => 'Dikirim setiap Senin pagi'],
     ];
@@ -268,6 +272,9 @@ class AdminPageController extends Controller
 
     /** Cache rekap peserta per-request agar halaman tidak query berulang. */
     private ?array $rekapCache = null;
+
+    /** @var array{0: array, 1: array}|null hasil periodeMaster() per request */
+    private ?array $periodeMasterCache = null;
 
     /** Cache periode aktif per-request (periodeAktif() dipanggil berkali-kali). */
     private ?Periode $periodeCache = null;
@@ -320,38 +327,50 @@ class AdminPageController extends Controller
             'peserta' => $rekap,
             'institusiOptions' => $this->opsiInstitusi(),
             'pembimbingOptions' => $this->opsiPembimbing(),
-            'periodeOptions' => $this->opsiPeriode(),
+            'bidangOptions' => $this->opsiBidang(),
+            'periodeOptions' => $this->periodeMaster()[0],
             'pagination' => $this->paginationMeta(count($rekap), count($rekap)),
             'periodeProgress' => $this->periodeAktif()?->progress ?? 0,
         ]);
     }
 
-    public function manajemenPembimbing()
+    /**
+     * Manajemen Penilai: satu halaman dua tab (Pembimbing & Penguji).
+     * Penguji adalah role yang memberikan penilaian akhir; pembimbing
+     * tetap membimbing (logbook/izin/laporan).
+     */
+    public function manajemenPenilai()
     {
-        $pembimbing = User::where('role', User::ROLE_PEMBIMBING)
-            ->with(['dataDiri', 'pesertaBimbingan.user', 'pesertaBimbingan.institusiRel'])
+        $penilai = User::whereIn('role', [User::ROLE_PEMBIMBING, User::ROLE_PENGUJI])
+            ->with([
+                'dataDiri',
+                'pesertaBimbingan.user',
+                'pesertaBimbingan.institusiRel',
+                'pesertaUjian.user',
+                'pesertaUjian.institusiRel',
+            ])
             ->orderBy('nama_lengkap')
             ->get();
 
-        // Rata-rata skor yang diberikan tiap pembimbing (satu query tergrup).
-        $rataSkor = Penilaian::whereNotNull('pembimbing_id')
-            ->selectRaw('pembimbing_id, AVG(total_skor) as rata')
-            ->groupBy('pembimbing_id')
-            ->pluck('rata', 'pembimbing_id');
+        // Rata-rata skor yang diberikan tiap penilai (satu query tergrup).
+        $rataSkor = Penilaian::whereNotNull('penilai_id')
+            ->selectRaw('penilai_id, AVG(total_skor) as rata')
+            ->groupBy('penilai_id')
+            ->pluck('rata', 'penilai_id');
 
         $maks = (int) Pengaturan::ambil('maks_peserta_per_pembimbing', 8);
         $semuaPeserta = DataMagang::with(['user:id,nama_lengkap', 'institusiRel:id,kode,singkat'])
             ->whereHas('user', fn ($q) => $q->where('role', User::ROLE_PESERTA))
             ->orderBy('id_kode')
-            ->get(['id', 'id_kode', 'user_id', 'institusi_id', 'institusi']);
+            ->get(['id', 'id_kode', 'user_id', 'institusi_id', 'institusi', 'pembimbing_id', 'penguji_id']);
         $ringkasPeserta = $semuaPeserta->map(fn (DataMagang $m) => [
             'id' => $m->id_kode ?: ('MKD-'.$m->user_id),
             'nama' => $m->user->name,
             'institusi' => $m->institusiRel?->kode ?: ($m->institusi_singkat ?: '-'),
         ])->all();
 
-        $previewPesertaIds = $pembimbing
-            ->flatMap(fn (User $user) => $user->pesertaBimbingan->take(3)->pluck('user_id'))
+        $previewPesertaIds = $penilai
+            ->flatMap(fn (User $user) => $user->pesertaBimbingan->merge($user->pesertaUjian)->take(3)->pluck('user_id'))
             ->intersect($semuaPeserta->pluck('user_id'))
             ->unique();
         $nilaiPeserta = Penilaian::with('detail')
@@ -368,13 +387,16 @@ class AdminPageController extends Controller
             ->mapWithKeys(fn (Penilaian $p) => [$p->peserta_id => $p->nilai_rata_rata])
             ->all();
 
-        $baris = [];
-        foreach ($pembimbing as $i => $user) {
-            $kode = $this->kodePembimbing($user->id);
+        $barisPembimbing = [];
+        $barisPenguji = [];
+        foreach ($penilai as $i => $user) {
+            $penguji = $user->isPenguji();
+            $tertentu = $penguji ? $user->pesertaUjian : $user->pesertaBimbingan;
+            $kode = $penguji ? $this->kodePenguji($user->id) : $this->kodePembimbing($user->id);
             $skorPersen = (int) round((float) ($rataSkor[$user->id] ?? 0));
 
             $terassign = [];
-            foreach ($user->pesertaBimbingan as $magang) {
+            foreach ($tertentu as $magang) {
                 $terassign[] = [
                     'id' => $magang->id_kode ?: '-',
                     'nama' => $magang->user?->name ?: '-',
@@ -388,11 +410,12 @@ class AdminPageController extends Controller
                 fn (array $r) => ! in_array($r['id'], $kodeTerassign, true),
             ));
 
-            $jumlah = $user->pesertaBimbingan->count();
+            $jumlah = $tertentu->count();
 
-            $baris[] = [
+            $baris = [
                 'id' => $kode,
                 'uid' => $user->id,
+                'role' => $user->role,
                 'nama' => $user->name,
                 'nip' => $user->dataDiri?->nip ?: '-',
                 'email' => $user->email,
@@ -408,7 +431,7 @@ class AdminPageController extends Controller
                 'status' => $user->status,
                 'initial' => $user->inisial,
                 'gradient' => $this->gradientUntuk($i, $user->status),
-                'bimbingan' => $this->bimbinganSingkat($user->pesertaBimbingan, $nilaiPeserta),
+                'bimbingan' => $this->bimbinganSingkat($tertentu, $nilaiPeserta),
                 'terassign' => $terassign,
                 'tersedia' => $tersedia,
                 'form' => [
@@ -422,50 +445,67 @@ class AdminPageController extends Controller
                     'status' => $user->status,
                 ],
             ];
+
+            if ($penguji) {
+                $barisPenguji[] = $baris;
+            } else {
+                $barisPembimbing[] = $baris;
+            }
         }
 
-        return view('fitur_admin/manajemenpembimbing', [
-            'pembimbingStats' => [
-                'total' => count($baris),
-                'aktif' => count(array_filter($baris, fn (array $b) => $b['status'] === 'aktif')),
-                'peserta_dibimbing' => count($semuaPeserta),
-                'rata_skor' => Kinerja::rataSkor(array_column($baris, 'skor_persen')),
-            ],
-            'pembimbing' => $baris,
+        $stats = fn (array $baris, int $pesertaDitugaskan) => [
+            'total' => count($baris),
+            'aktif' => count(array_filter($baris, fn (array $b) => $b['status'] === 'aktif')),
+            'peserta_dibimbing' => $pesertaDitugaskan,
+            'rata_skor' => Kinerja::rataSkor(array_column($baris, 'skor_persen')),
+        ];
+
+        return view('fitur_admin/manajemenpenilai', [
+            'pembimbingStats' => $stats($barisPembimbing, $semuaPeserta->whereNotNull('pembimbing_id')->count()),
+            'pengujiStats' => $stats($barisPenguji, $semuaPeserta->whereNotNull('penguji_id')->count()),
+            'pembimbing' => $barisPembimbing,
+            'penguji' => $barisPenguji,
             'unitOptions' => $this->opsiUnit(),
             'pesertaTerassign' => array_slice($ringkasPeserta, 0, 2),
             'pesertaTersedia' => $ringkasPeserta,
-            'pagination' => $this->paginationMeta(count($baris), count($baris)),
+            'pagination' => $this->paginationMeta(count($barisPembimbing) + count($barisPenguji), count($penilai)),
             'periodeProgress' => $this->periodeAktif()?->progress ?? 0,
         ]);
+    }
+
+    /** Alias lama agar tautan lawas tetap bekerja ke halaman manajemen penilai. */
+    public function manajemenPembimbing()
+    {
+        return $this->manajemenPenilai();
     }
 
     public function monitoring()
     {
         $rekap = $this->rekapPeserta();
 
-        // Deret skor mingguan (periode_key "w1", "w2", …) untuk sparkline modal detail.
-        $mingguan = Penilaian::whereIn('peserta_id', array_column($rekap, 'uid'))
-            ->where('periode_key', 'like', 'w%')
+        // Komposisi nilai akhir per kriteria (penilaian kini satu kali, jenis "akhir")
+        // untuk sparkline modal detail.
+        $akhir = Penilaian::whereIn('peserta_id', array_column($rekap, 'uid'))
+            ->where('jenis', 'akhir')
+            ->with('detail.kriteria')
             ->orderBy('tanggal')
             ->orderBy('id')
-            ->get(['peserta_id', 'periode_key', 'total_skor'])
-            ->groupBy('peserta_id');
+            ->get()
+            ->keyBy('peserta_id');
 
         $kinerja = [];
         foreach ($rekap as $r) {
             $kelas = Kinerja::kelasKinerja((float) $r['skor'], (int) $r['hadir']);
             $bars = [];
-            foreach (($mingguan[$r['uid']] ?? collect()) as $p) {
-                $bars[(int) substr((string) $p->periode_key, 1)] = (int) round($p->total_skor);
+            $detail = $akhir[$r['uid']]?->detail ?? collect();
+            foreach ($detail as $d) {
+                $bars[] = [
+                    'label' => $d->kriteria?->kode ?: '-',
+                    'nilai' => (int) round((float) $d->nilai * 20),
+                ];
             }
-            ksort($bars);
-            $bars = array_values(array_slice($bars, -6));
-            if ($bars === [] || end($bars) !== (int) round($r['skor'])) {
-                $bars[] = (int) round($r['skor']);
-            }
-            while (count($bars) < 5) {
-                array_unshift($bars, $bars[0]);
+            if ($bars === []) {
+                $bars[] = ['label' => '—', 'nilai' => (int) round($r['skor'])];
             }
 
             $kinerja[] = [
@@ -490,7 +530,7 @@ class AdminPageController extends Controller
                 'terlambat' => $r['terlambat'],
                 'alpha' => $r['alpha'],
                 'laporan' => $r['laporan'],
-                'weekly_bars' => $bars,
+                'kriteria_bars' => $bars,
                 'penilaian_label' => match ($kelas) {
                     'baik' => 'Performa Baik',
                     'perhatian' => 'Performa Cukup',
@@ -538,17 +578,19 @@ class AdminPageController extends Controller
                 'number_class' => $gaya['nomor'],
                 'bar_class' => $gaya['bar'],
                 'aktif' => (bool) $k->aktif,
+                'auto_absensi' => (bool) $k->auto_absensi,
                 'form' => [
                     'id' => $k->kode,
                     'nama' => $k->nama,
                     'bobot' => (string) (int) $k->bobot,
                     'deskripsi' => $k->deskripsi ?? '',
                     'urutan' => (string) (int) $k->urutan,
+                    'auto_absensi' => $k->auto_absensi ? '1' : '0',
                 ],
             ];
         }
 
-        $penilaianModel = Penilaian::with(['peserta.dataMagang', 'pembimbing', 'detail.kriteria'])
+        $penilaianModel = Penilaian::with(['peserta.dataMagang', 'penilai', 'detail.kriteria'])
             ->terbaru()
             ->limit(30)
             ->get();
@@ -566,7 +608,8 @@ class AdminPageController extends Controller
                 'nilai_class' => $nilai >= 4.0
                     ? 'text-komdigi-cerulean'
                     : ($nilai >= 3.5 ? 'text-amber-400' : 'text-rose-400'),
-                'pembimbing' => $p->pembimbing?->name ?: '-',
+                'penilai' => $p->penilai?->name ?: '-',
+                'penilai_role' => $p->penilai?->role === User::ROLE_PENGUJI ? 'Penguji' : 'Penilai',
                 'tanggal' => $p->tanggal_format ?: ($p->created_at?->translatedFormat('j M Y') ?? '-'),
                 'periode_label' => $p->periode_label ?: '-',
                 'jenis' => $p->jenis,
@@ -777,31 +820,36 @@ class AdminPageController extends Controller
             'tanggal_lahir' => ['nullable', 'date'],
             'jenis_kelamin' => ['required', 'in:L,P'],
             'alamat' => ['nullable', 'string', 'max:255'],
-            'institusi' => ['required', 'string', 'max:100'],
+            'institusi' => ['required', 'string', 'max:255'],
             'prodi' => ['required', 'string', 'max:120'],
             'pembimbing' => ['nullable', 'string', 'max:30'],
-            'periode' => ['required', 'string', 'max:30'],
-            'status' => ['required', Rule::in(User::STATUSES)],
-        ], [], ['nim' => 'NIM', 'hp' => 'No. HP', 'nik' => 'NIK']);
+            'penempatan' => ['required', 'string', 'max:255'],
+            'bidang' => ['required', 'string', 'max:120'],
+            'password' => ['nullable', 'string', 'min:6', 'max:60'],
+            'mulai' => ['required', 'date'],
+            'selesai' => ['required', 'date', 'after:mulai'],
+        ], [], ['nim' => 'NIM', 'hp' => 'No. HP', 'nik' => 'NIK', 'selesai' => 'Tanggal selesai']);
 
+        // Institusi teks bebas: bila cocok dengan master, ditautkan; kalau
+        // tidak (kampus baru di luar daftar), simpan apa adanya sebagai teks.
         $institusi = $this->cariInstitusi($data['institusi']);
-        if ($institusi === null) {
-            return back()->withInput()->with('error', 'Institusi tidak ditemukan. Tambahkan lebih dulu di Fitur Pendukung.');
-        }
-
-        $periode = Periode::where('kode', $data['periode'])->first();
-        if ($periode === null) {
-            return back()->withInput()->with('error', 'Periode tidak ditemukan.');
-        }
 
         $pembimbing = $this->cariPembimbing($data['pembimbing'] ?? '');
         if (($data['pembimbing'] ?? '') !== '' && $pembimbing === null) {
             return back()->withInput()->with('error', 'Pembimbing tidak ditemukan.');
         }
 
+        $penguji = $this->pengujiUntukBidang($data['bidang'])
+            // Bidang tidak berubah & tak ada penguji cocok: pertahankan tautan
+            // lama agar admin tidak kehilangan penugasan hasil Manajemen Penilai.
+            ?? (($magang !== null && (string) $magang->bidang === trim($data['bidang'])) ? $magang->penguji : null);
+
+        $passwordAwal = trim((string) ($data['password'] ?? '')) !== '' ? (string) $data['password'] : self::PASSWORD_AWAL;
+        $sandiDitentukan = trim((string) ($data['password'] ?? '')) !== '';
+
         $baru = $user === null;
 
-        DB::transaction(function () use (&$user, &$magang, $data, $institusi, $periode, $pembimbing, $baru) {
+        DB::transaction(function () use (&$user, &$magang, $data, $institusi, $pembimbing, $penguji, $passwordAwal, $sandiDitentukan, $baru) {
             if ($baru) {
                 $this->pastikanKapasitas($pembimbing);
 
@@ -809,15 +857,21 @@ class AdminPageController extends Controller
                     'nama_lengkap' => $data['nama'],
                     'email' => $data['email'],
                     'role' => User::ROLE_PESERTA,
-                    'status' => $data['status'],
-                    'password' => self::PASSWORD_AWAL,
+                    // Peserta baru selalu mulai dengan status aktif; perubahan
+                    // status lewat tombol toggle, bukan form ini.
+                    'status' => 'aktif',
+                    'password' => $passwordAwal,
                 ]);
             } else {
                 $user->update([
                     'nama_lengkap' => $data['nama'],
                     'email' => $data['email'],
-                    'status' => $data['status'],
                 ]);
+
+                // Sandi hanya diganti bila admin mengisinya; kosong = pertahankan.
+                if ($sandiDitentukan) {
+                    $user->update(['password' => $passwordAwal]);
+                }
             }
 
             $hp = $this->normalisasiHp($data['hp'] ?? '');
@@ -836,17 +890,25 @@ class AdminPageController extends Controller
                 'no_hp' => $hp,
             ]);
 
+            $labelPeriode = Carbon::parse($data['mulai'])->translatedFormat('M Y')
+                .' – '.Carbon::parse($data['selesai'])->translatedFormat('M Y');
+
             $atributMagang = [
                 'nis_nim' => $data['nim'],
-                'institusi' => $institusi->nama,
-                'institusi_id' => $institusi->id,
+                'institusi' => $institusi?->nama ?: trim($data['institusi']),
+                'institusi_id' => $institusi?->id,
                 'prodi' => $data['prodi'],
-                'penempatan' => $magang?->penempatan ?: 'Dinas Kominfo Sumut',
-                'bidang' => $magang?->bidang ?: 'Teknologi Informasi',
-                'periode' => $periode->nama,
-                'periode_id' => $periode->id,
-                'status' => $data['status'],
+                'penempatan' => trim($data['penempatan']),
+                'bidang' => trim($data['bidang']),
+                'periode' => $labelPeriode,
+                // Master periode tidak lagi dipilih di form; tautan lama
+                // (hasil seeder/import) dipertahankan sebagai info kohort.
+                'periode_id' => $magang?->periode_id,
+                'tanggal_mulai' => $data['mulai'],
+                'tanggal_selesai' => $data['selesai'],
+                'status' => $baru ? 'aktif' : (string) $magang->status,
                 'pembimbing_id' => $pembimbing?->id,
+                'penguji_id' => $penguji?->id,
             ];
 
             if ($baru) {
@@ -865,7 +927,7 @@ class AdminPageController extends Controller
         );
 
         return back()->with('success', "Peserta {$data['nama']} berhasil disimpan!"
-            .($baru ? ' Sandi awal: '.self::PASSWORD_AWAL : ''));
+            .($baru ? ' Akun login dibuat dengan sandi awal '.($sandiDitentukan ? 'yang Anda tentukan' : ': '.self::PASSWORD_AWAL) : ''));
     }
 
     public function updatePeserta(Request $request)
@@ -1007,13 +1069,18 @@ class AdminPageController extends Controller
     /* AKSI: PEMBIMBING */
     /* ================================================================== */
 
-    public function storePembimbing(Request $request)
+    /**
+     * Simpan penilai (pembimbing atau penguji) dari halaman Manajemen Penilai.
+     */
+    public function storePenilai(Request $request)
     {
         $kode = trim((string) $request->input('id', ''));
-        $user = $kode !== '' ? $this->cariPembimbing($kode) : null;
+        $user = $kode !== '' ? $this->cariPenilai($kode) : null;
+        $roleLama = $user?->role ?? $request->input('role', User::ROLE_PEMBIMBING);
 
         $data = $request->validate([
             'id' => ['nullable', 'string', 'max:30'],
+            'role' => ['nullable', Rule::in([User::ROLE_PEMBIMBING, User::ROLE_PENGUJI])],
             'nama' => ['required', 'string', 'max:255'],
             'nip' => ['required', 'string', 'max:50'],
             'email' => [
@@ -1031,13 +1098,17 @@ class AdminPageController extends Controller
         ], [], ['nip' => 'NIP', 'hp' => 'No. HP']);
 
         $baru = $user === null;
+        $role = in_array($roleLama, [User::ROLE_PEMBIMBING, User::ROLE_PENGUJI], true)
+            ? $roleLama
+            : ($data['role'] ?? User::ROLE_PEMBIMBING);
+        $labelRole = $role === User::ROLE_PENGUJI ? 'Penguji' : 'Pembimbing';
 
-        DB::transaction(function () use (&$user, $data, $baru) {
+        DB::transaction(function () use (&$user, $data, $baru, $role) {
             if ($baru) {
                 $user = User::create([
                     'nama_lengkap' => $data['nama'],
                     'email' => $data['email'],
-                    'role' => User::ROLE_PEMBIMBING,
+                    'role' => $role,
                     'status' => $data['status'],
                     'password' => self::PASSWORD_AWAL,
                 ]);
@@ -1072,58 +1143,59 @@ class AdminPageController extends Controller
 
         ActivityLog::catat(
             $baru ? 'tambah_pembimbing' : 'ubah_pembimbing',
-            ($baru ? 'Menambahkan pembimbing ' : 'Memperbarui data pembimbing ').$data['nama'],
+            ($baru ? "Menambahkan {$labelRole} " : "Memperbarui data {$labelRole} ").$data['nama'],
         );
 
-        return back()->with('success', "Pembimbing {$data['nama']} berhasil disimpan!"
+        return back()->with('success', "{$labelRole} {$data['nama']} berhasil disimpan!"
             .($baru ? ' Sandi awal: '.self::PASSWORD_AWAL : ''));
     }
 
-    public function updatePembimbing(Request $request)
+    public function updatePenilai(Request $request)
     {
         $request->validate(['id' => ['required', 'string', 'max:30']]);
 
-        return $this->storePembimbing($request);
+        return $this->storePenilai($request);
     }
 
-    public function togglePembimbing(Request $request)
+    public function togglePenilai(Request $request)
     {
         $request->validate(['id' => ['required', 'string', 'max:30']]);
 
-        $user = $this->cariPembimbing($request->input('id'));
-        abort_if($user === null, 404, 'Pembimbing tidak ditemukan.');
+        $user = $this->cariPenilai($request->input('id'));
+        abort_if($user === null, 404, 'Penilai tidak ditemukan.');
 
         $baru = $user->status === 'aktif' ? 'nonaktif' : 'aktif';
         $user->update(['status' => $baru]);
 
-        ActivityLog::catat('toggle_pembimbing', "Mengubah status pembimbing {$user->name} menjadi {$baru}");
+        ActivityLog::catat('toggle_pembimbing', "Mengubah status {$user->role} {$user->name} menjadi {$baru}");
 
         return back()->with('success', "Status {$user->name} diubah menjadi {$baru}.");
     }
 
-    public function destroyPembimbing(Request $request)
+    public function destroyPenilai(Request $request)
     {
         $request->validate(['id' => ['required', 'string', 'max:30']]);
 
-        $user = $this->cariPembimbing($request->input('id'));
-        abort_if($user === null, 404, 'Pembimbing tidak ditemukan.');
+        $user = $this->cariPenilai($request->input('id'));
+        abort_if($user === null, 404, 'Penilai tidak ditemukan.');
 
-        $jumlah = DataMagang::where('pembimbing_id', $user->id)->count();
+        $kolom = $user->isPenguji() ? 'penguji_id' : 'pembimbing_id';
+        $jumlah = DataMagang::where($kolom, $user->id)->count();
         if ($jumlah > 0) {
-            return back()->with('error', "{$user->name} masih membimbing {$jumlah} peserta. Pindahkan lebih dulu sebelum menghapus.");
+            return back()->with('error', "{$user->name} masih ditugaskan pada {$jumlah} peserta. Pindahkan lebih dulu sebelum menghapus.");
         }
 
         $nama = $user->name;
-        // reviewed_by & penilaian.pembimbing_id memakai nullOnDelete.
+        // reviewed_by & penilaian.penilai_id memakai nullOnDelete.
         $user->delete();
 
-        ActivityLog::catat('hapus_pembimbing', "Menghapus pembimbing {$nama}");
+        ActivityLog::catat('hapus_pembimbing', "Menghapus {$user->role} {$nama}");
 
-        return back()->with('success', "Pembimbing {$nama} berhasil dihapus.");
+        return back()->with('success', "{$nama} berhasil dihapus.");
     }
 
     /**
-     * Assign peserta ke pembimbing (dari halaman manajemen pembimbing).
+     * Assign peserta ke pembimbing (dari halaman manajemen penilai).
      */
     public function assignPembimbing(Request $request)
     {
@@ -1169,6 +1241,50 @@ class AdminPageController extends Controller
         return back()->with('success', "{$nama} dilepas dari bimbingan {$user->name}.");
     }
 
+    /** Assign peserta ke penguji (penilai akhir). */
+    public function assignPenguji(Request $request)
+    {
+        $data = $request->validate([
+            'penguji_id' => ['required', 'string', 'max:30'],
+            'peserta_id' => ['required', 'string', 'max:30'],
+        ]);
+
+        $user = $this->cariPenguji($data['penguji_id']);
+        abort_if($user === null, 404, 'Penguji tidak ditemukan.');
+
+        $magang = DataMagang::where('id_kode', $data['peserta_id'])->first();
+        abort_if($magang === null, 404, 'Peserta tidak ditemukan.');
+
+        $magang->update(['penguji_id' => $user->id]);
+
+        ActivityLog::catat('assign_pembimbing', "Menugaskan {$magang->user->name} sebagai peserta uji {$user->name}");
+
+        return back()->with('success', "{$magang->user->name} ditugaskan ke penguji {$user->name}.");
+    }
+
+    public function unassignPenguji(Request $request)
+    {
+        $data = $request->validate([
+            'penguji_id' => ['required', 'string', 'max:30'],
+            'peserta_id' => ['required', 'string', 'max:30'],
+        ]);
+
+        $user = $this->cariPenguji($data['penguji_id']);
+        abort_if($user === null, 404, 'Penguji tidak ditemukan.');
+
+        $magang = DataMagang::where('id_kode', $data['peserta_id'])
+            ->where('penguji_id', $user->id)
+            ->first();
+        abort_if($magang === null, 404, 'Peserta tidak berada dalam penugasan penguji tersebut.');
+
+        $nama = $magang->user->name;
+        $magang->update(['penguji_id' => null]);
+
+        ActivityLog::catat('unassign_pembimbing', "Melepas {$nama} dari penugasan uji {$user->name}");
+
+        return back()->with('success', "{$nama} dilepas dari penguji {$user->name}.");
+    }
+
     /* ================================================================== */
     /* AKSI: MONITORING & PENILAIAN */
     /* ================================================================== */
@@ -1208,11 +1324,13 @@ class AdminPageController extends Controller
             'deskripsi' => ['nullable', 'string', 'max:500'],
             'bobot' => ['required', 'integer', 'min:1', 'max:100'],
             'urutan' => ['nullable', 'integer', 'min:1', 'max:99'],
+            'auto_absensi' => ['nullable', 'boolean'],
         ], [], ['id' => 'Kode kriteria']);
 
         $baru = $kriteria === null;
 
         DB::transaction(function () use (&$kriteria, $data, $baru) {
+            $autoAbsensi = filter_var($data['auto_absensi'] ?? false, FILTER_VALIDATE_BOOL);
             $atribut = [
                 'nama' => $data['nama'],
                 'deskripsi' => $data['deskripsi'] ?? null,
@@ -1220,6 +1338,13 @@ class AdminPageController extends Controller
                 'urutan' => (int) ($data['urutan'] ?? ($baru ? KriteriaPenilaian::max('urutan') + 1 : $kriteria->urutan)),
                 'aktif' => true,
             ];
+
+            // Sumber auto hanya satu (rekap absensi); pastikan tidak ada
+            // dua kriteria auto sekaligus.
+            if ($autoAbsensi) {
+                KriteriaPenilaian::where('id', '!=', $kriteria?->id)->update(['auto_absensi' => false]);
+            }
+            $atribut['auto_absensi'] = $autoAbsensi;
 
             if ($baru) {
                 $kriteria = KriteriaPenilaian::create(['kode' => $this->kodeKriteriaBaru()] + $atribut);
@@ -1281,7 +1406,7 @@ class AdminPageController extends Controller
         ], [], ['penilaian_id' => 'Penilaian', 'nilai_baru' => 'Nilai baru']);
 
         $id = (int) substr($data['penilaian_id'], 4);
-        $penilaian = Penilaian::with('detail')->find($id);
+        $penilaian = Penilaian::with('detail.kriteria')->find($id);
         abort_if($penilaian === null, 404, 'Penilaian tidak ditemukan.');
 
         $target = round((float) $data['nilai_baru'], 1);
@@ -1291,6 +1416,12 @@ class AdminPageController extends Controller
             $faktor = $lama > 0 ? $target / $lama : 0;
 
             foreach ($penilaian->detail as $detail) {
+                // Kriteria auto-absensi tidak boleh dikoreksi manual: nilainya
+                // mengikuti data absensi, jadi biarkan apa adanya.
+                if ($detail->kriteria?->auto_absensi) {
+                    continue;
+                }
+
                 $nilai = $faktor > 0
                     ? round(min(5, max(0, (float) $detail->nilai * $faktor)), 2)
                     : round($target, 2);
@@ -1652,7 +1783,7 @@ class AdminPageController extends Controller
             return $this->rekapCache;
         }
 
-        $magangList = DataMagang::with(['user.dataDiri', 'pembimbing', 'institusiRel', 'periodeRel'])
+        $magangList = DataMagang::with(['user.dataDiri', 'pembimbing', 'penguji', 'institusiRel', 'periodeRel'])
             ->whereHas('user', fn ($q) => $q->where('role', User::ROLE_PESERTA))
             ->orderBy('id_kode')
             ->get();
@@ -1685,7 +1816,7 @@ class AdminPageController extends Controller
                 continue;
             }
 
-            $periode = $m->periodeRel;
+            $periode = $m->periodeEfektif();
             $totalHari = $periode !== null ? Kinerja::hariKerja($periode) : 0;
             $mulai = $periode?->tanggal_mulai;
             $selesai = $periode !== null ? Kinerja::batas($periode) : null;
@@ -1725,8 +1856,10 @@ class AdminPageController extends Controller
                 'institusi_key' => $kodeInstitusi,
                 'prodi' => $m->prodi,
                 'pembimbing' => $m->pembimbing?->name ?: 'Belum ditugaskan',
+                'penguji' => $m->penguji?->name ?: 'Belum ditugaskan',
                 'pembimbing_key' => $m->pembimbing_id !== null ? $this->kodePembimbing($m->pembimbing_id) : '',
                 'periode' => $periode?->nama ?: $m->periode,
+                'rentang' => $periode !== null ? $periode->rentang : '-',
                 'periode_key' => $periode?->kode ?: '-',
                 'status' => $user->status,
                 'initial' => $user->inisial,
@@ -1751,11 +1884,13 @@ class AdminPageController extends Controller
                     'tanggal_lahir' => $user->dataDiri?->tanggal_lahir?->format('Y-m-d') ?? '',
                     'jenis_kelamin' => $user->dataDiri?->jenis_kelamin ?? 'L',
                     'alamat' => ($user->dataDiri?->alamat === '-' ? '' : $user->dataDiri?->alamat) ?? '',
-                    'institusi' => $kodeInstitusi,
+                    'institusi' => $institusi?->nama ?: (string) $m->institusi,
                     'prodi' => $m->prodi,
                     'pembimbing' => $m->pembimbing_id !== null ? $this->kodePembimbing($m->pembimbing_id) : '',
-                    'periode' => $periode?->kode ?? '',
-                    'status' => $user->status,
+                    'penempatan' => (string) $m->penempatan,
+                    'bidang' => (string) $m->bidang,
+                    'mulai' => $periode?->tanggal_mulai?->format('Y-m-d') ?? '',
+                    'selesai' => $periode?->tanggal_selesai?->format('Y-m-d') ?? '',
                 ],
             ];
         }
@@ -1894,14 +2029,14 @@ class AdminPageController extends Controller
     private function aktivitasPenilaian(): array
     {
         $hasil = [];
-        $penilaian = Penilaian::with(['pembimbing', 'peserta'])
+        $penilaian = Penilaian::with(['penilai', 'peserta'])
             ->terbaru()
             ->limit(3)
             ->get();
 
         foreach ($penilaian as $p) {
             $hasil[] = [
-                'user' => $p->pembimbing?->name ?: 'Sistem',
+                'user' => $p->penilai?->name ?: 'Sistem',
                 'action' => 'menilai '.($p->peserta?->name ?: 'peserta').' (skor '.(int) round($p->total_skor).')',
                 'time' => $this->waktuTerbaru($p->tanggal ?? $p->created_at),
             ];
@@ -1954,10 +2089,12 @@ class AdminPageController extends Controller
             ->orderBy('created_at')
             ->pluck('created_at');
 
-        $skorMingguan = Penilaian::where('periode_key', 'like', 'w%')
-            ->selectRaw('periode_key, AVG(total_skor) as rata')
-            ->groupBy('periode_key')
-            ->pluck('rata', 'periode_key');
+        // Nilai akhir disimpan sekali; tren skor dibaca kumulatif dari tanggal
+        // penilaian yang sudah ada (bukan penilaian mingguan lagi).
+        $nilaiAkhir = Penilaian::where('jenis', 'akhir')
+            ->whereNotNull('total_skor')
+            ->orderBy('tanggal')
+            ->get(['total_skor', 'tanggal']);
 
         $totalPeserta = $pesertaBaru->count();
 
@@ -1971,8 +2108,8 @@ class AdminPageController extends Controller
             $kumulatif = $pesertaBaru->filter(fn ($t) => $t !== null && $t->lessThanOrEqualTo($batas))->count();
             $dataPeserta[] = $kumulatif > 0 ? $kumulatif : $totalPeserta;
 
-            $rata = $skorMingguan['w'.$m] ?? null;
-            $dataSkor[] = $rata !== null ? round((float) $rata, 1) : null;
+            $sudahDinilai = $nilaiAkhir->filter(fn (Penilaian $p) => $p->tanggal !== null && $p->tanggal->lessThanOrEqualTo($batas));
+            $dataSkor[] = $sudahDinilai->isEmpty() ? null : round((float) $sudahDinilai->avg('total_skor'), 1);
         }
 
         // Isi celah minggu tanpa penilaian agar garis chart tidak putus.
@@ -2375,7 +2512,12 @@ class AdminPageController extends Controller
         return sprintf('PMB-%03d', $userId);
     }
 
-    /** Terjemahkan "PMB-001" (atau potongan nama) kembali ke model User. */
+    private function kodePenguji(int $userId): string
+    {
+        return sprintf('PGJ-%03d', $userId);
+    }
+
+    /** Terjemahkan "PMB-001"/"PGJ-001" (atau potongan nama) kembali ke model User. */
     private function cariPembimbing(mixed $kode): ?User
     {
         $kode = trim((string) $kode);
@@ -2392,6 +2534,43 @@ class AdminPageController extends Controller
         }
 
         return User::where('role', User::ROLE_PEMBIMBING)
+            ->whereRaw('LOWER(nama_lengkap) LIKE ?', ['%'.Str::lower($kode).'%'])
+            ->orderBy('nama_lengkap')
+            ->first();
+    }
+
+    /** Sama seperti cariPembimbing, tetapi menerima kode pembimbing maupun penguji. */
+    private function cariPenilai(mixed $kode): ?User
+    {
+        $kode = trim((string) $kode);
+        if ($kode === '') {
+            return null;
+        }
+
+        if (preg_match('/^PGJ-0*(\d+)$/i', $kode, $cocok)) {
+            return User::where('role', User::ROLE_PENGUJI)->find((int) $cocok[1]);
+        }
+
+        return $this->cariPembimbing($kode);
+    }
+
+    /** Terjemahkan "PGJ-001" (atau potongan nama) ke user berrole penguji. */
+    private function cariPenguji(mixed $kode): ?User
+    {
+        $kode = trim((string) $kode);
+        if ($kode === '') {
+            return null;
+        }
+
+        if (preg_match('/^PGJ-0*(\d+)$/i', $kode, $cocok)) {
+            return User::where('role', User::ROLE_PENGUJI)->find((int) $cocok[1]);
+        }
+
+        if (ctype_digit($kode)) {
+            return User::where('role', User::ROLE_PENGUJI)->find((int) $kode);
+        }
+
+        return User::where('role', User::ROLE_PENGUJI)
             ->whereRaw('LOWER(nama_lengkap) LIKE ?', ['%'.Str::lower($kode).'%'])
             ->orderBy('nama_lengkap')
             ->first();
@@ -2636,10 +2815,97 @@ class AdminPageController extends Controller
         return $hasil;
     }
 
+    /** kode penguji PGJ-xxx => nama (dipakai select penugasan penguji). */
+    private function opsiPenguji(): array
+    {
+        $hasil = [];
+        $penguji = User::where('role', User::ROLE_PENGUJI)
+            ->orderBy('nama_lengkap')
+            ->get(['id', 'nama_lengkap', 'status']);
+
+        foreach ($penguji as $u) {
+            $hasil[$this->kodePenguji($u->id)] = $u->nama_lengkap.($u->status === 'nonaktif' ? ' (nonaktif)' : '');
+        }
+
+        return $hasil;
+    }
+
     /** kode periode => nama. */
     private function opsiPeriode(): array
     {
         return Periode::orderByDesc('tanggal_mulai')->pluck('nama', 'kode')->all();
+    }
+
+    /** daftar bidang yang pernah dipakai peserta, untuk datalist form. */
+    private function opsiBidang(): array
+    {
+        return DataMagang::whereNotNull('bidang')
+            ->where('bidang', '!=', '')
+            ->distinct()
+            ->orderBy('bidang')
+            ->pluck('bidang')
+            ->all();
+    }
+
+    /**
+     * Penguji (kabid) yang mengampu bidang peserta. Pencocokan memakai
+     * `data_diri.unit_kerja` penguji aktif: kata "bidang" dinormalisasi, lalu
+     * salah satu teks harus memuat yang lain (mis. "Pengembangan Aplikasi" ↔
+     * "Bidang Pengembangan Aplikasi").
+     */
+    private function pengujiUntukBidang(string $bidang): ?User
+    {
+        $target = $this->normalisasiBidang($bidang);
+        if ($target === '') {
+            return null;
+        }
+
+        return User::where('role', User::ROLE_PENGUJI)
+            ->where('status', 'aktif')
+            ->with('dataDiri')
+            ->get()
+            ->first(fn (User $u): bool => $this->cocokBidang(
+                $target,
+                $this->normalisasiBidang((string) $u->dataDiri?->unit_kerja),
+            ));
+    }
+
+    private function normalisasiBidang(string $nilai): string
+    {
+        return trim(Str::replaceFirst('bidang ', '', Str::lower(trim($nilai))));
+    }
+
+    private function cocokBidang(string $target, string $unit): bool
+    {
+        return $unit !== ''
+            && ($unit === $target || str_contains($unit, $target) || str_contains($target, $unit));
+    }
+
+    /**
+     * Master periode dalam SATU query: label untuk select + tanggal untuk
+     * prefill form peserta. Dipanggil dua kali di manajemenPeserta, tapi
+     * hasil collection di-cache per request agar tidak dobel query.
+     *
+     * @return array{0: array<string,string>, 1: array<string, array{mulai:string,selesai:string}>}
+     */
+    private function periodeMaster(): array
+    {
+        if ($this->periodeMasterCache !== null) {
+            return $this->periodeMasterCache;
+        }
+        $opsi = [];
+        $tanggal = [];
+
+        foreach (Periode::orderByDesc('tanggal_mulai')->get(['kode', 'nama', 'tanggal_mulai', 'tanggal_selesai']) as $p) {
+            $opsi[$p->kode] = $p->nama;
+            $tanggal[$p->kode] = [
+                'mulai' => $p->tanggal_mulai?->format('Y-m-d') ?? '',
+                'selesai' => $p->tanggal_selesai?->format('Y-m-d') ?? '',
+            ];
+        }
+        $this->periodeMasterCache = [$opsi, $tanggal];
+
+        return $this->periodeMasterCache;
     }
 
     /** slug unit kerja => nama unit (dipakai select pembimbing & filter). */
@@ -2837,7 +3103,7 @@ class AdminPageController extends Controller
 
         foreach ($matriks as $gi => &$grup) {
             foreach ($grup['items'] as $ii => &$item) {
-                foreach (['admin', 'pembimbing', 'peserta'] as $role) {
+                foreach (['admin', 'pembimbing', 'penguji', 'peserta'] as $role) {
                     $item[$role] = (bool) ($kiriman[$gi][$ii][$role] ?? false);
                 }
             }
@@ -2987,7 +3253,23 @@ class AdminPageController extends Controller
     {
         $matriks = Pengaturan::ambil('permission_matrix', self::PERMISSION_DEFAULT);
 
-        return is_array($matriks) && $matriks !== [] ? $matriks : self::PERMISSION_DEFAULT;
+        if (! is_array($matriks) || $matriks === []) {
+            return self::PERMISSION_DEFAULT;
+        }
+
+        // Isi kunci role yang belum ada di matriks tersimpan (mis. 'penguji'
+        // yang ditambahkan setelah matriks disimpan) dari matriks default.
+        foreach ($matriks as $gi => $grup) {
+            foreach ($grup['items'] ?? [] as $ii => $item) {
+                foreach (self::PERMISSION_DEFAULT[$gi]['items'][$ii] ?? [] as $kunci => $nilai) {
+                    if (! array_key_exists($kunci, $item)) {
+                        $matriks[$gi]['items'][$ii][$kunci] = $nilai;
+                    }
+                }
+            }
+        }
+
+        return $matriks;
     }
 
     /**

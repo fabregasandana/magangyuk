@@ -1,11 +1,11 @@
 @extends('layouts.dashboardUser')
 
-@section('title', 'Penilaian Pembimbing')
+@section('title', 'Penilaian Akhir')
 
 @section('content')
     <div class="space-y-6 text-foreground">
 
-        <x-page-header eyebrow="Evaluasi" title="Penilaian Pembimbing" description="Hasil evaluasi dari pembimbing lapangan" />
+        <x-page-header eyebrow="Evaluasi" title="Penilaian Akhir" description="Hasil evaluasi akhir dari penguji" />
 
         <!-- Overall Score Card -->
         <div class="glass-card rounded-2xl p-6">
@@ -18,8 +18,8 @@
                     </div>
                 </div>
                 <div class="text-left sm:text-right">
-                    <p class="text-xs font-semibold text-muted mb-1">Pembimbing</p>
-                    <p class="text-sm font-bold text-foreground">{{ $nilai['pembimbing'] }}</p>
+                    <p class="text-xs font-semibold text-muted mb-1">Penguji</p>
+                    <p class="text-sm font-bold text-foreground">{{ $nilai['penilai'] }}</p>
                     <p class="text-xs text-muted mt-0.5">Diperbarui {{ $nilai['diperbarui'] }}</p>
                 </div>
             </div>

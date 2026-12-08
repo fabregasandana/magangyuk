@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CmsKonten;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Landing page publik.
@@ -15,15 +16,22 @@ class LandingController extends Controller
 {
     public function index()
     {
-        $kegiatans = $this->kegiatans();
-        $dokumentasis = $this->dokumentasis();
+        // Halaman publik dengan traffic terbanyak; DB berjarak jauh (±200ms per
+        // query), jadi hasilnya di-cache silang-request dan dibuang lewat
+        // observer CmsKonten setiap admin mengubah konten CMS.
+        $kegiatans = Cache::remember(
+            'landing:kegiatan', now()->addMinutes(10), fn (): array => $this->kegiatans(),
+        );
+        $dokumentasis = Cache::remember(
+            'landing:dokumentasi', now()->addMinutes(10), fn (): array => $this->dokumentasis(),
+        );
 
         return view('index', compact('kegiatans', 'dokumentasis'));
     }
 
     private function kegiatans(): array
     {
-        $baris = CmsKonten::jenis('kegiatan')->aktif()->terurut()->take(6)->get();
+        $baris = CmsKonten::jenis('kegiatan')->aktif()->terurut()->with('penulis')->take(6)->get();
 
         if ($baris->isEmpty()) {
             return $this->kegiatanFallback();
@@ -42,7 +50,7 @@ class LandingController extends Controller
                 'inisial' => $payload['inisial'] ?? 'MG',
                 'avatarClass' => $payload['avatarClass'] ?? 'from-blue-400 to-indigo-500',
                 'penulis' => $payload['penulis']
-                    ?? trim(($k->penulis?->nama_lengkap ?? 'Admin') . ' · ' . ($tanggal?->translatedFormat('j F Y') ?? '')),
+                    ?? trim(($k->penulis?->nama_lengkap ?? 'Admin').' · '.($tanggal?->translatedFormat('j F Y') ?? '')),
             ];
         })->all();
     }

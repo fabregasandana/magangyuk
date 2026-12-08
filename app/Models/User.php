@@ -20,7 +20,11 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     public const ROLE_PESERTA = 'peserta';
+
     public const ROLE_PEMBIMBING = 'pembimbing';
+
+    public const ROLE_PENGUJI = 'penguji';
+
     public const ROLE_ADMIN = 'admin';
 
     public const STATUSES = ['aktif', 'nonaktif', 'selesai'];
@@ -53,6 +57,17 @@ class User extends Authenticatable
     public function isPembimbing(): bool
     {
         return $this->role === self::ROLE_PEMBIMBING;
+    }
+
+    public function isPenguji(): bool
+    {
+        return $this->role === self::ROLE_PENGUJI;
+    }
+
+    /** Pembimbing dan penguji memakai ruang dashboard yang sama. */
+    public function isPenilai(): bool
+    {
+        return in_array($this->role, [self::ROLE_PEMBIMBING, self::ROLE_PENGUJI], true);
     }
 
     public function isPeserta(): bool
@@ -114,13 +129,19 @@ class User extends Authenticatable
 
     public function penilaianDiberikan(): HasMany
     {
-        return $this->hasMany(Penilaian::class, 'pembimbing_id');
+        return $this->hasMany(Penilaian::class, 'penilai_id');
     }
 
     /** Peserta yang dibimbing (untuk role pembimbing). */
     public function pesertaBimbingan(): HasMany
     {
         return $this->hasMany(DataMagang::class, 'pembimbing_id');
+    }
+
+    /** Peserta yang diuji (untuk role penguji). */
+    public function pesertaUjian(): HasMany
+    {
+        return $this->hasMany(DataMagang::class, 'penguji_id');
     }
 
     public function sertifikat(): HasOne

@@ -9,15 +9,24 @@ use Illuminate\Support\Carbon;
 
 #[Fillable([
     'user_id', 'tanggal', 'jam_masuk', 'jam_pulang', 'status', 'keterangan',
-    'foto_masuk_path', 'foto_pulang_path', 'latitude', 'longitude', 'lokasi',
+    'sumber', 'foto_masuk_path', 'foto_pulang_path', 'latitude', 'longitude', 'lokasi',
 ])]
 class Absensi extends Model
 {
     protected $table = 'absensi';
 
+    /** Asal baris absensi — seeder demo, aplikasi absensi eksternal, atau impor. */
+    public const SUMBER_DUMMY = 'dummy';
+
+    public const SUMBER_APLIKASI = 'aplikasi';
+
+    public const SUMBER_IMPOR = 'impor';
+
     /** Batas jam masuk yang masih dihitung "hadir" (toleransi 15 menit). */
     public const JAM_MASUK = '08:00';
+
     public const JAM_PULANG = '16:00';
+
     public const TOLERANSI_MENIT = 15;
 
     public function user(): BelongsTo
@@ -34,7 +43,7 @@ class Absensi extends Model
             return 'menunggu';
         }
 
-        $batas = Carbon::createFromFormat('H:i:s', self::JAM_MASUK . ':00')
+        $batas = Carbon::createFromFormat('H:i:s', self::JAM_MASUK.':00')
             ->addMinutes(self::TOLERANSI_MENIT);
         $masuk = Carbon::createFromFormat('H:i:s', substr($jam, 0, 8));
 
@@ -54,7 +63,7 @@ class Absensi extends Model
             return null;
         }
 
-        return floor($menit / 60) . 'j ' . ($menit % 60) . 'm';
+        return floor($menit / 60).'j '.($menit % 60).'m';
     }
 
     public function getDetailAttribute(): string
@@ -65,13 +74,13 @@ class Absensi extends Model
 
         $bagian = [];
         if ($this->jam_masuk) {
-            $bagian[] = 'Masuk ' . substr($this->jam_masuk, 0, 5);
+            $bagian[] = 'Masuk '.substr($this->jam_masuk, 0, 5);
         }
         if ($this->jam_pulang) {
-            $bagian[] = 'Pulang ' . substr($this->jam_pulang, 0, 5);
+            $bagian[] = 'Pulang '.substr($this->jam_pulang, 0, 5);
         }
         if ($this->durasi) {
-            $bagian[] = 'Durasi ' . $this->durasi;
+            $bagian[] = 'Durasi '.$this->durasi;
         }
 
         return implode(' · ', $bagian);

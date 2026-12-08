@@ -344,13 +344,14 @@
                                 <th class="px-5 py-3.5 font-semibold">Permission</th>
                                 <th class="px-4 py-3.5 font-semibold text-center">Admin</th>
                                 <th class="px-4 py-3.5 font-semibold text-center">Pembimbing</th>
+                                <th class="px-4 py-3.5 font-semibold text-center">Penguji</th>
                                 <th class="px-4 py-3.5 font-semibold text-center">Peserta</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($permissionMatrix as $gi => $grup)
                                 <tr class="border-b border-subtle">
-                                    <td colspan="4" class="px-5 py-2 bg-surface"><span
+                                    <td colspan="5" class="px-5 py-2 bg-surface"><span
                                             class="text-[11px] font-bold text-komdigi-cerulean uppercase">{{ $grup['grup'] }}</span>
                                     </td>
                                 </tr>
@@ -360,11 +361,11 @@
                                     @endphp
                                     <tr class="table-row {{ $isLastRow ? '' : 'border-b border-subtle' }}">
                                         <td class="px-5 py-3 text-sm text-foreground">{{ $item['label'] }}</td>
-                                        @foreach (['admin', 'pembimbing', 'peserta'] as $roleKey)
+                                        @foreach (['admin', 'pembimbing', 'penguji', 'peserta'] as $roleKey)
                                             <td class="px-4 py-3 text-center">
                                                 <input type="checkbox"
                                                     name="permission[{{ $gi }}][{{ $ii }}][{{ $roleKey }}]" value="1"
-                                                    @checked(old('permission.' . $gi . '.' . $ii . '.' . $roleKey, $item[$roleKey]))
+                                                    @checked(old('permission.' . $gi . '.' . $ii . '.' . $roleKey, $item[$roleKey] ?? false))
                                                     class="rounded border-subtle bg-surface text-komdigi-cerulean">
                                             </td>
                                         @endforeach

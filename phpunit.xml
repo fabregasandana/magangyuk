@@ -19,6 +19,11 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- Abaikan bootstrap/cache/config.php saat testing: tanpa baris ini,
+             `php artisan optimize` membuat config:cache yang menimpa env sqlite
+             di bawah dan RefreshDatabase bisa menghantam database sungguhan.
+             Path disengaja tidak ada supaya config selalu dimuat fresh. -->
+        <env name="APP_CONFIG_CACHE" value="bootstrap/cache/config.testing-nonexistent.php"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

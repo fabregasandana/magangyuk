@@ -39,51 +39,7 @@ function initDateTime() {
 }
 
 /* ---------------------------------------------------------------------------
- * 3. Modal absen (absen.js lama) — delegasi data-action
- *    absen-open  : buka modal, set jenis (masuk/pulang) + judul + input hidden
- *    absen-close : tutup modal (tombol batal / X / backdrop)
- *    Submit "Ambil & Kirim" adalah form POST sungguhan (route peserta.absen.store).
- * ------------------------------------------------------------------------- */
-function initAbsenModal() {
-    const modal = document.getElementById('modal-absen');
-    if (!modal) return;
-
-    const title = document.getElementById('modal-title');
-    const jenisInput = modal.querySelector('input[name="jenis"]');
-
-    const openModal = (jenis) => {
-        if (title) title.textContent = jenis === 'pulang' ? 'Absen Pulang' : 'Absen Masuk';
-        if (jenisInput) jenisInput.value = jenis;
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-    };
-
-    const closeModal = () => {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-    };
-
-    document.addEventListener('click', (event) => {
-        const trigger = event.target.closest('[data-action]');
-        if (!trigger) return;
-        const action = trigger.dataset.action;
-
-        if (action === 'absen-open') {
-            event.preventDefault();
-            openModal(trigger.dataset.jenis || 'masuk');
-        } else if (action === 'absen-close') {
-            event.preventDefault();
-            closeModal();
-        }
-    });
-
-    document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && modal.classList.contains('flex')) closeModal();
-    });
-}
-
-/* ---------------------------------------------------------------------------
- * 4. Filter riwayat kehadiran (riwayat.blade.php lama) — delegasi data-filter
+ * 3. Filter riwayat kehadiran (riwayat.blade.php lama) — delegasi data-filter
  * ------------------------------------------------------------------------- */
 function initRiwayatFilter() {
     const list = document.getElementById('attendance-list');
@@ -119,21 +75,6 @@ function initAutoSubmitSelect() {
 }
 
 /* ---------------------------------------------------------------------------
- * 6. Halaman izin — tampilkan nama file yang dipilih (textContent, aman)
- * ------------------------------------------------------------------------- */
-function initIzinFilePreview() {
-    document.addEventListener('change', (event) => {
-        const input = event.target.closest('input[type="file"][data-filename-target]');
-        if (!input) return;
-        const target = document.getElementById(input.dataset.filenameTarget);
-        if (!target) return;
-        const file = input.files && input.files[0];
-        target.textContent = file ? file.name : '';
-        target.classList.toggle('hidden', !file);
-    });
-}
-
-/* ---------------------------------------------------------------------------
  * 7. Flash message — auto-dismiss
  * ------------------------------------------------------------------------- */
 function initFlashAutoDismiss() {
@@ -149,9 +90,7 @@ function initFlashAutoDismiss() {
 document.addEventListener('DOMContentLoaded', () => {
     initDateTime();
     initCharts();
-    initAbsenModal();
     initRiwayatFilter();
     initAutoSubmitSelect();
-    initIzinFilePreview();
     initFlashAutoDismiss();
 });

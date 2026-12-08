@@ -120,9 +120,11 @@
                                     <a href="{{ route('pembimbing.detailpeserta', $p['id']) }}" title="Lihat Detail" class="w-8 h-8 rounded-lg bg-surface hover:bg-komdigi-blue/20 flex items-center justify-center text-muted hover:text-komdigi-blue transition">
                                         <i data-lucide="eye" class="w-4 h-4" aria-hidden="true"></i>
                                     </a>
-                                    <a href="{{ route('pembimbing.penilaianpeserta', ['peserta' => $p['id']]) }}" title="Beri Penilaian" class="w-8 h-8 rounded-lg bg-surface hover:bg-amber-500/20 flex items-center justify-center text-muted hover:text-amber-400 transition">
-                                        <i data-lucide="star" class="w-4 h-4" aria-hidden="true"></i>
-                                    </a>
+                                    @if (auth()->user()->isPenguji())
+                                        <a href="{{ route('pembimbing.penilaianpeserta', ['peserta' => $p['id']]) }}" title="Beri Penilaian" class="w-8 h-8 rounded-lg bg-surface hover:bg-amber-500/20 flex items-center justify-center text-muted hover:text-amber-400 transition">
+                                            <i data-lucide="star" class="w-4 h-4" aria-hidden="true"></i>
+                                        </a>
+                                    @endif
                                     <a href="{{ route('pembimbing.logbook') }}" title="Lihat Logbook" class="w-8 h-8 rounded-lg bg-surface hover:bg-indigo-500/20 flex items-center justify-center text-muted hover:text-indigo-400 transition">
                                         <i data-lucide="file-text" class="w-4 h-4" aria-hidden="true"></i>
                                     </a>

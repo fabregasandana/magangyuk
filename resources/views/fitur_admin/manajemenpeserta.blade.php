@@ -149,7 +149,12 @@
                             </td>
                             <td class="px-4 py-3.5 text-foreground">{{ $p['institusi'] }}</td>
                             <td class="px-4 py-3.5 text-foreground">{{ $p['pembimbing'] }}</td>
-                            <td class="px-4 py-3.5 text-foreground">{{ $p['periode'] }}</td>
+                            <td class="px-4 py-3.5 text-foreground">
+                                <p>{{ $p['periode'] }}</p>
+                                @if ($p['rentang'] !== '-')
+                                    <p class="text-[11px] text-muted">{{ $p['rentang'] }}</p>
+                                @endif
+                            </td>
                             <td class="px-4 py-3.5">
                                 <span
                                     class="inline-flex items-center gap-1 px-2.5 py-1 {{ $badge['class'] }} text-[11px] font-bold rounded-full border">
@@ -279,13 +284,16 @@
                         <div>
                             <label class="block text-xs font-semibold text-muted mb-1.5"
                                 for="pesertaInstitusi">Institusi</label>
-                            <select id="pesertaInstitusi" name="institusi" class="form-input" required>
-                                <option value="">Pilih institusi</option>
+                            <input type="text" id="pesertaInstitusi" name="institusi" class="form-input"
+                                list="institusiOptions" placeholder="Ketik nama institusi / kampus"
+                                value="{{ old('institusi') }}" required>
+                            <datalist id="institusiOptions">
                                 @foreach ($institusiOptions as $kodeIns => $namaIns)
-                                    <option value="{{ $kodeIns }}" @selected(old('institusi') === $kodeIns)>{{ $namaIns }}
-                                    </option>
+                                    <option value="{{ $namaIns }}"></option>
                                 @endforeach
-                            </select>
+                            </datalist>
+                            <p class="text-[10px] text-muted mt-1">Bebas — tidak harus ada di daftar. Bila nama cocok
+                                dengan institusi terdaftar, otomatis ditautkan.</p>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-muted mb-1.5" for="pesertaProdi">Program
@@ -306,24 +314,48 @@
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="pesertaPeriode">Periode</label>
-                            <select id="pesertaPeriode" name="periode" class="form-input" required>
-                                <option value="">Pilih periode</option>
-                                @foreach ($periodeOptions as $kodePer => $namaPer)
-                                    <option value="{{ $kodePer }}" @selected(old('periode') === $kodePer)>{{ $namaPer }}
-                                    </option>
-                                @endforeach
-                            </select>
+                                for="pesertaPenempatan">Penempatan</label>
+                            <input type="text" id="pesertaPenempatan" name="penempatan" class="form-input"
+                                placeholder="Contoh: Dinas Kominfo Provinsi Sumut" value="{{ old('penempatan') }}" required>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="pesertaStatus">Status</label>
-                            <select id="pesertaStatus" name="status" class="form-input" required>
-                                <option value="aktif" @selected(old('status', 'aktif') === 'aktif')>Aktif</option>
-                                <option value="nonaktif" @selected(old('status') === 'nonaktif')>Nonaktif</option>
-                                <option value="selesai" @selected(old('status') === 'selesai')>Selesai</option>
-                            </select>
+                                for="pesertaBidang">Bidang</label>
+                            <input type="text" id="pesertaBidang" name="bidang" class="form-input"
+                                list="bidangOptions" placeholder="Contoh: Pengembangan Aplikasi"
+                                value="{{ old('bidang') }}" required>
+                            <datalist id="bidangOptions">
+                                @foreach ($bidangOptions as $namaBidang)
+                                    <option value="{{ $namaBidang }}"></option>
+                                @endforeach
+                            </datalist>
+                            <p class="text-[10px] text-muted mt-1">Penguji tidak dipilih manual — sistem menautkan
+                                otomatis ke penguji (kabid) yang mengampu bidang ini.</p>
                         </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-muted mb-1.5"
+                                for="pesertaPassword">Password Awal</label>
+                            <input type="text" id="pesertaPassword" name="password" class="form-input"
+                                placeholder="Kosongkan untuk pakai magangyuk123" value="" autocomplete="new-password">
+                            <p class="text-[10px] text-muted mt-1">Akun peserta dibuat otomatis; kosongkan untuk memakai sandi default.</p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-muted mb-1.5"
+                                    for="pesertaMulai">Mulai magang</label>
+                                <input type="date" id="pesertaMulai" name="mulai" class="form-input"
+                                    value="{{ old('mulai') }}" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-muted mb-1.5"
+                                    for="pesertaSelesai">Selesai magang</label>
+                                <input type="date" id="pesertaSelesai" name="selesai" class="form-input"
+                                    value="{{ old('selesai') }}" required>
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-muted -mt-1">Rentang tanggal ini menandai masa magang peserta
+                            (berbeda-beda per peserta, tidak serentak). Sertifikat terbit otomatis setelah tanggal
+                            selesai terlewati.</p>
                     </div>
                     <div class="flex gap-3 pt-4">
                         <button type="button" data-action="close-modal" data-target="modalPeserta"

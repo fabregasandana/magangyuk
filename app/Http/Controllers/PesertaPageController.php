@@ -9,11 +9,13 @@ use App\Models\Laporan;
 use App\Models\Logbook;
 use App\Models\Pengaturan;
 use App\Models\Penilaian;
+use App\Models\PenilaianDetail;
 use App\Models\Periode;
 use App\Models\Sertifikat;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * Controller halaman peserta MagangYuk.
@@ -63,10 +65,6 @@ class PesertaPageController extends Controller
         $totalHariKerja = $this->totalHariKerja($periode);
         $hadirPersen = $this->persenKehadiran($kehadiran, $totalHariKerja);
 
-        $laporanMingguDisetujui = Laporan::where('user_id', $user->id)
-            ->mingguan()->disetujui()->count();
-        $laporanAkhir = Laporan::where('user_id', $user->id)
-            ->where('tipe', Laporan::TIPE_AKHIR)->first();
         $logbookBelum = max(0, ($periode?->mingguAktif() ?? 1) - Logbook::where('user_id', $user->id)->count());
         $logbookMenunggu = Logbook::where('user_id', $user->id)->menunggu()->count();
 
@@ -90,79 +88,13 @@ class PesertaPageController extends Controller
                 'aspek' => $this->aspekPenilaian($penilaian),
                 'komentar' => $penilaian?->komentar
                     ? '"'.$penilaian->komentar.'"'
-                    : '"Belum ada komentar dari pembimbing."',
+                    : '"Belum ada komentar dari penilai."',
                 'komentar_oleh' => $penilaian
-                    ? trim(($penilaian->pembimbing?->nama_lengkap ?? 'Pembimbing').' • '.$penilaian->tanggal_format)
+                    ? trim(($penilaian->penilai?->nama_lengkap ?? 'Penguji').' • '.$penilaian->tanggal_format)
                     : 'Menunggu penilaian pertama',
             ],
-            'laporan' => [
-                'status' => $this->statusLaporanAkhir($laporanAkhir),
-                'batas' => $this->batasLaporan($periode),
-                'checklist' => [
-                    [
-                        'label' => 'Laporan mingguan',
-                        'detail' => '('.$laporanMingguDisetujui.'/'.($periode?->total_minggu ?? 8).')',
-                        'done' => $laporanMingguDisetujui > 0,
-                    ],
-                    [
-                        'label' => 'Draft laporan akhir',
-                        'detail' => null,
-                        'done' => (bool) $laporanAkhir && $laporanAkhir->status !== 'draft',
-                    ],
-                    [
-                        'label' => 'Persetujuan pembimbing',
-                        'detail' => null,
-                        'done' => $laporanAkhir?->status === 'disetujui',
-                    ],
-                ],
-            ],
-            'sertifikat' => $this->dataSertifikat($user, $periode, $kehadiran, $hadirPersen, $laporanMingguDisetujui, $laporanAkhir),
+            'sertifikat' => $this->dataSertifikat($user, $periode),
             'areaAbsensi' => $this->areaAbsensi($user),
-        ]);
-    }
-
-    public function absensi()
-    {
-        $user = $this->user();
-        $periode = $this->periode($user);
-        $jamMasuk = (string) Pengaturan::ambil('jam_masuk', '08:00');
-        $radius = (int) Pengaturan::ambil('radius_absensi', 2000);
-        $hariKerja = (array) Pengaturan::ambil('hari_kerja', ['Senin', 'Selasa', 'Rabu', 'Kamis']);
-        $hariIni = Carbon::today();
-        $namaHari = $this->namaHari($hariIni->dayOfWeekIso);
-        // Batas toleransi dalam format "H:i" agar bisa dibandingkan dengan jam sekarang.
-        $batasMasuk = Carbon::createFromFormat('H:i', substr($jamMasuk, 0, 5))
-            ->addMinutes(Absensi::TOLERANSI_MENIT)
-            ->format('H:i');
-
-        return view('fitur_peserta.absensi', [
-            'peserta' => $this->identitas($user),
-            'absenHariIni' => $this->absenHariIni($user),
-            'areaAbsensi' => $this->areaAbsensi($user),
-            'syarat' => [
-                [
-                    'judul' => 'Lokasi GPS aktif',
-                    'detail' => 'Harus berada dalam radius '.number_format($radius).'m',
-                    'ok' => true,
-                ],
-                [
-                    'judul' => 'Selfie wajah',
-                    'detail' => 'Foto wajah jelas, tanpa masker',
-                    'ok' => true,
-                ],
-                [
-                    'judul' => 'Hari kerja aktif',
-                    'detail' => implode(' – ', [$hariKerja[0] ?? 'Senin', end($hariKerja) ?: 'Kamis'])
-                        .' (hari ini '.$namaHari.')',
-                    'ok' => in_array($namaHari, $hariKerja, true),
-                ],
-                [
-                    'judul' => 'Jam masuk ideal',
-                    'detail' => 'Sebelum '.$this->jamTitik($batasMasuk).' (toleransi '.Absensi::TOLERANSI_MENIT.' menit)',
-                    'ok' => now()->format('H:i') <= $batasMasuk,
-                ],
-            ],
-            'riwayatMinggu' => $this->riwayatMinggu($user),
         ]);
     }
 
@@ -191,6 +123,55 @@ class PesertaPageController extends Controller
             'bulanAktif' => $bulanAktif,
             'totalTercatat' => Absensi::where('user_id', $user->id)->count()
                 + Izin::where('user_id', $user->id)->count(),
+            'items' => $items,
+        ]);
+    }
+
+    /**
+     * Laporan harian (read-only). Diisi dari website laporan harian terpisah
+     * (tipe 'harian'); halaman ini hanya menampilkan catatan yang sudah masuk.
+     * Peserta tidak mengisi apa pun di sini, jadi tidak ada jalur POST.
+     */
+    public function laporanHarian(Request $request)
+    {
+        $user = $this->user();
+
+        $semua = Laporan::where('user_id', $user->id)
+            ->harian()
+            ->orderByDesc('tanggal')
+            ->get();
+
+        $bulanOptions = $semua
+            ->filter(fn (Laporan $l) => $l->tanggal !== null)
+            ->groupBy(fn (Laporan $l) => $l->tanggal->translatedFormat('F Y'))
+            ->keys()
+            ->all();
+
+        $bulanAktif = $request->query('bulan', $bulanOptions[0] ?? '');
+        if (! in_array($bulanAktif, $bulanOptions, true)) {
+            $bulanAktif = $bulanOptions[0] ?? '';
+        }
+
+        $items = $semua
+            ->filter(fn (Laporan $l) => $l->tanggal
+                && $l->tanggal->translatedFormat('F Y') === $bulanAktif)
+            ->map(fn (Laporan $l) => [
+                'tgl' => $l->tanggal->format('d'),
+                'bulan' => strtoupper(substr($l->tanggal->translatedFormat('F'), 0, 3)),
+                'hari' => $l->tanggal->translatedFormat('l'),
+                'judul' => $l->judul ?: ('Laporan Harian '.$l->tanggal->translatedFormat('j F Y')),
+                'isi' => (string) $l->isi,
+                'status' => (string) $l->status,
+                'label' => $l->status_label,
+                'sumber' => (string) $l->sumber,
+            ])
+            ->all();
+
+        return view('fitur_peserta.laporanharian', [
+            'peserta' => $this->identitas($user),
+            'bulanOptions' => $bulanOptions,
+            'bulanAktif' => $bulanAktif,
+            'total' => $semua->count(),
             'items' => $items,
         ]);
     }
@@ -229,57 +210,6 @@ class PesertaPageController extends Controller
         ]);
     }
 
-    public function laporan()
-    {
-        $user = $this->user();
-        $periode = $this->periode($user);
-        $totalMinggu = $periode?->total_minggu ?? 8;
-
-        $mingguan = Laporan::where('user_id', $user->id)
-            ->mingguan()
-            ->orderBy('minggu_ke')
-            ->get()
-            ->keyBy('minggu_ke');
-
-        $laporanAkhir = Laporan::where('user_id', $user->id)
-            ->where('tipe', Laporan::TIPE_AKHIR)
-            ->first();
-
-        $barisMingguan = [];
-        foreach ($mingguan as $minggu => $laporan) {
-            $barisMingguan[] = [
-                'nomor' => (int) $minggu,
-                'judul' => 'Minggu '.$minggu.' – '.($periode?->rentangMinggu((int) $minggu) ?? ''),
-                'detail' => $laporan->submitted_at
-                    ? 'Diserahkan '.$laporan->submitted_at->translatedFormat('j M Y')
-                    : 'Belum dikumpulkan',
-                'status' => $laporan->status_label,
-                'done' => $laporan->status === 'disetujui',
-            ];
-        }
-
-        return view('fitur_peserta.laporan', [
-            'peserta' => $this->identitas($user),
-            'status' => [
-                'label' => $this->statusLaporanAkhir($laporanAkhir),
-                'badge' => $laporanAkhir && $laporanAkhir->status !== 'draft' ? 'Sudah diajukan' : 'Draft belum ada',
-                'batas' => $periode?->tanggal_selesai?->translatedFormat('j F Y') ?? '—',
-                'sisa' => ($periode?->sisa_hari ?? 0).' hari',
-            ],
-            'checklist' => [
-                [
-                    'label' => 'Laporan mingguan',
-                    'detail' => '('.$mingguan->where('status', 'disetujui')->count().' dari '.$totalMinggu.')',
-                    'done' => $mingguan->where('status', 'disetujui')->count() > 0,
-                ],
-                ['label' => 'Draft laporan akhir', 'detail' => null, 'done' => (bool) $laporanAkhir && $laporanAkhir->status !== 'draft'],
-                ['label' => 'Review pembimbing', 'detail' => null, 'done' => $laporanAkhir?->status === 'menunggu'],
-                ['label' => 'Persetujuan final', 'detail' => null, 'done' => $laporanAkhir?->status === 'disetujui'],
-            ],
-            'mingguan' => $barisMingguan,
-        ]);
-    }
-
     public function penilaian()
     {
         $user = $this->user();
@@ -293,10 +223,10 @@ class PesertaPageController extends Controller
 
         $barisRiwayat = $riwayat->values()->map(function (Penilaian $p, int $i) {
             return [
-                'judul' => 'Evaluasi '.($p->jenis === 'akhir' ? 'Akhir' : 'Minggu '.ltrim(str_replace('w', '', (string) $p->periode_key), 'w')),
+                'judul' => 'Penilaian Akhir',
                 'tanggal' => $p->tanggal_format,
                 'nilai' => $p->nilai_rata_rata,
-                'badge' => $i === 0 ? 'Terbaru' : ($p->jenis === 'akhir' ? 'Akhir' : 'Sebelumnya'),
+                'badge' => $i === 0 ? 'Terbaru' : 'Sebelumnya',
                 'terbaru' => $i === 0,
             ];
         })->all();
@@ -305,14 +235,14 @@ class PesertaPageController extends Controller
             'peserta' => $this->identitas($user),
             'nilai' => [
                 'total' => $terakhir?->nilai_rata_rata ?? '—',
-                'pembimbing' => $terakhir?->pembimbing?->nama_lengkap ?? 'Belum ada pembimbing',
+                'penilai' => $terakhir?->penilai?->nama_lengkap ?? 'Belum ada penilai',
                 'diperbarui' => $terakhir?->tanggal_format ?: '—',
             ],
             'aspek' => $this->aspekPenilaian($terakhir),
             'komentar' => [
                 'isi' => $terakhir?->komentar ? '"'.$terakhir->komentar.'"' : '"Belum ada komentar."',
                 'oleh' => $terakhir
-                    ? trim(($terakhir->pembimbing?->nama_lengkap ?? 'Pembimbing').' • '.$terakhir->tanggal_format)
+                    ? trim(($terakhir->penilai?->nama_lengkap ?? 'Penguji').' • '.$terakhir->tanggal_format)
                     : '—',
             ],
             'riwayat' => $barisRiwayat,
@@ -327,29 +257,102 @@ class PesertaPageController extends Controller
         $totalHariKerja = $this->totalHariKerja($periode);
         $hadirPersen = $this->persenKehadiran($kehadiran, $totalHariKerja);
 
-        $laporanMinggu = Laporan::where('user_id', $user->id)->mingguan()->disetujui()->count();
-        $laporanAkhir = Laporan::where('user_id', $user->id)->where('tipe', Laporan::TIPE_AKHIR)->first();
-        $data = $this->dataSertifikat($user, $periode, $kehadiran, $hadirPersen, $laporanMinggu, $laporanAkhir);
+        $data = $this->dataSertifikat($user, $periode);
+
+        $nilaiAkhir = Penilaian::with('penilai')
+            ->where('peserta_id', $user->id)
+            ->where('jenis', Penilaian::JENIS_AKHIR)
+            ->first();
 
         return view('fitur_peserta.sertifikat', [
             'peserta' => $this->identitas($user),
             'progress' => $data['progress'],
             'terkunci' => $data['terkunci'],
             'syarat' => $data['syarat'],
-            'info' => 'Sertifikat akan diterbitkan otomatis setelah semua syarat terpenuhi dan disetujui oleh pembimbing. '
-                .'Pastikan laporan akhir dan penilaian final sudah lengkap sebelum periode magang berakhir.',
+            'nilaiAkhir' => $nilaiAkhir,
+            'hadirPersen' => $hadirPersen,
+            'info' => 'Sertifikat terbit otomatis ketika periode magang Anda selesai. '
+                .'Nilai pada sertifikat terisi otomatis setelah penguji menyimpan penilaian akhir — '
+                .'sertifikat tetap dapat diunduh meskipun nilai belum tersedia.',
         ]);
     }
 
-    public function izin()
+    /**
+     * Halaman cetak sertifikat (A4 landscape). Syarat terbit hanya satu:
+     * periode magang selesai. Nilai penguji bersifat opsional saat terbit —
+     * jika belum ada, sertifikat dicetak dengan skor 0 dan akan menampilkan
+     * nilai terbaru begitu penguji menyimpan penilaian.
+     */
+    public function cetakSertifikat()
     {
-        return view('fitur_peserta.izin', [
-            'peserta' => $this->identitas($this->user()),
-            'jenisOptions' => collect(Izin::JENIS)
-                ->mapWithKeys(fn (string $jenis) => [$jenis => ucfirst($jenis)])
-                ->all(),
-            'catatan' => 'Pengajuan akan ditinjau oleh pembimbing. Pastikan alasan jelas dan lampirkan bukti jika diperlukan '
-                .'(misalnya surat dokter untuk sakit). Status pengajuan dapat dilihat di halaman Riwayat.',
+        $user = $this->user();
+        $periode = $this->periode($user);
+        $kehadiran = $this->ringkasanKehadiran($user);
+        $hadirPersen = $this->persenKehadiran($kehadiran, $this->totalHariKerja($periode));
+
+        $data = $this->dataSertifikat($user, $periode);
+        abort_if($data['terkunci'], 403, 'Sertifikat belum terbit. Periode magang Anda belum selesai.');
+
+        $sertifikat = Sertifikat::firstOrNew(['user_id' => $user->id]);
+        if ($sertifikat->status !== 'terbit') {
+            $today = Carbon::today();
+            $sertifikat->fill([
+                'progress' => 100,
+                'status' => 'terbit',
+                'issued_at' => $sertifikat->issued_at ?? $today,
+                'nomor' => $sertifikat->nomor ?? ('SRT/DIKLAT/'.$today->format('Y').'/'.str_pad((string) $user->id, 4, '0', STR_PAD_LEFT)),
+            ])->save();
+        }
+
+        $magang = $user->dataMagang;
+        $penilaian = Penilaian::with(['detail.kriteria', 'penilai.dataDiri'])
+            ->where('peserta_id', $user->id)
+            ->where('jenis', Penilaian::JENIS_AKHIR)
+            ->first();
+
+        // Penanda tangan: penguji yang memberi nilai; jika belum dinilai,
+        // penguji yang ditugaskan pada data magang peserta.
+        $penguji = $penilaian?->penilai ?? $magang?->penguji;
+
+        // Penanda tangan kedua: admin aktif terlama (kepala bidang/unit terkait).
+        $pejabat = User::where('role', User::ROLE_ADMIN)
+            ->where('status', 'aktif')
+            ->with('dataDiri')
+            ->orderBy('id')
+            ->first();
+
+        return view('fitur_peserta.cetaksertifikat', [
+            'nomor' => $sertifikat->nomor,
+            'terbitPada' => $sertifikat->issued_at ?? now(),
+            'nama' => $user->nama_lengkap,
+            'nim' => $magang?->nis_nim ?: '-',
+            'prodi' => $magang?->prodi ?: '-',
+            'institusi' => $magang?->institusi_label ?: '-',
+            'penempatan' => $magang?->penempatan ?: '-',
+            'bidang' => $magang?->bidang ?: '-',
+            'periodeNama' => $periode?->nama ?: ($magang?->periode_label ?? '-'),
+            'periodeRentang' => $periode?->rentang ?? '-',
+            'hadirPersen' => $hadirPersen,
+            'hariHadir' => $kehadiran['hadir'] + $kehadiran['terlambat'],
+            'skor' => (int) round((float) ($penilaian?->total_skor ?? 0)),
+            'grade' => $penilaian
+                ? ($penilaian->grade ?: Penilaian::gradeDariSkor((float) $penilaian->total_skor))
+                : '—',
+            'rataLima' => $penilaian?->nilai_rata_rata ?? '0,0',
+            'rincian' => $penilaian
+                ? $penilaian->detail
+                    ->map(fn (PenilaianDetail $d) => [
+                        'nama' => $d->kriteria?->nama ?: 'Kriteria',
+                        'nilai' => number_format((float) $d->nilai, 1, ',', '.'),
+                    ])
+                    ->all()
+                : [],
+            'penguji' => $penguji?->nama_lengkap ?: 'Penguji',
+            'pengujiNip' => $penguji?->dataDiri?->nip ?: '—',
+            'pejabat' => $pejabat?->nama_lengkap ?: '—',
+            'pejabatNip' => $pejabat?->dataDiri?->nip ?: '—',
+            'pejabatJabatan' => $pejabat?->dataDiri?->jabatan ?: 'Kepala Bidang Aplikasi Informatika',
+            'komentar' => $penilaian?->komentar,
         ]);
     }
 
@@ -375,6 +378,7 @@ class PesertaPageController extends Controller
                 'prodi' => $magang?->prodi ?? '—',
                 'unit_kerja' => $magang?->penempatan ?? '—',
                 'pembimbing' => $magang?->pembimbing_nama ?? 'Belum ditentukan',
+                'penguji' => $magang?->penguji_nama ?? 'Belum ditentukan',
                 'periode' => $this->periode($user)?->rentang ?? ($magang?->periode_label ?? '—'),
                 'status' => ucfirst((string) $user->status),
             ],
@@ -385,173 +389,34 @@ class PesertaPageController extends Controller
      * AKSI (POST)
      * ==================================================================== */
 
-    public function storeAbsen(Request $request)
+    /**
+     * Peserta dapat mengganti passwordnya sendiri dari halaman Profil.
+     */
+    public function gantiPassword(Request $request)
     {
-        $validated = $request->validate([
-            'jenis' => ['required', 'in:masuk,pulang'],
-            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
-            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
-            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:4096'],
-        ]);
-
-        $user = $this->user();
-
-        if ($this->magangSudahSelesai($user)) {
-            return back()->with('error', 'Periode magang Anda sudah berakhir, absensi tidak dapat diisi lagi.');
-        }
-
-        $hariIni = Carbon::today();
-        $hariKerja = (array) Pengaturan::ambil('hari_kerja', ['Senin', 'Selasa', 'Rabu', 'Kamis']);
-        $namaHari = $this->namaHari($hariIni->dayOfWeekIso);
-
-        if (! in_array($namaHari, $hariKerja, true)) {
-            return back()->with('error', "Hari ini ({$namaHari}) bukan hari kerja magang. Absensi tidak dicatat.");
-        }
-
-        $absen = Absensi::firstOrNew([
-            'user_id' => $user->id,
-            'tanggal' => $hariIni->toDateString(),
-        ]);
-
-        $fotoPath = null;
-        if ($request->hasFile('foto')) {
-            $fotoPath = $request->file('foto')->store('absensi/'.$hariIni->format('Y-m'), 'public');
-        }
-
-        // Jam dinding saat ini (bukan $hariIni yang selalu tengah malam).
-        $jamSekarang = Carbon::now()->format('H:i:s');
-
-        if ($validated['jenis'] === 'masuk') {
-            if ($absen->jam_masuk) {
-                return back()->with('error', 'Anda sudah melakukan absen masuk pukul '.substr($absen->jam_masuk, 0, 5).'.');
-            }
-            if ($jamSekarang > '11:59:59') {
-                return back()->with('error', 'Absen masuk hanya dapat dilakukan sebelum pukul 12.00 WIB.');
-            }
-
-            $absen->jam_masuk = $jamSekarang;
-            $absen->status = Absensi::statusDariJamMasuk($jamSekarang);
-            $absen->foto_masuk_path = $fotoPath ?? $absen->foto_masuk_path;
-            $pesan = 'Absen masuk berhasil dicatat pukul '.substr($jamSekarang, 0, 5)
-                .' WIB — status '.ucfirst($absen->status).'.';
-        } else {
-            if (! $absen->jam_masuk) {
-                return back()->with('error', 'Anda belum melakukan absen masuk hari ini.');
-            }
-            if ($absen->jam_pulang) {
-                return back()->with('error', 'Anda sudah melakukan absen pulang pukul '.substr($absen->jam_pulang, 0, 5).'.');
-            }
-            if ($jamSekarang < '12:00:00') {
-                return back()->with('error', 'Absen pulang baru dapat dilakukan setelah pukul 12.00 WIB.');
-            }
-
-            $absen->jam_pulang = $jamSekarang;
-            $absen->foto_pulang_path = $fotoPath ?? $absen->foto_pulang_path;
-            $pesan = 'Absen pulang berhasil dicatat pukul '.substr($jamSekarang, 0, 5).' WIB.';
-        }
-
-        $absen->latitude = $validated['latitude'] ?? $absen->latitude;
-        $absen->longitude = $validated['longitude'] ?? $absen->longitude;
-        $absen->lokasi ??= $user->dataMagang?->penempatan;
-        $absen->save();
-
-        ActivityLog::catat('absensi', $pesan, $user);
-
-        return redirect()->route('peserta.absensi')->with('success', $pesan);
-    }
-
-    public function storeIzin(Request $request)
-    {
-        $validated = $request->validate([
-            'jenis' => ['required', 'in:'.implode(',', Izin::JENIS)],
-            'tanggal_mulai' => ['required', 'date'],
-            'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
-            'alasan' => ['required', 'string', 'min:10', 'max:1000'],
-            'bukti' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+        $request->validate([
+            'password_lama' => ['required', 'string'],
+            'password_baru' => ['required', 'string', 'min:8', 'confirmed', 'different:password_lama'],
         ], [
-            'alasan.min' => 'Alasan minimal 10 karakter agar mudah ditinjau pembimbing.',
+            'password_lama.required' => 'Mohon isi password saat ini.',
+            'password_baru.required' => 'Mohon isi password baru.',
+            'password_baru.min' => 'Password baru minimal 8 karakter.',
+            'password_baru.confirmed' => 'Konfirmasi password tidak cocok.',
+            'password_baru.different' => 'Password baru tidak boleh sama dengan password lama.',
         ]);
 
         $user = $this->user();
 
-        if ($this->magangSudahSelesai($user)) {
-            return back()->with('error', 'Periode magang Anda sudah berakhir, pengajuan izin tidak dapat dikirim lagi.');
+        if (! Hash::check($request->input('password_lama'), $user->password)) {
+            return back()->withErrors(['password_lama' => 'Password saat ini tidak sesuai.'])->withInput();
         }
 
-        $buktiPath = $request->hasFile('bukti')
-            ? $request->file('bukti')->store('izin', 'public')
-            : null;
+        // Kolom password memakai cast "hashed", jadi cukup isi nilai mentahnya.
+        $user->update(['password' => $request->input('password_baru')]);
 
-        $izin = Izin::create([
-            'user_id' => $user->id,
-            'jenis' => $validated['jenis'],
-            'tanggal_mulai' => $validated['tanggal_mulai'],
-            'tanggal_selesai' => $validated['tanggal_selesai'],
-            'alasan' => $validated['alasan'],
-            'bukti_path' => $buktiPath,
-            'status' => 'menunggu',
-        ]);
+        ActivityLog::catat('keamanan', 'Mengubah password akun.', $user);
 
-        // Tandai absensi pada rentang izin agar tidak terhitung alpha.
-        $tanggal = Carbon::parse($validated['tanggal_mulai']);
-        $selesai = Carbon::parse($validated['tanggal_selesai']);
-        while ($tanggal->lessThanOrEqualTo($selesai)) {
-            Absensi::firstOrCreate(
-                ['user_id' => $user->id, 'tanggal' => $tanggal->toDateString()],
-                [
-                    'status' => 'izin',
-                    'keterangan' => 'Pengajuan '.$validated['jenis'].' — menunggu persetujuan',
-                ],
-            );
-            $tanggal->addDay();
-        }
-
-        ActivityLog::catat('izin', 'Mengajukan '.$validated['jenis'].' untuk '.$izin->rentang, $user);
-
-        return redirect()->route('peserta.izin')->with(
-            'success',
-            'Pengajuan '.$validated['jenis'].' ('.$izin->rentang.') berhasil dikirim. Status dapat dicek di halaman Riwayat.'
-        );
-    }
-
-    public function storeLaporan(Request $request)
-    {
-        $user = $this->user();
-        $periode = $this->periode($user);
-        $totalMinggu = $periode?->total_minggu ?? 8;
-
-        $disetujui = Laporan::where('user_id', $user->id)->mingguan()->disetujui()->count();
-        $kehadiran = $this->ringkasanKehadiran($user);
-        $totalHariKerja = $this->totalHariKerja($periode);
-        $hadirPersen = $this->persenKehadiran($kehadiran, $totalHariKerja);
-        $minKehadiran = (int) Pengaturan::ambil('min_kehadiran', 80);
-
-        if ($disetujui < $totalMinggu) {
-            return back()->with('error', "Laporan akhir belum dapat diajukan. Laporan mingguan yang disetujui baru {$disetujui} dari {$totalMinggu}.");
-        }
-
-        if ($hadirPersen < $minKehadiran) {
-            return back()->with('error', "Kehadiran Anda {$hadirPersen}% — di bawah syarat minimal {$minKehadiran}% untuk mengajukan laporan akhir.");
-        }
-
-        $laporan = Laporan::firstOrNew([
-            'user_id' => $user->id,
-            'tipe' => Laporan::TIPE_AKHIR,
-            'minggu_ke' => null,
-        ]);
-
-        if ($laporan->exists && in_array($laporan->status, ['menunggu', 'disetujui'], true)) {
-            return back()->with('info', 'Laporan akhir sudah diajukan dan sedang menunggu review pembimbing.');
-        }
-
-        $laporan->judul = 'Laporan Akhir Magang';
-        $laporan->status = 'menunggu';
-        $laporan->submitted_at = now();
-        $laporan->save();
-
-        ActivityLog::catat('laporan', 'Mengajukan laporan akhir magang', $user);
-
-        return back()->with('success', 'Laporan akhir berhasil diajukan. Menunggu review pembimbing.');
+        return redirect()->route('peserta.profil')->with('success', 'Password berhasil diubah!');
     }
 
     /* ======================================================================
@@ -580,7 +445,7 @@ class PesertaPageController extends Controller
 
     private function periode(User $user): ?Periode
     {
-        return $user->dataMagang?->periodeRel;
+        return $user->dataMagang?->periodeEfektif();
     }
 
     /**
@@ -640,7 +505,7 @@ class PesertaPageController extends Controller
     private function identitas(User $user): array
     {
         $magang = $user->dataMagang;
-        $periode = $magang?->periodeRel;
+        $periode = $magang?->periodeEfektif();
 
         $periodePanjang = $periode?->tanggal_mulai && $periode?->tanggal_selesai
             ? $periode->tanggal_mulai->translatedFormat('j F').' – '.$periode->tanggal_selesai->translatedFormat('j F Y')
@@ -755,27 +620,58 @@ class PesertaPageController extends Controller
     }
 
     /**
-     * Skor per minggu (ascending) dari tabel penilaian.
+     * Tren perkembangan mingguan peserta.
+     *
+     * Karena penilaian kini hanya satu nilai akhir, grafik perkembangan
+     * memakai persentase kehadiran kumulatif per minggu dari data absensi.
      *
      * @return array<int, array{minggu:int, rentang:string, skor:int}>
      */
     private function skorMingguan(User $user, ?Periode $periode): array
     {
-        $rows = Penilaian::where('peserta_id', $user->id)
-            ->where('jenis', 'mingguan')
-            ->orderBy('tanggal')
-            ->orderBy('id')
-            ->get();
+        if ($periode === null || $periode->tanggal_mulai === null) {
+            return [];
+        }
 
-        return $rows->map(function (Penilaian $p) use ($periode) {
-            $minggu = (int) preg_replace('/\D/', '', (string) $p->periode_key);
+        $mingguTerakhir = max(1, min($periode->total_minggu, $periode->mingguAktif()));
+        $akhir = $periode->tanggal_selesai !== null && $periode->tanggal_selesai->lessThan(Carbon::today())
+            ? $periode->tanggal_selesai->copy()
+            : Carbon::today();
 
-            return [
+        $absensi = Absensi::where('user_id', $user->id)
+            ->whereBetween('tanggal', [$periode->tanggal_mulai->toDateString(), $akhir->toDateString()])
+            ->get(['tanggal', 'status']);
+
+        $rows = [];
+        for ($minggu = 1; $minggu <= $mingguTerakhir; $minggu++) {
+            $batas = $periode->selesaiMinggu($minggu);
+            if ($batas === null || $batas->greaterThan($akhir)) {
+                $batas = $akhir;
+            }
+
+            $hariKerja = 0;
+            $tanggal = $periode->tanggal_mulai->copy()->startOfDay();
+            while ($tanggal->lessThanOrEqualTo($batas->copy()->startOfDay())) {
+                if ($tanggal->dayOfWeekIso <= 4) {
+                    $hariKerja++;
+                }
+                $tanggal->addDay();
+            }
+
+            $masuk = $absensi
+                ->filter(fn (Absensi $a) => $a->tanggal !== null
+                    && $a->tanggal->lessThanOrEqualTo($batas)
+                    && in_array($a->status, ['hadir', 'terlambat'], true))
+                ->count();
+
+            $rows[] = [
                 'minggu' => $minggu,
-                'rentang' => $periode ? $periode->rentangMinggu(max(1, $minggu)) : '',
-                'skor' => (int) round($p->total_skor),
+                'rentang' => $periode->rentangMinggu($minggu),
+                'skor' => $hariKerja > 0 ? (int) round(min(100, $masuk / $hariKerja * 100)) : 0,
             ];
-        })->values()->all();
+        }
+
+        return $rows;
     }
 
     private function chartSkor(array $skorMingguan, string $variant): array
@@ -789,7 +685,7 @@ class PesertaPageController extends Controller
 
     private function penilaianTerakhir(User $user): ?Penilaian
     {
-        return Penilaian::with(['detail.kriteria', 'pembimbing'])
+        return Penilaian::with(['detail.kriteria', 'penilai'])
             ->where('peserta_id', $user->id)
             ->terbaru()
             ->first();
@@ -908,80 +804,35 @@ class PesertaPageController extends Controller
             ->all();
     }
 
-    private function statusLaporanAkhir(?Laporan $laporan): string
-    {
-        return match ($laporan?->status) {
-            'disetujui' => 'Disetujui pembimbing',
-            'ditolak' => 'Perlu revisi',
-            'menunggu' => 'Menunggu review',
-            default => 'Belum dikumpulkan',
-        };
-    }
-
-    private function batasLaporan(?Periode $periode): string
-    {
-        if (! $periode?->tanggal_selesai) {
-            return 'Belum ditentukan';
-        }
-
-        return $periode->tanggal_selesai->translatedFormat('j F Y')
-            .' ('.$periode->sisa_hari.' hari lagi)';
-    }
-
     /**
-     * Progress + rincian syarat sertifikat.
+     * Progress penerbitan sertifikat. Syaratnya satu: periode magang peserta
+     * selesai — tiap peserta punya periodenya masing-masing, jadi patokannya
+     * status `selesai` atau tanggal_selesai periode yang sudah terlewat.
+     * Nilai penguji TIDAK menjadi syarat; sertifikat tetap terbit dengan
+     * skor 0 sampai penguji menyimpan penilaian akhir.
      */
-    private function dataSertifikat(User $user, ?Periode $periode, array $kehadiran, int $hadirPersen, int $laporanMinggu, ?Laporan $laporanAkhir): array
+    private function dataSertifikat(User $user, ?Periode $periode): array
     {
-        $minKehadiran = (int) Pengaturan::ambil('min_kehadiran', 80);
-        $totalMinggu = $periode?->total_minggu ?? 8;
-        $penilaianFinal = Penilaian::where('peserta_id', $user->id)->where('jenis', 'akhir')->first();
+        $selesai = $this->magangSudahSelesai($user)
+            || ($periode?->tanggal_selesai !== null && $periode->tanggal_selesai->lessThan(Carbon::today()));
+
         $sertifikat = Sertifikat::where('user_id', $user->id)->first();
-
-        $syarat = [
-            [
-                'label' => "Absensi minimal {$minKehadiran}%",
-                'detail' => '(Saat ini '.$hadirPersen.'%)',
-                'done' => $hadirPersen >= $minKehadiran,
-            ],
-            [
-                'label' => 'Laporan mingguan',
-                'detail' => "({$laporanMinggu}/{$totalMinggu} disetujui)",
-                'done' => $laporanMinggu >= $totalMinggu,
-            ],
-            [
-                'label' => 'Laporan akhir disetujui',
-                'detail' => $this->statusLaporanAkhir($laporanAkhir),
-                'done' => $laporanAkhir?->status === 'disetujui',
-            ],
-            [
-                'label' => 'Penilaian pembimbing final',
-                'detail' => $penilaianFinal ? 'Skor '.(int) round($penilaianFinal->total_skor) : 'Menunggu evaluasi akhir',
-                'done' => (bool) $penilaianFinal,
-            ],
-        ];
-
-        $terpenuhi = count(array_filter($syarat, fn (array $s) => $s['done']));
-        $progress = (int) round($terpenuhi / count($syarat) * 100);
-
-        // Simpan progres terbaru agar admin/pembimbing melihat angka yang sama.
-        $status = $progress >= 100 ? 'terbit' : 'proses';
-        $data = Sertifikat::updateOrCreate(
-            ['user_id' => $user->id],
-            [
-                'progress' => $progress,
-                'status' => $status,
-                'nomor' => $progress >= 100
-                    ? ($sertifikat?->nomor ?? 'SRT/MKD/'.now()->format('Y').'/'.str_pad((string) $user->id, 4, '0', STR_PAD_LEFT))
-                    : null,
-                'issued_at' => $progress >= 100 ? ($sertifikat?->issued_at ?? now()) : null,
-            ],
-        );
+        $today = Carbon::today();
+        $rentang = $periode?->rentang ?? ($user->dataMagang?->periode_label ?? 'Periode tidak terdaftar');
 
         return [
-            'progress' => $data->progress,
-            'terkunci' => $data->terkunci,
-            'syarat' => $syarat,
+            'progress' => $selesai ? 100 : 0,
+            'syarat' => [[
+                'label' => 'Periode magang selesai',
+                'detail' => $rentang.($selesai ? ' • selesai' : ' • berjalan'),
+                'done' => $selesai,
+            ]],
+            'nomor' => $selesai
+                ? ($sertifikat?->nomor ?? 'SRT/DIKLAT/'.$today->format('Y').'/'.str_pad((string) $user->id, 4, '0', STR_PAD_LEFT))
+                : '-',
+            'issued_at' => $selesai ? ($sertifikat?->issued_at ?? $today) : null,
+            'terkunci' => ! $selesai,
+            'status' => $selesai ? 'terbit' : 'proses',
         ];
     }
 

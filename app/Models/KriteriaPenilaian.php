@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['kode', 'nama', 'bobot', 'deskripsi', 'urutan', 'aktif'])]
+#[Fillable(['kode', 'nama', 'bobot', 'auto_absensi', 'deskripsi', 'urutan', 'aktif'])]
 class KriteriaPenilaian extends Model
 {
     protected $table = 'kriteria_penilaian';
@@ -19,6 +19,12 @@ class KriteriaPenilaian extends Model
     public function scopeAktif($query)
     {
         return $query->where('aktif', true);
+    }
+
+    /** Kriteria yang nilainya diambil otomatis dari rekap absensi peserta. */
+    public function scopeAutoAbsensi($query)
+    {
+        return $query->where('auto_absensi', true);
     }
 
     public function scopeTerurut($query)
@@ -38,6 +44,7 @@ class KriteriaPenilaian extends Model
     {
         return [
             'aktif' => 'boolean',
+            'auto_absensi' => 'boolean',
             'bobot' => 'integer',
             'urutan' => 'integer',
         ];

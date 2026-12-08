@@ -1,28 +1,30 @@
 @php
+    $isPenguji = auth()->user()?->isPenguji() ?? false;
+    $isPembimbing = auth()->user()?->isPembimbing() ?? false;
     $menus = [
         'peserta' => [
             ['Beranda', 'peserta.dashboard', 'layout-dashboard'],
-            ['Absensi', 'peserta.absensi', 'scan-face'],
             ['Riwayat kehadiran', 'peserta.riwayat', 'history'],
+            ['Laporan harian', 'peserta.laporan-harian', 'book-open'],
             ['Grafik perkembangan', 'peserta.grafik', 'chart-no-axes-combined'],
             ['Penilaian & feedback', 'peserta.penilaian', 'star'],
-            ['Laporan akhir', 'peserta.laporan', 'file-text'],
             ['Sertifikat', 'peserta.sertifikat', 'award'],
-            ['Ajukan ketidakhadiran', 'peserta.izin', 'calendar-off'],
             ['Profil', 'peserta.profil', 'user-round'],
         ],
-        'pembimbing' => [
+        'pembimbing' => array_values(array_filter([
             ['Beranda', 'pembimbing.dashboard', 'layout-dashboard'],
             ['Daftar peserta', 'pembimbing.peserta', 'users-round', 'pembimbing.detailpeserta'],
-            ['Approval logbook', 'pembimbing.logbook', 'book-open-check'],
-            ['Penilaian peserta', 'pembimbing.penilaianpeserta', 'star'],
+            $isPembimbing ? ['Logbook peserta', 'pembimbing.logbook', 'book-open'] : null,
+            $isPembimbing ? ['Rekap absensi', 'pembimbing.absensi', 'calendar-check'] : null,
+            // Menu penilaian hanya tampil untuk penguji; pembimbing tidak menilal.
+            $isPenguji ? ['Penilaian peserta', 'pembimbing.penilaianpeserta', 'star'] : null,
             ['Laporan bimbingan', 'pembimbing.laporanbimbingan', 'chart-no-axes-combined'],
             ['Profil', 'pembimbing.profile', 'user-round'],
-        ],
+        ])),
         'admin' => [
             ['Dashboard', 'admin.dashboard', 'layout-dashboard'],
             ['Manajemen peserta', 'admin.manajemen-peserta', 'users-round'],
-            ['Manajemen pembimbing', 'admin.manajemen-pembimbing', 'user-round-check'],
+            ['Manajemen penilai', 'admin.manajemen-penilai', 'user-round-check'],
             ['Monitoring kinerja', 'admin.monitoring', 'chart-no-axes-combined'],
             ['Laporan & penilaian', 'admin.kelola-penilaian', 'clipboard-check'],
             ['CMS konten', 'admin.cms', 'panels-top-left'],
@@ -40,12 +42,12 @@
     };
     $roleMeta = [
         'peserta' => ['label' => 'Peserta magang', 'icon' => 'graduation-cap'],
-        'pembimbing' => ['label' => 'Pembimbing magang', 'icon' => 'users-round'],
+        'pembimbing' => ['label' => $isPenguji ? 'Penguji magang' : 'Pembimbing magang', 'icon' => 'users-round'],
         'admin' => ['label' => 'Administrator', 'icon' => 'shield-check'],
     ][$role];
     $help = [
-        'peserta' => ['title' => 'Butuh bantuan?', 'copy' => 'Pelajari alur absensi dan logbook agar progres magangmu tetap rapi.', 'label' => 'Buka panduan', 'route' => 'peserta.laporan', 'icon' => 'circle-help'],
-        'pembimbing' => ['title' => 'Ruang bimbingan', 'copy' => 'Tinjau logbook dan beri umpan balik yang membangun setiap minggu.', 'label' => 'Lihat logbook', 'route' => 'pembimbing.logbook', 'icon' => 'book-open-check'],
+        'peserta' => ['title' => 'Butuh bantuan?', 'copy' => 'Pelajari alur absensi dan logbook agar progres magangmu tetap rapi.', 'label' => 'Buka panduan', 'route' => 'peserta.riwayat', 'icon' => 'circle-help'],
+        'pembimbing' => ['title' => 'Ruang bimbingan', 'copy' => 'Pantau data logbook dan beri umpan balik yang membangun setiap minggu.', 'label' => 'Lihat logbook', 'route' => 'pembimbing.logbook', 'icon' => 'book-open'],
         'admin' => ['title' => 'Pusat kendali', 'copy' => 'Pantau performa program dan tindak lanjuti peserta yang perlu perhatian.', 'label' => 'Monitoring', 'route' => 'admin.monitoring', 'icon' => 'chart-no-axes-combined'],
     ][$role];
 @endphp

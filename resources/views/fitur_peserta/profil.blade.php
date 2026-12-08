@@ -118,6 +118,10 @@
                     <p class="text-sm font-semibold text-foreground">{{ $magang['pembimbing'] }}</p>
                 </div>
                 <div>
+                    <p class="text-xs font-medium text-muted mb-1">Penguji</p>
+                    <p class="text-sm font-semibold text-foreground">{{ $magang['penguji'] ?? 'Belum ditentukan' }}</p>
+                </div>
+                <div>
                     <p class="text-xs font-medium text-muted mb-1">Periode Magang</p>
                     <p class="text-sm font-semibold text-foreground">{{ $magang['periode'] }}</p>
                 </div>
@@ -129,6 +133,37 @@
                     </span>
                 </div>
             </div>
+        </div>
+
+        <!-- Keamanan Akun -->
+        <div class="glass-card rounded-2xl p-6">
+            <div class="flex items-center gap-2 mb-5">
+                <div class="w-8 h-8 rounded-lg bg-komdigi-cerulean/20 flex items-center justify-center">
+                    <i data-lucide="lock-keyhole" class="w-4 h-4 text-komdigi-cerulean" aria-hidden="true"></i>
+                </div>
+                <h3 class="text-base font-bold text-foreground">Keamanan Akun</h3>
+            </div>
+            <p class="text-xs text-muted mb-4">Ubah password awal akunmu kapan saja. Password minimal 8 karakter.</p>
+            <form method="POST" action="{{ route('peserta.password.update') }}">
+                @csrf
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="form-label" for="oldPass">Password Saat Ini</label>
+                        <input type="password" class="form-input" id="oldPass" name="password_lama" placeholder="Masukkan password saat ini" required>
+                    </div>
+                    <div>
+                        <label class="form-label" for="newPass">Password Baru</label>
+                        <input type="password" class="form-input" id="newPass" name="password_baru" placeholder="Minimal 8 karakter" required>
+                    </div>
+                    <div>
+                        <label class="form-label" for="confirmPass">Konfirmasi Password Baru</label>
+                        <input type="password" class="form-input" id="confirmPass" name="password_baru_confirmation" placeholder="Ulangi password baru" required>
+                    </div>
+                </div>
+                <div class="flex justify-end mt-4">
+                    <button type="submit" class="ui-button px-5 py-2.5 text-sm">Ubah Password</button>
+                </div>
+            </form>
         </div>
     </div>
 @endsection

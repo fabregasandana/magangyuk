@@ -15,7 +15,7 @@ use App\Models\Penilaian;
 use App\Models\PenilaianDetail;
 use App\Models\Periode;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
+use App\Support\KehadiranPenilaian;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -27,11 +27,13 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
- * Controller halaman role PEMBIMBING.
+ * Controller halaman role PEMBIMBING & PENGUJI (dashboard bersama).
  *
  * Seluruh data dibaca dari database dan dibatasi pada peserta yang benar-benar
- * dibimbing oleh pembimbing yang sedang login (data_magang.pembimbing_id).
- * View hanya merender; semua kelas Tailwind dipetakan dari konstanta statis.
+ * ditugaskan kepada user yang sedang login: pembimbing lewat
+ * data_magang.pembimbing_id, penguji lewat data_magang.penguji_id. Penilaian
+ * akhir hanya dapat dibuat penguji. View hanya merender; semua kelas Tailwind
+ * dipetakan dari konstanta statis.
  */
 class PembimbingPageController extends Controller
 {
@@ -89,6 +91,17 @@ class PembimbingPageController extends Controller
         'alpha' => 'Alpha',
     ];
 
+    /**
+     * Gaya badge status logbook (read-only). Status diisi oleh sumber data
+     * (sementara masih data dummy; ke depan disinkron dari aplikasi laporan
+     * harian) — pembimbing tidak lagi menyetujui logbook di sini.
+     */
+    private const GAYA_LOGBOOK = [
+        Logbook::STATUS_DISETUJUI => ['label' => 'Disetujui', 'badge' => 'bg-emerald-100 text-emerald-700'],
+        Logbook::STATUS_DITOLAK => ['label' => 'Ditolak', 'badge' => 'bg-rose-100 text-rose-700'],
+        Logbook::STATUS_MENUNGGU => ['label' => 'Menunggu', 'badge' => 'bg-amber-100 text-amber-700'],
+    ];
+
     private const LABEL_AKSI = [
         'login' => 'Masuk ke sistem',
         'logout' => 'Keluar dari sistem',
@@ -128,24 +141,23 @@ class PembimbingPageController extends Controller
     public function dashboard()
     {
         $peserta = $this->daftarPeserta();
-        $pending = $this->logbookMenunggu(3);
         $ringkasan = $this->ringkasan($peserta);
-        $tren = $this->trenSkor(array_column($peserta, 'id'));
+        $nilai = $this->nilaiAkhirPeserta(array_column($peserta, 'id'));
 
-        $jumlahTitik = count($tren['data']);
-        $delta = $jumlahTitik >= 2
-            ? $tren['data'][$jumlahTitik - 1] - $tren['data'][$jumlahTitik - 2]
-            : 0;
+        $sudahDinilai = count($nilai['data']);
+        $belumDinilai = max(0, count($peserta) - $sudahDinilai);
 
         return view('dashboard.pembimbing', [
             'mentor' => $this->mentor(),
             'jumlahPeserta' => count($peserta),
             'ringkasan' => $ringkasan,
-            'deltaSkor' => ($delta >= 0 ? '+' : '−').number_format(abs($delta), 1, ',', '.').' dari minggu lalu',
+            'deltaSkor' => $sudahDinilai > 0
+                ? $sudahDinilai.' peserta sudah memiliki nilai akhir'.($belumDinilai > 0 ? ', '.$belumDinilai.' belum dinilai' : '')
+                : 'Belum ada nilai akhir untuk peserta Anda',
             'perluPerhatian' => array_values(array_filter($peserta, fn (array $p) => $p['status'] === 'perhatian')),
             'pesertaSorot' => array_slice($peserta, 0, 4),
-            'logbookPending' => $pending,
-            'chartPerforma' => $this->chartLine($tren['labels'], $tren['data']),
+            'logbookTerbaru' => $this->logbookTerbaru(3),
+            'chartPerforma' => $this->chartBar($nilai['labels'], $nilai['data']),
         ]);
     }
 
@@ -179,12 +191,11 @@ class PembimbingPageController extends Controller
 
         $user = User::with(['dataDiri', 'dataMagang.periodeRel', 'dataMagang.institusiRel'])
             ->findOrFail($kartu['id']);
-        $periode = $user->dataMagang?->periodeRel;
+        $periode = $user->dataMagang?->periodeEfektif();
         $kehadiran = $this->ringkasanKehadiran($user, $periode);
 
         $penilaian = Penilaian::where('peserta_id', $user->id)->get();
         $rataDetail = PenilaianDetail::whereIn('penilaian_id', $penilaian->pluck('id'))->avg('nilai');
-        $logbookPending = Logbook::where('user_id', $user->id)->menunggu()->count();
 
         return view('fitur_pembimbing.detailpeserta', [
             'mentor' => $this->mentor(),
@@ -207,9 +218,9 @@ class PembimbingPageController extends Controller
                     'label' => 'Logbook',
                     'nilai' => $kartu['logbook_terisi'].'/'.$kartu['logbook_total'],
                     'warna' => 'text-sky-400',
-                    'keterangan' => $logbookPending > 0
-                        ? $logbookPending.' menunggu approval'
-                        : 'Semua sudah direview',
+                    'keterangan' => $kartu['logbook_kosong'] > 0
+                        ? $kartu['logbook_kosong'].' minggu belum diisi'
+                        : 'Semua minggu terisi',
                 ],
                 [
                     'label' => 'Penilaian',
@@ -219,9 +230,9 @@ class PembimbingPageController extends Controller
                 ],
             ],
             'chartSkor' => (function () use ($user) {
-                $mingguan = $this->skorMingguan($user);
+                $kriteria = $this->skorKriteriaAkhir($user);
 
-                return $this->chartLine($mingguan['labels'], $mingguan['data'], 'Skor');
+                return $this->chartBar($kriteria['labels'], $kriteria['data'], 'Skor Kriteria');
             })(),
             'chartKehadiran' => (function () use ($user, $periode) {
                 $mingguan = $this->kehadiranMingguan($user, $periode);
@@ -242,29 +253,36 @@ class PembimbingPageController extends Controller
         abort_if($daftar === [], 404, 'Belum ada peserta yang ditugaskan kepada Anda.');
 
         $idDiminta = (int) $request->query('peserta', 0) ?: (int) old('peserta_id', 0);
-        // Id diminta tapi bukan bimbingan kita → 404, jangan diam-diam pindah peserta.
+        // Id diminta tapi bukan penugasan kita → 404, jangan diam-diam pindah peserta.
         $kartu = $idDiminta ? collect($daftar)->firstWhere('id', $idDiminta) : $daftar[0];
-        abort_if($kartu === null, 404, 'Peserta tidak ditemukan dalam bimbingan Anda.');
+        abort_if($kartu === null, 404, 'Peserta tidak ditemukan dalam penugasan Anda.');
 
         $user = User::with('dataMagang.periodeRel')->findOrFail($kartu['id']);
-        $periode = $user->dataMagang?->periodeRel;
-        $opsiPeriode = $this->opsiPeriode($periode);
-        $keyDefault = $opsiPeriode['mingguan'][0]['value'] ?? 'w1';
+        $periode = $user->dataMagang?->periodeEfektif();
 
         return view('fitur_pembimbing.penilaianpeserta', [
             'mentor' => $this->mentor(),
             'jumlahPeserta' => count($daftar),
             'pesertaTerpilih' => $kartu,
             'opsiPeserta' => $daftar,
-            'kriteria' => $this->kriteriaForm($kartu['id'], $keyDefault),
-            'opsiPeriode' => $opsiPeriode,
-            'riwayat' => $this->riwayatPenilaian($kartu['id'], $periode),
+            'kriteria' => $this->kriteriaForm($user, $periode),
+            'kehadiran' => KehadiranPenilaian::ringkas($user, $periode),
+            'penilaianAkhir' => Penilaian::with('detail.kriteria')
+                ->where('peserta_id', $user->id)
+                ->where('jenis', Penilaian::JENIS_AKHIR)
+                ->first(),
+            'riwayat' => $this->riwayatPenilaian($user, $periode),
         ]);
     }
 
-    public function logbook()
+    /**
+     * Data logbook peserta bimbingan (read-only). Tidak ada approval di sisi
+     * pembimbing — logbook hanya dilihat; sumber datanya akan disinkron dari
+     * aplikasi laporan harian (sementara masih data dummy dari seeder).
+     */
+    public function logbook(?Request $request = null)
     {
-        $entries = $this->logbookMenunggu();
+        $entries = $this->logbookTerbaru();
 
         $minggu = [];
         foreach ($entries as $entry) {
@@ -273,11 +291,15 @@ class PembimbingPageController extends Controller
         // Urutkan dari minggu terbaru.
         krsort($minggu);
 
+        $statusAktif = (string) ($request?->query('status') ?? 'all');
+
         return view('fitur_pembimbing.logbook', [
             'mentor' => $this->mentor(),
             'jumlahPeserta' => count($this->daftarPeserta()),
             'logbook' => $entries,
-            'jumlahPending' => count($entries),
+            'jumlahEntri' => count($entries),
+            'statusAktif' => in_array($statusAktif, ['all', Logbook::STATUS_MENUNGGU,
+                Logbook::STATUS_DISETUJUI, Logbook::STATUS_DITOLAK], true) ? $statusAktif : 'all',
             'opsiPeserta' => collect($entries)
                 ->map(fn (array $e) => ['key' => $e['peserta_key'], 'nama' => $e['peserta_nama']])
                 ->unique('key')
@@ -290,11 +312,69 @@ class PembimbingPageController extends Controller
         ]);
     }
 
+    /**
+     * Rekapitulasi total absensi per peserta bimbingan (read-only). Bukan
+     * entri harian — satu baris per peserta berisi jumlah hadir/terlambat/
+     * izin/alpha dan persentase kehadiran. Sama seperti logbook: tidak ada
+     * approval, dan saat ini sumber datanya masih dummy dari seeder; ke depan
+     * disinkron otomatis dari aplikasi absensi (kolom sumber tabel absensi).
+     */
+    public function absensi()
+    {
+        $daftar = $this->daftarPeserta();
+        $ids = array_column($daftar, 'id');
+
+        // Jumlah per status untuk tiap peserta — cukup satu query group-by.
+        $statusPerPeserta = $ids === []
+            ? collect()
+            : Absensi::whereIn('user_id', $ids)
+                ->selectRaw('user_id, status, count(*) as jumlah')
+                ->groupBy('user_id', 'status')
+                ->get()
+                ->groupBy('user_id');
+
+        $peserta = array_map(function (array $p) use ($statusPerPeserta) {
+            $hitung = $statusPerPeserta->get($p['id'], collect())
+                ->pluck('jumlah', 'status')
+                ->all();
+
+            return $p + [
+                'hadir' => (int) ($hitung['hadir'] ?? 0),
+                'terlambat' => (int) ($hitung['terlambat'] ?? 0),
+                'izin' => (int) ($hitung['izin'] ?? 0) + (int) ($hitung['sakit'] ?? 0) + (int) ($hitung['cuti'] ?? 0),
+                'alpha' => (int) ($hitung['alpha'] ?? 0),
+                'belum' => (int) ($hitung['menunggu'] ?? 0),
+                'total_hari' => array_sum($hitung),
+            ];
+        }, $daftar);
+
+        $rekap = [
+            'hadir' => array_sum(array_column($peserta, 'hadir')),
+            'terlambat' => array_sum(array_column($peserta, 'terlambat')),
+            'izin' => array_sum(array_column($peserta, 'izin')),
+            'alpha' => array_sum(array_column($peserta, 'alpha')),
+            'belum' => array_sum(array_column($peserta, 'belum')),
+        ];
+
+        return view('fitur_pembimbing.absensi', [
+            'mentor' => $this->mentor(),
+            'jumlahPeserta' => count($daftar),
+            'peserta' => $peserta,
+            'rekap' => $rekap,
+            'totalEntri' => array_sum($rekap),
+            'opsiPeriode' => collect($peserta)
+                ->map(fn (array $p) => ['value' => $p['periode_key'], 'label' => $p['periode']])
+                ->unique('value')
+                ->values()
+                ->all(),
+        ]);
+    }
+
     public function laporanBimbingan()
     {
         $peserta = $this->daftarPeserta();
         $ringkasan = $this->ringkasan($peserta);
-        $tren = $this->trenSkor(array_column($peserta, 'id'));
+        $nilai = $this->nilaiAkhirPeserta(array_column($peserta, 'id'));
 
         return view('fitur_pembimbing.laporanbimbingan', [
             'mentor' => $this->mentor(),
@@ -302,7 +382,7 @@ class PembimbingPageController extends Controller
             'peserta' => $peserta,
             'ringkasan' => $ringkasan,
             'chartDistribusi' => $this->chartDoughnut($ringkasan['distribusi']),
-            'chartTren' => $this->chartLine($tren['labels'], $tren['data'], 'Rata-rata Skor', '#38bdf8', 'rgba(56, 189, 248, 0.12)'),
+            'chartTren' => $this->chartBar($nilai['labels'], $nilai['data'], 'Nilai Akhir', '#38bdf8'),
             'evaluasi' => $this->evaluasi($peserta, $ringkasan),
         ]);
     }
@@ -319,7 +399,6 @@ class PembimbingPageController extends Controller
                 ['nilai' => (string) $ringkasan['total'], 'warna' => 'text-white', 'label' => 'Peserta Bimbingan'],
                 ['nilai' => $ringkasan['rata_skor'], 'warna' => 'text-emerald-400', 'label' => 'Rata-rata Skor'],
                 ['nilai' => (string) $ringkasan['penilaian_diberikan'], 'warna' => 'text-komdigi-cerulean', 'label' => 'Penilaian Diberikan'],
-                ['nilai' => (string) $ringkasan['logbook_pending'], 'warna' => 'text-amber-400', 'label' => 'Logbook Pending'],
             ],
             'aktivitas' => ActivityLog::where('user_id', $this->user()->id)
                 ->terbaru()
@@ -343,11 +422,8 @@ class PembimbingPageController extends Controller
     {
         $validated = $request->validate([
             'peserta_id' => ['required', 'integer'],
-            'jenis_periode' => ['required', 'in:mingguan,bulanan'],
-            'periode' => ['required', 'string', 'max:100'],
             'kriteria' => ['required', 'array'],
-            'kriteria.*' => ['required', 'numeric', 'min:0', 'max:100'],
-            'total_skor' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'kriteria.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'komentar' => ['required', 'string', 'min:5', 'max:2000'],
         ], [
             'komentar.required' => 'Mohon isi komentar keseluruhan sebelum menyimpan.',
@@ -356,22 +432,24 @@ class PembimbingPageController extends Controller
         ]);
 
         $ids = $this->bimbingan()->pluck('user_id')->all();
-        abort_unless(in_array((int) $validated['peserta_id'], $ids, true), 403, 'Peserta bukan bimbingan Anda.');
+        abort_unless(in_array((int) $validated['peserta_id'], $ids, true), 403, 'Peserta bukan penugasan Anda.');
 
         $peserta = User::with('dataMagang.periodeRel')->findOrFail((int) $validated['peserta_id']);
-        $periode = $peserta->dataMagang?->periodeRel;
-        $jenis = $validated['jenis_periode'];
-        $key = $validated['periode'];
+        $periode = $peserta->dataMagang?->periodeEfektif();
+        $kriteriaAktif = KriteriaPenilaian::aktif()->terurut()->get()->keyBy('id');
+        abort_if($kriteriaAktif->isEmpty(), 422, 'Belum ada kriteria penilaian aktif.');
 
-        $opsi = $this->opsiPeriode($periode)[$jenis] ?? [];
-        $opsiDipilih = collect($opsi)->firstWhere('value', $key);
-        abort_if(! $opsiDipilih, 422, 'Periode penilaian tidak dikenali.');
-
-        $kriteriaAktif = KriteriaPenilaian::aktif()->pluck('id')->all();
         $nilai = [];
-        foreach ($validated['kriteria'] as $idKriteria => $skalaSeratus) {
-            $id = (int) $idKriteria;
-            if (! in_array($id, $kriteriaAktif, true)) {
+        foreach ($kriteriaAktif as $id => $kriteria) {
+            if ($kriteria->auto_absensi) {
+                // Kriteria disiplin & kehadiran diambil otomatis dari rekap absensi.
+                $nilai[$id] = KehadiranPenilaian::nilaiSkalaLima($peserta, $periode);
+
+                continue;
+            }
+
+            $skalaSeratus = $validated['kriteria'][$id] ?? null;
+            if ($skalaSeratus === null || $skalaSeratus === '') {
                 continue;
             }
             // Slider memakai skala 0–100, penyimpanan memakai skala 0–5.
@@ -379,18 +457,18 @@ class PembimbingPageController extends Controller
         }
         abort_if($nilai === [], 422, 'Kriteria penilaian tidak dikenali.');
 
-        [$penilaian, $baru, $total] = DB::transaction(function () use ($peserta, $jenis, $key, $opsiDipilih, $periode, $validated, $nilai): array {
+        [$penilaian, $baru, $total] = DB::transaction(function () use ($peserta, $validated, $nilai): array {
             $penilaian = Penilaian::firstOrNew([
                 'peserta_id' => $peserta->id,
-                'jenis' => $jenis,
-                'periode_key' => $key,
+                'jenis' => Penilaian::JENIS_AKHIR,
+                'periode_key' => Penilaian::PERIODE_AKHIR,
             ]);
             $baru = ! $penilaian->exists;
 
-            $penilaian->pembimbing_id = $this->user()->id;
-            $penilaian->periode_label = $this->labelPeriodePenilaian($jenis, $key, $opsiDipilih['label'], $periode);
+            $penilaian->penilai_id = $this->user()->id;
+            $penilaian->periode_label = 'Penilaian Akhir';
             $penilaian->komentar = $validated['komentar'];
-            $penilaian->tanggal = $this->tanggalPenilaian($key, $periode);
+            $penilaian->tanggal = Carbon::today();
             $penilaian->status = 'final';
             if ($baru) {
                 $penilaian->di_override_admin = false;
@@ -419,45 +497,14 @@ class PembimbingPageController extends Controller
             return [$penilaian, $baru, $total];
         });
 
-        $pesan = ($baru ? 'Penilaian' : 'Penilaian terbaru').' untuk '.$peserta->nama_lengkap
-            .' ('.$opsiDipilih['label'].') tersimpan dengan skor '
-            .number_format($total, 1, ',', '.').' — '.$penilaian->grade.'.';
+        $pesan = ($baru ? 'Penilaian akhir' : 'Penilaian akhir diperbarui').' untuk '.$peserta->nama_lengkap
+            .' dengan nilai akhir '.number_format($total, 1, ',', '.').' — '.$penilaian->grade.'.';
 
         ActivityLog::catat('penilaian', $pesan, $this->user());
 
         return redirect()
             ->route('pembimbing.penilaianpeserta', ['peserta' => $peserta->id])
             ->with('success', $pesan);
-    }
-
-    public function reviewLogbook(Request $request)
-    {
-        $validated = $request->validate([
-            'logbook_id' => ['required', 'integer'],
-            'keputusan' => ['required', 'in:approve,reject'],
-            'komentar' => ['nullable', 'string', 'max:2000', 'required_if:keputusan,reject'],
-        ], [
-            'komentar.required_if' => 'Komentar wajib diisi jika menolak logbook.',
-            'keputusan.in' => 'Keputusan tidak valid.',
-        ]);
-
-        $logbook = Logbook::with('user.dataMagang')->findOrFail((int) $validated['logbook_id']);
-        $this->pastikanBimbingan($logbook->user?->dataMagang);
-
-        $setuju = $validated['keputusan'] === 'approve';
-        $logbook->update([
-            'status' => $setuju ? Logbook::STATUS_DISETUJUI : Logbook::STATUS_DITOLAK,
-            'reviewed_by' => $this->user()->id,
-            'catatan_review' => $validated['komentar'] ?? ($setuju ? 'Logbook disetujui.' : null),
-        ]);
-
-        $nama = $logbook->user?->nama_lengkap ?? 'Peserta';
-        $pesan = 'Logbook minggu ke-'.$logbook->minggu_ke.' milik '.$nama
-            .($setuju ? ' berhasil disetujui.' : ' ditolak. Peserta akan diberi notifikasi.');
-
-        ActivityLog::catat('logbook', $pesan, $this->user());
-
-        return redirect()->route('pembimbing.logbook')->with('success', $pesan);
     }
 
     public function reviewLaporan(Request $request)
@@ -599,11 +646,13 @@ class PembimbingPageController extends Controller
         return auth()->user();
     }
 
-    /** Semua data_magang yang menunjuk pembimbing yang sedang login. */
+    /** Semua data_magang yang ditugaskan ke user yang sedang login. */
     private function bimbingan(bool $withStatistics = false): Collection
     {
+        $kolom = $this->user()->isPenguji() ? 'penguji_id' : 'pembimbing_id';
+
         $query = DataMagang::with(['user', 'institusiRel', 'periodeRel'])
-            ->where('pembimbing_id', $this->user()->id)
+            ->where($kolom, $this->user()->id)
             ->whereHas('user')
             ->orderBy('id');
 
@@ -635,6 +684,7 @@ class PembimbingPageController extends Controller
         $nama = (string) $user->nama_lengkap;
         $instansi = (string) ($diri->instansi ?: 'Dinas Komunikasi dan Informatika');
         $singkat = $this->instansiSingkat($instansi);
+        $penguji = $user->isPenguji();
 
         return $this->mentorCache = [
             'nama' => $nama,
@@ -642,7 +692,7 @@ class PembimbingPageController extends Controller
             'nama_pendek' => trim(Str::before($nama, ',')),
             'inisial' => $user->inisial,
             'nip' => $diri->nip ?: '—',
-            'id_pembimbing' => 'PB-'.($user->created_at?->year ?? now()->year)
+            'id_pembimbing' => ($penguji ? 'PG-' : 'PB-').($user->created_at?->year ?? now()->year)
                 .'-'.str_pad((string) $user->id, 4, '0', STR_PAD_LEFT),
             'email' => $user->email,
             'telepon' => $diri->no_hp ?: '—',
@@ -651,7 +701,7 @@ class PembimbingPageController extends Controller
             'instansi' => $instansi,
             'instansi_singkat' => $singkat,
             'unit_penempatan' => $singkat,
-            'role' => 'Pembimbing',
+            'role' => $penguji ? 'Penguji' : 'Pembimbing',
             'bergabung' => $user->created_at?->translatedFormat('j F Y') ?? '—',
             'periode_aktif' => $this->periodeAktif()?->nama ?? 'Belum ada periode aktif',
             'status_akun' => ucfirst((string) $user->status),
@@ -708,7 +758,7 @@ class PembimbingPageController extends Controller
     private function kartuPeserta(DataMagang $magang, int $urut, float $minSkor, int $minKehadiran, Collection $absensi): array
     {
         $user = $magang->user;
-        $periode = $magang->periodeRel;
+        $periode = $magang->periodeEfektif();
         $totalMinggu = max(1, (int) ($periode?->total_minggu ?? 1));
 
         $kehadiranRingkas = $this->ringkasanKehadiran($user, $periode, $absensi);
@@ -847,7 +897,6 @@ class PembimbingPageController extends Controller
     private function ringkasan(array $peserta): array
     {
         $total = count($peserta);
-        $ids = array_column($peserta, 'id');
         $skor = array_column($peserta, 'skor');
         $skorTerisi = array_values(array_filter($skor, fn (int $s) => $s > 0));
 
@@ -866,7 +915,8 @@ class PembimbingPageController extends Controller
             'rata_skor' => number_format($skorTerisi ? array_sum($skorTerisi) / count($skorTerisi) : 0, 1, ',', '.'),
             'rata_kehadiran' => (int) round($total ? array_sum(array_column($peserta, 'kehadiran')) / $total : 0),
             'penilaian_diberikan' => array_sum(array_column($peserta, 'jumlah_penilaian')),
-            'logbook_pending' => $ids === [] ? 0 : Logbook::whereIn('user_id', $ids)->menunggu()->count(),
+            'logbook_terisi' => array_sum(array_column($peserta, 'logbook_terisi')),
+            'logbook_minggu' => array_sum(array_column($peserta, 'logbook_total')),
             'distribusi' => $distribusi,
         ];
     }
@@ -876,8 +926,10 @@ class PembimbingPageController extends Controller
      */
     private function pastikanBimbingan(?DataMagang $magang): void
     {
+        $kolom = $this->user()->isPenguji() ? 'penguji_id' : 'pembimbing_id';
+
         abort_unless(
-            $magang !== null && (int) $magang->pembimbing_id === (int) $this->user()->id,
+            $magang !== null && (int) $magang->{$kolom} === (int) $this->user()->id,
             403,
             'Data bukan milik peserta bimbingan Anda.',
         );
@@ -887,8 +939,11 @@ class PembimbingPageController extends Controller
        DATA PENDUKUNG HALAMAN
        ====================================================================== */
 
-    /** Logbook berstatus menunggu milik seluruh peserta bimbingan (terbaru dulu). */
-    private function logbookMenunggu(?int $limit = null): array
+    /**
+     * Data logbook seluruh peserta bimbingan (terbaru dulu), siap-render.
+     * Read-only: pembimbing hanya melihat, tidak menyetujui.
+     */
+    private function logbookTerbaru(?int $limit = null): array
     {
         $peserta = $this->daftarPeserta();
         $ids = array_column($peserta, 'id');
@@ -900,17 +955,17 @@ class PembimbingPageController extends Controller
 
         return Logbook::with(['user.dataMagang.periodeRel'])
             ->whereIn('user_id', $ids)
-            ->menunggu()
             ->orderByDesc('submitted_at')
             ->orderByDesc('minggu_ke')
             ->orderByDesc('id')
-            ->when($limit !== null, fn (Builder $query) => $query->limit($limit))
+            ->when($limit !== null, fn ($query) => $query->limit($limit))
             ->get()
             ->map(function (Logbook $lb) use ($avatar) {
                 $user = $lb->user;
                 $magang = $user?->dataMagang;
-                $periode = $magang?->periodeRel;
+                $periode = $magang?->periodeEfektif();
                 $minggu = (int) $lb->minggu_ke;
+                $gaya = self::GAYA_LOGBOOK[(string) $lb->status] ?? self::GAYA_LOGBOOK[Logbook::STATUS_MENUNGGU];
 
                 return [
                     'id' => $lb->id,
@@ -930,6 +985,8 @@ class PembimbingPageController extends Controller
                     'kendala' => (string) $lb->kendala,
                     'rencana' => $lb->rencana_list,
                     'status' => (string) $lb->status,
+                    'status_label' => $gaya['label'],
+                    'badge' => $gaya['badge'],
                 ];
             })
             ->all();
@@ -948,57 +1005,42 @@ class PembimbingPageController extends Controller
     }
 
     /**
-     * Opsi periode penilaian: minggu yang sudah berjalan + bulan yang sudah lewat.
-     *
-     * @return array{mingguan: array<int, array{value:string,label:string}>, bulanan: array<int, array{value:string,label:string}>}
-     */
-    private function opsiPeriode(?Periode $periode): array
-    {
-        $mingguan = [];
-        $bulanan = [];
-
-        if (! $periode?->tanggal_mulai) {
-            return ['mingguan' => $mingguan, 'bulanan' => $bulanan];
-        }
-
-        $total = max(1, (int) $periode->total_minggu);
-        $aktif = $periode->mingguAktif();
-
-        for ($m = min($total, $aktif); $m >= 1; $m--) {
-            $mingguan[] = [
-                'value' => 'w'.$m,
-                'label' => 'Minggu ke-'.$m.' ('.$periode->rentangMinggu($m).')',
-            ];
-        }
-
-        $batas = $periode->tanggal_selesai && $periode->tanggal_selesai->lessThan(Carbon::today())
-            ? $periode->tanggal_selesai->copy()
-            : Carbon::today();
-        $bulan = $periode->tanggal_mulai->copy()->startOfMonth();
-
-        while ($bulan->lessThanOrEqualTo($batas->copy()->startOfMonth())) {
-            $bulanan[] = ['value' => 'b'.$bulan->format('Y-m'), 'label' => $bulan->translatedFormat('F Y')];
-            $bulan->addMonth();
-        }
-
-        return ['mingguan' => $mingguan, 'bulanan' => array_reverse($bulanan)];
-    }
-
-    /**
      * Kriteria penilaian untuk form slider (skala 0–100 di layar, 0–5 di database).
+     * Kriteria berauto-absensi memakai nilai hasil perhitungan rekap absensi.
      *
-     * @return array<int, array{key:int,label:string,bobot:int,weight:float,nilai:int,deskripsi:string}>
+     * @return array<int, array{key:int,label:string,bobot:int,weight:float,nilai:int,deskripsi:string,auto:bool}>
      */
-    private function kriteriaForm(int $pesertaId, string $periodeKey): array
+    private function kriteriaForm(User $peserta, ?Periode $periode): array
     {
         $kriteria = KriteriaPenilaian::aktif()->terurut()->get();
         $totalBobot = max(1, (int) $kriteria->sum('bobot'));
 
-        $tersimpan = PenilaianDetail::whereHas('penilaian', function ($q) use ($pesertaId, $periodeKey) {
-            $q->where('peserta_id', $pesertaId)->where('periode_key', $periodeKey);
+        $tersimpan = PenilaianDetail::whereHas('penilaian', function ($q) use ($peserta) {
+            $q->where('peserta_id', $peserta->id)
+                ->where('jenis', Penilaian::JENIS_AKHIR)
+                ->where('periode_key', Penilaian::PERIODE_AKHIR);
         })->pluck('nilai', 'kriteria_penilaian_id');
 
-        return $kriteria->map(function (KriteriaPenilaian $k) use ($totalBobot, $tersimpan) {
+        $kehadiran = $kriteria->contains('auto_absensi', true)
+            ? KehadiranPenilaian::ringkas($peserta, $periode)
+            : null;
+
+        return $kriteria->map(function (KriteriaPenilaian $k) use ($totalBobot, $tersimpan, $kehadiran) {
+            if ($k->auto_absensi) {
+                $nilai = (int) round((float) $kehadiran['skor']);
+
+                return [
+                    'key' => (int) $k->id,
+                    'label' => $k->nama,
+                    'bobot' => (int) round($k->bobot / $totalBobot * 100),
+                    'weight' => round($k->bobot / $totalBobot, 4),
+                    'nilai' => $nilai,
+                    'deskripsi' => 'Dihitung otomatis dari data absensi: kehadiran '.$kehadiran['persen_kehadiran']
+                        .'%, tepat waktu '.$kehadiran['persen_tepat_waktu'].'%.',
+                    'auto' => true,
+                ];
+            }
+
             $nilai = isset($tersimpan[$k->id])
                 ? (int) round(((float) $tersimpan[$k->id]) * 20)
                 : self::NILAI_DEFAULT;
@@ -1009,25 +1051,26 @@ class PembimbingPageController extends Controller
                 'bobot' => (int) round($k->bobot / $totalBobot * 100),
                 'weight' => round($k->bobot / $totalBobot, 4),
                 'nilai' => (int) max(0, min(100, $nilai)),
-                'deskripsi' => $k->deskripsi ?: 'Geser slider sesuai pengamatan Anda selama periode ini.',
+                'deskripsi' => $k->deskripsi ?: 'Geser slider sesuai pengamatan Anda selama magang.',
+                'auto' => false,
             ];
         })->all();
     }
 
-    /** Riwayat penilaian untuk panel kanan halaman Penilaian Peserta. */
-    private function riwayatPenilaian(int $pesertaId, ?Periode $periode): array
+    /** Riwayat penilaian untuk panel kanan halaman Penilaian Peserta (hanya nilai akhir). */
+    private function riwayatPenilaian(User $peserta, ?Periode $periode): array
     {
-        return Penilaian::where('peserta_id', $pesertaId)
+        return Penilaian::with('detail')
+            ->where('peserta_id', $peserta->id)
+            ->where('jenis', Penilaian::JENIS_AKHIR)
             ->terbaru()
-            ->take(8)
             ->get()
             ->map(function (Penilaian $p) use ($periode) {
-                [$label, $rentang] = $this->labelPeriode($p, $periode);
                 $skor = (int) round((float) $p->total_skor);
 
                 return [
-                    'periode' => $label,
-                    'rentang' => $rentang,
+                    'periode' => 'Penilaian Akhir',
+                    'rentang' => $periode?->rentang ?? ($p->tanggal?->translatedFormat('j M Y') ?? ''),
                     'skor' => $skor,
                     'grade' => $p->grade ?: Penilaian::gradeDariSkor((float) $skor),
                     'warna' => $skor >= 80 ? 'text-komdigi-cerulean' : ($skor >= 70 ? 'text-amber-400' : 'text-rose-400'),
@@ -1061,65 +1104,6 @@ class PembimbingPageController extends Controller
             ->all();
     }
 
-    /**
-     * Pecah periode_key menjadi label + rentang untuk tampilan.
-     *
-     * @return array{0: string, 1: string}
-     */
-    private function labelPeriode(Penilaian $p, ?Periode $periode): array
-    {
-        $key = (string) $p->periode_key;
-
-        if (preg_match('/^w(\d+)$/', $key, $m)) {
-            $minggu = (int) $m[1];
-
-            return [
-                'Minggu ke-'.$minggu,
-                $periode?->rentangMinggu($minggu) ?: ($p->tanggal?->translatedFormat('j M Y') ?? ''),
-            ];
-        }
-
-        if (preg_match('/^b(\d{4})-(\d{2})$/', $key, $m)) {
-            $bulan = Carbon::create((int) $m[1], (int) $m[2], 1);
-
-            return [
-                $bulan->translatedFormat('F Y'),
-                $bulan->copy()->startOfMonth()->translatedFormat('j M')
-                    .' – '.$bulan->copy()->endOfMonth()->translatedFormat('j M Y'),
-            ];
-        }
-
-        return ['Penilaian Akhir', $p->tanggal?->translatedFormat('j M Y') ?? ''];
-    }
-
-    private function labelPeriodePenilaian(string $jenis, string $key, string $labelOpsi, ?Periode $periode): string
-    {
-        if ($jenis === 'bulanan') {
-            return $labelOpsi;
-        }
-
-        if (preg_match('/^w(\d+)$/', $key, $m)) {
-            $rentang = $periode?->rentangMinggu((int) $m[1]);
-
-            return 'Minggu ke-'.$m[1].($rentang ? ' ('.$rentang.')' : '');
-        }
-
-        return $labelOpsi;
-    }
-
-    private function tanggalPenilaian(string $key, ?Periode $periode): Carbon
-    {
-        $tanggal = null;
-
-        if (preg_match('/^w(\d+)$/', $key, $m)) {
-            $tanggal = $periode?->selesaiMinggu((int) $m[1]);
-        } elseif (preg_match('/^b(\d{4})-(\d{2})$/', $key, $m)) {
-            $tanggal = Carbon::create((int) $m[1], (int) $m[2], 1)->endOfMonth();
-        }
-
-        return $this->earliest($tanggal, Carbon::today());
-    }
-
     /** Tanggal paling awal dari dua Carbon (null-safe). */
     private function earliest(?Carbon $a, ?Carbon $b): Carbon
     {
@@ -1134,28 +1118,26 @@ class PembimbingPageController extends Controller
     }
 
     /** Skor mingguan satu peserta (ascending) untuk chart garis. */
-    private function skorMingguan(User $user): array
+    /** Nilai per kriteria pada penilaian akhir peserta (skala 0–100) untuk chart batang. */
+    private function skorKriteriaAkhir(User $user): array
     {
-        $rows = Penilaian::where('peserta_id', $user->id)
-            ->where('jenis', 'mingguan')
-            ->get()
-            ->mapWithKeys(function (Penilaian $p) {
-                $minggu = (int) preg_replace('/\D/', '', (string) $p->periode_key);
+        $penilaian = Penilaian::with('detail.kriteria')
+            ->where('peserta_id', $user->id)
+            ->where('jenis', Penilaian::JENIS_AKHIR)
+            ->first();
 
-                return $minggu > 0 ? [$minggu => (int) round((float) $p->total_skor)] : [];
-            });
-
-        $mingguTerakhir = (int) $rows->keys()->max();
-        $rows = $rows->sortKeys()->reverse()->take(self::MAKS_MINGGU_CHART)->reverse()->sortKeys();
+        if ($penilaian === null) {
+            return ['labels' => [], 'data' => []];
+        }
 
         $labels = [];
         $data = [];
-        foreach ($rows as $minggu => $skor) {
-            $labels[] = 'Minggu '.$minggu;
-            $data[] = $skor;
+        foreach ($penilaian->detail as $detail) {
+            $labels[] = $detail->kriteria?->nama ?? 'Kriteria';
+            $data[] = (int) round((float) $detail->nilai * 20);
         }
 
-        return ['labels' => $labels, 'data' => $data, 'minggu_terakhir' => $mingguTerakhir];
+        return ['labels' => $labels, 'data' => $data];
     }
 
     /** Persentase kehadiran per minggu untuk chart batang. */
@@ -1210,34 +1192,36 @@ class PembimbingPageController extends Controller
     }
 
     /** Rata-rata skor mingguan seluruh peserta bimbingan. */
-    private function trenSkor(array $ids): array
+    /** Nilai akhir seluruh peserta yang ditugaskan, untuk chart batang. */
+    private function nilaiAkhirPeserta(array $ids): array
     {
         if ($ids === []) {
             return ['labels' => [], 'data' => []];
         }
 
-        $grup = [];
-        Penilaian::whereIn('peserta_id', $ids)
-            ->where('jenis', 'mingguan')
-            ->get(['periode_key', 'total_skor'])
-            ->each(function (Penilaian $p) use (&$grup) {
-                $minggu = (int) preg_replace('/\D/', '', (string) $p->periode_key);
-                if ($minggu > 0) {
-                    $grup[$minggu][] = (float) $p->total_skor;
-                }
-            });
-
-        ksort($grup);
-        $grup = array_slice($grup, -self::MAKS_MINGGU_CHART, null, true);
+        $rows = Penilaian::with('peserta')
+            ->whereIn('peserta_id', $ids)
+            ->where('jenis', Penilaian::JENIS_AKHIR)
+            ->orderBy('total_skor', 'desc')
+            ->take(self::MAKS_MINGGU_CHART)
+            ->get();
 
         $labels = [];
         $data = [];
-        foreach ($grup as $minggu => $nilai) {
-            $labels[] = 'Minggu '.$minggu;
-            $data[] = (int) round(array_sum($nilai) / count($nilai));
+        foreach ($rows as $penilaian) {
+            $labels[] = $this->namaPendek($penilaian->peserta?->nama_lengkap);
+            $data[] = (int) round((float) $penilaian->total_skor);
         }
 
         return ['labels' => $labels, 'data' => $data];
+    }
+
+    /** Potong nama menjadi maksimal dua kata untuk label chart. */
+    private function namaPendek(?string $nama): string
+    {
+        $kata = preg_split('/\s+/', trim((string) $nama)) ?: [];
+
+        return implode(' ', array_slice($kata, 0, 2)) ?: 'Peserta';
     }
 
     private function tabelAbsensi(User $user): array
@@ -1273,7 +1257,6 @@ class PembimbingPageController extends Controller
                     'rentang' => $periode?->rentangMinggu($minggu) ?: (string) $lb->rentang,
                     'ringkasan' => Str::limit((string) $lb->uraian, 80),
                     'status' => (string) $lb->status,
-                    'aksi' => $lb->status === Logbook::STATUS_MENUNGGU ? 'Review' : 'Lihat',
                 ];
             })
             ->all();
@@ -1290,6 +1273,7 @@ class PembimbingPageController extends Controller
         ];
 
         return Laporan::where('user_id', $user->id)
+            ->whereIn('tipe', [Laporan::TIPE_MINGGUAN, Laporan::TIPE_AKHIR])
             ->orderByRaw("CASE WHEN tipe = 'akhir' THEN 0 ELSE 1 END")
             ->orderByDesc('minggu_ke')
             ->orderByDesc('id')
@@ -1371,12 +1355,11 @@ class PembimbingPageController extends Controller
             $logbookKosong > 0
                 ? 'Masih ada '.$logbookKosong.' logbook mingguan yang belum diisi peserta'
                 : 'Seluruh logbook mingguan peserta sudah terisi',
-            $ringkasan['logbook_pending'].' logbook menunggu persetujuan Anda',
         ];
 
         $rekomendasi = $perhatian === []
-            ? 'Kinerja bimbingan berjalan baik dan merata. Pertahankan ritme penilaian mingguan serta persetujuan logbook tepat waktu agar progres peserta tetap terpantau hingga akhir periode magang.'
-            : 'Secara umum bimbingan berjalan baik, namun ada peserta berstatus "Perlu Perhatian". Jadwalkan sesi mentoring tambahan, pantau kehadiran dan kelengkapan logbook mereka setiap minggu, dan berikan penilaian lebih sering agar perbaikan kinerja segera terlihat.';
+            ? 'Kinerja bimbingan berjalan baik dan merata. Pertahankan pendampingan tepat waktu agar progres peserta tetap terpantau hingga akhir periode magang.'
+            : 'Secara umum bimbingan berjalan baik, namun ada peserta berstatus "Perlu Perhatian". Jadwalkan sesi mentoring tambahan, pantau kehadiran dan kelengkapan logbook mereka setiap minggu, dan koordinasikan dengan penguji bila nilai akhir peserta perlu menjadi perhatian.';
 
         return [
             'kekuatan' => $kekuatan,
@@ -1523,17 +1506,22 @@ class PembimbingPageController extends Controller
         ];
     }
 
-    private function chartBar(array $labels, array $data): array
-    {
+    private function chartBar(
+        array $labels,
+        array $data,
+        string $label = 'Kehadiran %',
+        string $bg = 'rgba(0, 147, 221, 0.5)',
+        string $border = '#0093DD',
+    ): array {
         return [
             'type' => 'bar',
             'data' => [
                 'labels' => $labels,
                 'datasets' => [[
-                    'label' => 'Kehadiran %',
+                    'label' => $label,
                     'data' => $data,
-                    'backgroundColor' => 'rgba(0, 147, 221, 0.5)',
-                    'borderColor' => '#0093DD',
+                    'backgroundColor' => $bg,
+                    'borderColor' => $border,
                     'borderWidth' => 1,
                     'borderRadius' => 8,
                 ]],

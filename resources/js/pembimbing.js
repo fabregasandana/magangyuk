@@ -172,7 +172,8 @@ document.addEventListener('click', (event) => {
 });
 
 /* ==========================================================================
-   5. Approval Logbook — pilih item & tampilkan panel preview terkait
+   5. Logbook Peserta — pilih item & tampilkan panel preview terkait (read-only,
+      approval logbook sudah dihapus; data akan disinkron dari laporan harian)
    ========================================================================== */
 
 (function initLogbook() {
@@ -241,7 +242,42 @@ document.addEventListener('click', (event) => {
 })();
 
 /* ==========================================================================
-   6. Penilaian Peserta — slider bobot, total skor, periode, reset
+   6. Rekap Absensi Peserta — filter tabel read-only (cari + periode)
+   ========================================================================== */
+
+(function initFilterAbsensi() {
+    const inputCari = document.getElementById('searchAbsensi');
+    const selectPeriode = document.getElementById('filterAbsensiPeriode');
+    const tbody = document.getElementById('absensiTable');
+    const kosong = document.getElementById('absensiEmpty');
+    if (!tbody) return;
+
+    const baris = Array.from(tbody.querySelectorAll('tr[data-nama]'));
+    if (!baris.length) return;
+
+    function terapkan() {
+        const kata = (inputCari?.value || '').toLowerCase().trim();
+        const periode = selectPeriode?.value || 'all';
+        let tampil = 0;
+        baris.forEach((r) => {
+            const cocok =
+                (!kata ||
+                    (r.dataset.nama || '').toLowerCase().includes(kata) ||
+                    (r.dataset.id || '').toLowerCase().includes(kata) ||
+                    (r.dataset.institusi || '').toLowerCase().includes(kata)) &&
+                (periode === 'all' || r.dataset.periode === periode);
+            r.classList.toggle('hidden', !cocok);
+            if (cocok) tampil += 1;
+        });
+        if (kosong) kosong.classList.toggle('hidden', tampil > 0);
+    }
+
+    inputCari?.addEventListener('input', terapkan);
+    selectPeriode?.addEventListener('change', terapkan);
+})();
+
+/* ==========================================================================
+   7. Penilaian Peserta — slider bobot, total skor, periode, reset
    ========================================================================== */
 
 const GRADE_STYLES = [
@@ -332,6 +368,18 @@ document.addEventListener('click', (event) => {
 });
 
 hitungTotalPenilaian();
+
+// Selector peserta pada halaman penilaian: data kartu, kriteria, dan riwayat
+// dirender server, jadi muat ulang halaman dengan peserta terpilih.
+(function initPesertaSelector() {
+    const select = document.getElementById('pesertaSelect');
+    if (!select) return;
+    select.addEventListener('change', () => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('peserta', select.value);
+        window.location.href = url.toString();
+    });
+})();
 
 /* ==========================================================================
    7. Profil — mode edit data pribadi

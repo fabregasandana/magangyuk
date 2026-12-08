@@ -126,7 +126,7 @@ class AdminPerformanceTest extends TestCase
             $this->assertSame($row, array_intersect_key($actual, $row));
             $this->assertSame('4.5', $actual['nilai']);
             $this->assertSame(80, $actual['skor']);
-            $this->assertSame('Mentor', $actual['pembimbing']);
+            $this->assertSame('Mentor', $actual['penilai']);
             $this->assertSame([
                 ['kriteria' => 'Kriteria 0', 'nilai' => 4.0],
                 ['kriteria' => 'Kriteria 1', 'nilai' => 5.0],
@@ -155,9 +155,7 @@ class AdminPerformanceTest extends TestCase
             $fourth = $this->participant('N'.$suffix, $mentor, $institution, $period);
             $unassigned = $this->participant('A'.$suffix);
             $unassigned->update(['status' => 'selesai']);
-            $this->rating($rated, 20, [1], $mentor);
             $latestRatingIds[] = $this->rating($rated, 80, [4, 5], $mentor)->id;
-            $this->rating($rated, 99, [5], $mentor, '2026-11-01');
             $latestRatingIds[] = $this->rating($fallback, 78, [], $mentor)->id;
             $latestRatingIds[] = $this->rating($zero, 100, [0], $mentor)->id;
             $this->rating($fourth, 60, [3], $mentor);
@@ -193,17 +191,18 @@ class AdminPerformanceTest extends TestCase
 
         [$data, $queries] = $this->page('manajemenPembimbing');
 
-        $this->assertCount(14, $queries, implode("\n", $queries));
+        $this->assertCount(15, $queries, implode("\n", $queries));
         $this->assertSame($expectedParticipants, $data['pesertaTersedia']);
         $this->assertSame(array_slice($expectedParticipants, 0, 2), $data['pesertaTerassign']);
-        $this->assertSame($size * 5, $data['pembimbingStats']['peserta_dibimbing']);
+        $this->assertSame($size * 4, $data['pembimbingStats']['peserta_dibimbing']);
+        $this->assertSame(0, $data['pengujiStats']['peserta_dibimbing']);
         $this->assertSame($size, $data['pembimbingStats']['total']);
         $this->assertSame((int) ceil($size / 2), $data['pembimbingStats']['aktif']);
         foreach ($data['pembimbing'] as $row) {
             $expected = $expectedMentors[$row['uid']];
             $this->assertSame(4, $row['jumlah_peserta']);
-            $this->assertSame(73, $row['skor_persen']);
-            $this->assertSame('3.7', $row['skor']);
+            $this->assertSame(80, $row['skor_persen']);
+            $this->assertSame('4.0', $row['skor']);
             $this->assertSame($expected['preview'], $row['bimbingan']);
             $this->assertSame($expected['assigned'], array_column($row['terassign'], 'id'));
             $this->assertSame($expected['institution'], $row['terassign'][0]['institusi']);
@@ -234,14 +233,11 @@ class AdminPerformanceTest extends TestCase
             $fallback = $this->participant('fallback'.$suffix, $mentor, $institution, $period);
             $zero = $this->participant('zero'.$suffix, $mentor, $institution, $period);
             $unrated = $this->participant('unrated'.$suffix, $mentor, $institution, $period);
-            $this->rating($rated, 100, [5], $mentor, '2026-11-01');
-            $this->rating($rated, 40, [1], $mentor);
             $latest = $this->rating($rated, 80, [4, 5], $mentor);
-            $this->rating($rated, 99, [1], $mentor, '2026-11-02');
-            $this->rating($fallback, 78, [], $mentor);
+            $fallbackRating = $this->rating($fallback, 78, [], $mentor);
             $zeroRating = $this->rating($zero, 100, [0], $mentor);
             $expectedDetails = [...$expectedDetails, $latest->id, $latest->id, $zeroRating->id];
-            $expected[$rated->id] = ['skor' => 80.0, 'penilaian' => '4.5', 'jumlah_penilaian' => 4];
+            $expected[$rated->id] = ['skor' => 80.0, 'penilaian' => '4.5', 'jumlah_penilaian' => 1];
             $expected[$fallback->id] = ['skor' => 78.0, 'penilaian' => '3.9', 'jumlah_penilaian' => 1];
             $expected[$zero->id] = ['skor' => 100.0, 'penilaian' => '0.0', 'jumlah_penilaian' => 1];
             $expected[$unrated->id] = ['skor' => 0.0, 'penilaian' => '0.0', 'jumlah_penilaian' => 0];
@@ -255,7 +251,7 @@ class AdminPerformanceTest extends TestCase
 
         [$data, $queries] = $this->page('manajemenPeserta');
 
-        $this->assertCount(14, $queries, implode("\n", $queries));
+        $this->assertCount(15, $queries, implode("\n", $queries));
         $this->assertSame($size * 4, $data['pesertaStats']['total']);
         $this->assertEqualsCanonicalizing($expectedDetails, $this->loadedDetailRatings);
         foreach ($data['peserta'] as $row) {
@@ -263,7 +259,7 @@ class AdminPerformanceTest extends TestCase
             $this->assertSame($institution->kode, $row['institusi_key']);
             $this->assertSame($period->kode, $row['periode_key']);
             $this->assertSame($mentor->name, $row['pembimbing']);
-            if ($row['jumlah_penilaian'] === 4) {
+            if ($row['jumlah_penilaian'] === 1 && $row['skor'] === 80.0) {
                 $this->assertSame(50, $row['hadir']);
                 $this->assertSame(2, $row['hadir_hari']);
                 $this->assertSame(1, $row['terlambat']);
@@ -295,7 +291,7 @@ class AdminPerformanceTest extends TestCase
 
     public function test_optimized_admin_routes_still_require_an_admin(): void
     {
-        $routes = ['admin.feature-pendukung', 'admin.kelola-penilaian', 'admin.manajemen-pembimbing', 'admin.manajemen-peserta'];
+        $routes = ['admin.feature-pendukung', 'admin.kelola-penilaian', 'admin.manajemen-penilai', 'admin.manajemen-peserta'];
         foreach ($routes as $route) {
             $this->get(route($route))->assertRedirect(route('login'));
         }
@@ -359,8 +355,9 @@ class AdminPerformanceTest extends TestCase
     private function rating(User $participant, float $score, array $values = [], ?User $mentor = null, string $date = '2026-11-04'): Penilaian
     {
         $rating = Penilaian::create([
-            'peserta_id' => $participant->id, 'pembimbing_id' => $mentor?->id,
-            'total_skor' => $score, 'tanggal' => $date, 'jenis' => 'mingguan',
+            'peserta_id' => $participant->id, 'penilai_id' => $mentor?->id,
+            'total_skor' => $score, 'tanggal' => $date, 'jenis' => Penilaian::JENIS_AKHIR,
+            'periode_key' => Penilaian::PERIODE_AKHIR,
         ]);
         foreach ($values as $index => $value) {
             $criterion = $this->criteria[$index] ??= KriteriaPenilaian::create([

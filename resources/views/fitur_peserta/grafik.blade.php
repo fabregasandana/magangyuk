@@ -5,7 +5,7 @@
 @section('content')
     <div class="space-y-6 text-foreground">
 
-        <x-page-header eyebrow="Perkembangan" title="Grafik Perkembangan" description="Tren skor kinerja selama periode magang" />
+        <x-page-header eyebrow="Perkembangan" title="Grafik Perkembangan" description="Tren kehadiran mingguan selama periode magang — nilai akhir diberikan sekali oleh penguji" />
 
         <!-- Chart Card -->
         <div class="glass-card rounded-2xl p-6">
@@ -15,7 +15,7 @@
                         <i data-lucide="chart-no-axes-combined" class="w-5 h-5 text-komdigi-cerulean" aria-hidden="true"></i>
                     </div>
                     <div>
-                        <h3 class="font-bold text-foreground">Skor Kinerja Mingguan</h3>
+                        <h3 class="font-bold text-foreground">Tren Kehadiran Mingguan</h3>
                         <p class="text-xs text-muted">Perkembangan {{ count($chartData['labels']) }} minggu terakhir</p>
                     </div>
                 </div>
@@ -30,8 +30,8 @@
         <section class="space-y-3" aria-labelledby="ringkasan-heading">
             <h2 id="ringkasan-heading" class="text-base font-semibold">Ringkasan</h2>
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <x-stat-card label="Skor awal" :value="$ringkasan['skor_awal']['nilai']" icon="target" :caption="$ringkasan['skor_awal']['ket']" />
-                <x-stat-card label="Skor saat ini" :value="$ringkasan['skor_sekarang']['nilai']" icon="chart-column" :caption="$ringkasan['skor_sekarang']['ket']" />
+                <x-stat-card label="Kehadiran awal" :value="$ringkasan['skor_awal']['nilai']" icon="target" :caption="$ringkasan['skor_awal']['ket']" />
+                <x-stat-card label="Kehadiran terkini" :value="$ringkasan['skor_sekarang']['nilai']" icon="chart-column" :caption="$ringkasan['skor_sekarang']['ket']" />
                 <x-stat-card label="Peningkatan" :value="$ringkasan['peningkatan']['nilai']" icon="trending-up" :caption="$ringkasan['peningkatan']['ket']" />
                 <x-stat-card label="Rata-rata" :value="$ringkasan['rata_rata']['nilai']" icon="activity" :caption="$ringkasan['rata_rata']['ket']" />
             </div>

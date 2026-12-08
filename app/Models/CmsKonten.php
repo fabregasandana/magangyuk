@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 #[Fillable([
@@ -47,6 +48,17 @@ class CmsKonten extends Model
                 $konten->slug = Str::slug($konten->judul);
             }
         });
+
+        // Landing page me-cache bagian kegiatan & dokumentasi — buang setiap
+        // kali konten CMS ditulis ulang supaya admin langsung melihat hasil.
+        static::saved(fn () => self::buangCacheLanding());
+        static::deleted(fn () => self::buangCacheLanding());
+    }
+
+    private static function buangCacheLanding(): void
+    {
+        Cache::forget('landing:kegiatan');
+        Cache::forget('landing:dokumentasi');
     }
 
     public function getPayloadDataAttribute(): array

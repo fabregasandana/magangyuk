@@ -23,3 +23,21 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Cache aset statis: file ber-hash di /build aman di-cache 1 tahun (immutable),
+# gambar/font 7 hari. Menghemat ~1,9 MB unduhan ulang setiap navigasi.
+<IfModule mod_headers.c>
+    <IfModule mod_setenvif.c>
+        <FilesMatch "\.(css|js|js\.map|css\.map)$">
+            <If "%{REQUEST_URI} =~ m#^/build/#">
+                Header set Cache-Control "public, max-age=31536000, immutable"
+            </If>
+        </FilesMatch>
+        <FilesMatch "\.(woff2?|ttf|eot|otf)$">
+            Header set Cache-Control "public, max-age=2592000"
+        </FilesMatch>
+        <FilesMatch "\.(png|jpe?g|gif|webp|svg|ico)$">
+            Header set Cache-Control "public, max-age=604800"
+        </FilesMatch>
+    </IfModule>
+</IfModule>

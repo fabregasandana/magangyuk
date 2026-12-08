@@ -24,7 +24,8 @@ class AkunSeeder extends Seeder
     {
         $this->buatAdmin();
         $pembimbing = $this->buatPembimbing();
-        $this->buatPeserta($pembimbing);
+        $penguji = $this->buatPenguji();
+        $this->buatPeserta($pembimbing, $penguji);
     }
 
     private function buatAdmin(): void
@@ -41,14 +42,14 @@ class AkunSeeder extends Seeder
             );
 
             DataDiri::updateOrCreate(['user_id' => $user->id], [
-                'nik' => '1271' . str_pad((string) $user->id, 12, '0', STR_PAD_LEFT),
+                'nik' => '1271'.str_pad((string) $user->id, 12, '0', STR_PAD_LEFT),
                 'nama_lengkap' => $a['nama'],
                 'tempat_lahir' => 'Medan',
                 'tanggal_lahir' => '1985-01-10',
                 'alamat' => 'Jl. Diponegoro No. 21, Medan',
                 'jenis_kelamin' => 'L',
                 'email' => $a['email'],
-                'no_hp' => '0811000' . str_pad((string) $user->id, 5, '0', STR_PAD_LEFT),
+                'no_hp' => '0811000'.str_pad((string) $user->id, 5, '0', STR_PAD_LEFT),
                 'nip' => $a['nip'],
                 'jabatan' => $a['jabatan'],
                 'unit_kerja' => 'Bidang Aplikasi Informatika',
@@ -81,14 +82,62 @@ class AkunSeeder extends Seeder
             );
 
             DataDiri::updateOrCreate(['user_id' => $user->id], [
-                'nik' => '1272' . str_pad((string) $user->id, 12, '0', STR_PAD_LEFT),
+                'nik' => '1272'.str_pad((string) $user->id, 12, '0', STR_PAD_LEFT),
                 'nama_lengkap' => $p['nama'],
                 'tempat_lahir' => 'Medan',
                 'tanggal_lahir' => '1987-05-15',
                 'alamat' => 'Jl. Setia Budi No. 88, Medan',
                 'jenis_kelamin' => str_contains($p['nama'], 'Sari') || str_contains($p['nama'], 'Rina') || str_contains($p['nama'], 'Nabila') ? 'P' : 'L',
                 'email' => $p['email'],
-                'no_hp' => '0812000' . str_pad((string) $user->id, 5, '0', STR_PAD_LEFT),
+                'no_hp' => '0812000'.str_pad((string) $user->id, 5, '0', STR_PAD_LEFT),
+                'nip' => $p['nip'],
+                'jabatan' => $p['jabatan'],
+                'unit_kerja' => $p['unit'],
+                'instansi' => 'Dinas Komunikasi dan Informatika Provinsi Sumatera Utara',
+            ]);
+
+            $hasil[$p['email']] = $user;
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Akun penguji: role baru yang memberikan penilaian akhir. Ruang
+     * dashboardnya sama dengan pembimbing; hanya menu penilaiannya berbeda.
+     */
+    private function buatPenguji(): array
+    {
+        $penguji = [
+            // Satu kabid per bidang — penguji ditautkan ke peserta berdasarkan
+            // kecocokan unit_kerja dengan bidang peserta (lihat buatPeserta).
+            ['nama' => 'Hendra Kusuma, M.T', 'email' => 'hendra.kusuma@magangyuk.test', 'password' => self::PASSWORD_DEMO, 'nip' => '198002102005011003', 'jabatan' => 'Kepala Bidang Pengembangan Aplikasi', 'unit' => 'Bidang Pengembangan Aplikasi'],
+            ['nama' => 'Maya Sari, M.Kom', 'email' => 'maya.sari@magangyuk.test', 'password' => self::PASSWORD_DEMO, 'nip' => '198309202009022004', 'jabatan' => 'Kepala Bidang Infrastruktur Jaringan', 'unit' => 'Bidang Infrastruktur Jaringan'],
+            ['nama' => 'Tono Hartono, M.Kom', 'email' => 'tono.hartono@magangyuk.test', 'password' => self::PASSWORD_DEMO, 'nip' => '198107152007011005', 'jabatan' => 'Kepala Bidang Data dan Analitik', 'unit' => 'Bidang Data & Analitik'],
+        ];
+
+        $hasil = [];
+
+        foreach ($penguji as $p) {
+            $user = User::updateOrCreate(
+                ['email' => $p['email']],
+                [
+                    'nama_lengkap' => $p['nama'],
+                    'password' => $p['password'],
+                    'role' => User::ROLE_PENGUJI,
+                    'status' => $p['status'] ?? 'aktif',
+                ],
+            );
+
+            DataDiri::updateOrCreate(['user_id' => $user->id], [
+                'nik' => '1274'.str_pad((string) $user->id, 12, '0', STR_PAD_LEFT),
+                'nama_lengkap' => $p['nama'],
+                'tempat_lahir' => 'Medan',
+                'tanggal_lahir' => '1983-01-10',
+                'alamat' => 'Jl. Gatot Subroto No. 5, Medan',
+                'jenis_kelamin' => str_contains($p['nama'], 'Maya') ? 'P' : 'L',
+                'email' => $p['email'],
+                'no_hp' => '0814000'.str_pad((string) $user->id, 5, '0', STR_PAD_LEFT),
                 'nip' => $p['nip'],
                 'jabatan' => $p['jabatan'],
                 'unit_kerja' => $p['unit'],
@@ -120,15 +169,17 @@ class AkunSeeder extends Seeder
             ['nama' => 'Rizky Fauzan', 'email' => 'rizky.fauzan@magangyuk.test', 'password' => self::PASSWORD_DEMO, 'nim' => '210701044', 'institusi' => 'POLMED', 'prodi' => 'Manajemen Informatika', 'bidang' => 'Data & Analitik', 'skor' => 74, 'kehadiran' => 72, 'pembimbing' => 'andi.pratama@magangyuk.test'],
             ['nama' => 'Nadia Putri', 'email' => 'nadia.putri@magangyuk.test', 'password' => self::PASSWORD_DEMO, 'nim' => '220401015', 'institusi' => 'UISU', 'prodi' => 'Sistem Informasi', 'bidang' => 'Pengembangan Aplikasi', 'skor' => 86, 'kehadiran' => 94, 'pembimbing' => 'nabila@placeholder'],
             ['nama' => 'Andi Wijaya', 'email' => 'andi.wijaya@magangyuk.test', 'password' => self::PASSWORD_DEMO, 'nim' => '210601029', 'institusi' => 'STMIK-TD', 'prodi' => 'Teknik Informatika', 'bidang' => 'Infrastruktur Jaringan', 'skor' => 90, 'kehadiran' => 98, 'pembimbing' => 'nabila@placeholder', 'status_user' => 'selesai', 'status_magang' => 'selesai', 'periode' => 'jul-sep-2026'],
+            ['nama' => 'Intan Maharani', 'email' => 'intan.maharani@magangyuk.test', 'password' => self::PASSWORD_DEMO, 'nim' => '210301077', 'institusi' => 'POLMED', 'prodi' => 'Manajemen Informatika', 'bidang' => 'Pengembangan Aplikasi', 'skor' => 0, 'kehadiran' => 95, 'pembimbing' => 'sari.dewi@magangyuk.test', 'status_user' => 'selesai', 'status_magang' => 'selesai', 'periode' => 'jul-sep-2026', 'nilai' => false],
             ['nama' => 'Reza Maulana', 'email' => 'reza.maulana@magangyuk.test', 'password' => self::PASSWORD_DEMO, 'nim' => '210701033', 'institusi' => 'UISU', 'prodi' => 'Sistem Informasi', 'bidang' => 'Data & Analitik', 'skor' => 58, 'kehadiran' => 62, 'pembimbing' => 'budi.santoso@magangyuk.test', 'status_user' => 'nonaktif', 'status_magang' => 'nonaktif'],
         ];
     }
 
-    private function buatPeserta(array $pembimbing): void
+    private function buatPeserta(array $pembimbing, array $penguji = []): void
     {
         $periodeModel = Periode::all()->keyBy('kode');
         $institusi = Institusi::all()->keyBy('kode');
         $urut = 847;
+        $nomor = 0;
 
         foreach (self::spesifikasiPeserta() as $s) {
             // "nabila@placeholder" menunjuk akun pembimbing asli milik pengguna.
@@ -147,21 +198,27 @@ class AkunSeeder extends Seeder
             );
 
             DataDiri::updateOrCreate(['user_id' => $user->id], [
-                'nik' => '1273' . str_pad((string) $user->id, 12, '0', STR_PAD_LEFT),
+                'nik' => '1273'.str_pad((string) $user->id, 12, '0', STR_PAD_LEFT),
                 'nama_lengkap' => $s['nama'],
                 'tempat_lahir' => 'Medan',
                 'tanggal_lahir' => '2003-03-12',
                 'alamat' => 'Jl. Dr. Mansyur No. 12, Medan Selayang, Kota Medan',
                 'jenis_kelamin' => $this->jenisKelamin($s['nama']),
                 'email' => $s['email'],
-                'no_hp' => '0813000' . str_pad((string) $user->id, 5, '0', STR_PAD_LEFT),
+                'no_hp' => '0813000'.str_pad((string) $user->id, 5, '0', STR_PAD_LEFT),
             ]);
 
             $inst = $institusi[$s['institusi']] ?? null;
             $per = $periodeModel[$s['periode'] ?? 'okt-des-2026'] ?? null;
 
+            // Penguji mengikuti bidang peserta (kabid bidang terkait); hanya bila
+            // tidak ada yang cocok, pakai round-robin sebagai cadangan.
+            $pengujiAktif = array_values(array_filter($penguji));
+            $pengujiTerpilih = $this->pengujiUntukBidang($s['bidang'], $pengujiAktif)
+                ?? ($pengujiAktif === [] ? null : $pengujiAktif[$nomor % count($pengujiAktif)]);
+            $nomor++;
+
             DataMagang::updateOrCreate(['user_id' => $user->id], [
-                'id_kode' => 'MKD-2026-0' . $urut,
                 'nis_nim' => $s['nim'],
                 'institusi' => $inst?->nama,
                 'institusi_id' => $inst?->id,
@@ -170,12 +227,60 @@ class AkunSeeder extends Seeder
                 'bidang' => $s['bidang'],
                 'periode' => $per?->nama,
                 'periode_id' => $per?->id,
+                // Tanggal khusus peserta (spec 'mulai'/'selesai'); null = ikut master.
+                'tanggal_mulai' => $s['mulai'] ?? null,
+                'tanggal_selesai' => $s['selesai'] ?? null,
                 'status' => $s['status_magang'] ?? 'aktif',
                 'pembimbing_id' => $pembimbing[$emailPembimbing]?->id,
-            ]);
-
-            $urut++;
+                'penguji_id' => $pengujiTerpilih?->id,
+            ] + $this->idKodeUnik($user, $urut));
         }
+    }
+
+    /**
+     * Kode peserta stabil: baris yang sudah ada tidak pernah diganti kodenya,
+     * baris baru memakai nomor urut bebas pertama — jadi menyisipkan peserta
+     * baru di tengah daftar spec tidak menabrak `data_magang_id_kode_unique`.
+     *
+     * @return array{id_kode?: string}
+     */
+    private function idKodeUnik(User $user, int &$urut): array
+    {
+        if (DataMagang::where('user_id', $user->id)->exists()) {
+            return [];
+        }
+
+        do {
+            $kode = 'MKD-2026-0'.$urut++;
+        } while (DataMagang::where('id_kode', $kode)->exists());
+
+        return ['id_kode' => $kode];
+    }
+
+    /**
+     * Pilih penguji yang unit kerjanya memuat nama bidang peserta.
+     * Normalisasi: huruf kecil + kata "bidang" di depan dibuang.
+     *
+     * @param  array<int, User>  $pengujiAktif
+     */
+    private function pengujiUntukBidang(string $bidang, array $pengujiAktif): ?User
+    {
+        $norm = fn (string $v): string => trim(str_replace('bidang ', '', strtolower(trim($v))));
+        $target = $norm($bidang);
+
+        if ($target === '') {
+            return null;
+        }
+
+        foreach ($pengujiAktif as $u) {
+            $unit = $norm((string) $u->dataDiri?->unit_kerja);
+
+            if ($unit !== '' && ($unit === $target || str_contains($unit, $target) || str_contains($target, $unit))) {
+                return $u;
+            }
+        }
+
+        return null;
     }
 
     private function jenisKelamin(string $nama): string

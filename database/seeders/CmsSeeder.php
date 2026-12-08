@@ -36,7 +36,7 @@ class CmsSeeder extends Seeder
     private function simpan(string $jenis, string $judul, array $atribut, ?User $admin, int $urutan = 0): void
     {
         CmsKonten::updateOrCreate(
-            ['jenis' => $jenis, 'slug' => $jenis . '-' . Str::slug($judul)],
+            ['jenis' => $jenis, 'slug' => $jenis.'-'.Str::slug($judul)],
             // $atribut di kiri agar override (status draft, published_at) menang.
             $atribut + [
                 'judul' => $judul,
@@ -75,16 +75,16 @@ class CmsSeeder extends Seeder
         ];
 
         foreach ($data as $i => [$judul, $kategori, $tanggal, $inisial, $avatar, $img]) {
-            $penulis = User::where('nama_lengkap', 'like', '%' . $inisial . '%')->first();
+            $penulis = User::where('nama_lengkap', 'like', '%'.$inisial.'%')->first();
 
             $this->simpan('kegiatan', $judul, [
                 'kategori' => $kategori,
                 'gambar_path' => $img,
-                'isi' => 'Dokumentasi kegiatan peserta magang: ' . $judul . '.',
+                'isi' => 'Dokumentasi kegiatan peserta magang: '.$judul.'.',
                 'payload' => [
                     'inisial' => $inisial,
                     'avatarClass' => $avatar,
-                    'penulis' => trim(($penulis?->nama_lengkap ?? 'Peserta Magang') . ' · ' . Carbon::parse($tanggal)->translatedFormat('j F Y')),
+                    'penulis' => trim(($penulis?->nama_lengkap ?? 'Peserta Magang').' · '.Carbon::parse($tanggal)->translatedFormat('j F Y')),
                 ],
                 'published_at' => Carbon::parse($tanggal),
             ], $admin, $i + 1);
@@ -222,7 +222,7 @@ class CmsSeeder extends Seeder
         $data = [
             ['Siapa yang bisa mendaftar magang?', 'Mahasiswa aktif D3/D4/S1 semua jurusan yang telah menempuh minimal semester 5.'],
             ['Berapa lama periode magang?', 'Satu periode berlangsung sekitar 12 minggu, mengikuti kalender periode yang dibuka admin.'],
-            ['Apakah magang ini bersertifikat?', 'Ya. Sertifikat terbit otomatis setelah absensi minimal 80%, laporan lengkap, dan penilaian final disetujui pembimbing.'],
+            ['Apakah magang ini bersertifikat?', 'Ya. Sertifikat terbit otomatis ketika periode magangmu selesai. Nilai akhir dari penguji akan mengisi sertifikat secara otomatis begitu disimpan.'],
             ['Bagaimana mekanisme penilaian?', 'Pembimbing menilai empat kriteria berbobot setiap minggu; nilai akhir adalah rata-rata terbobot seluruh periode.'],
         ];
 

@@ -155,7 +155,10 @@
                             <td class="px-4 py-3.5 text-center">
                                 <span class="{{ (float) $k['penilaian'] >= 3.5 ? 'text-amber-400' : 'text-rose-400' }} font-bold">{{ $k['penilaian'] }}</span>
                             </td>
-                            <td class="px-4 py-3.5 text-foreground text-xs">{{ $k['pembimbing'] }}</td>
+                            <td class="px-4 py-3.5 text-foreground text-xs">
+                                <p>{{ $k['pembimbing'] }}</p>
+                                <p class="text-[11px] text-muted">Penguji: {{ $k['penguji'] ?? '—' }}</p>
+                            </td>
                             <td class="px-4 py-3.5">
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 {{ $badge['class'] }} text-[10px] font-bold rounded-full border">{{ $badge['label'] }}</span>
                             </td>
@@ -224,13 +227,13 @@
                         </div>
                     </div>
                     <div class="bg-surface rounded-xl p-4 border border-subtle mb-4">
-                        <p class="text-xs font-semibold text-muted mb-3">Rincian Mingguan (Skor)</p>
+                        <p class="text-xs font-semibold text-muted mb-3">Komposisi Nilai Akhir</p>
                         <div class="flex items-end gap-2 h-24">
-                            @foreach ($k['weekly_bars'] as $i => $v)
+                            @foreach ($k['kriteria_bars'] as $bar)
                                 <div class="flex-1 flex flex-col items-center gap-1">
-                                    <span class="text-[10px] text-muted">{{ $v }}</span>
-                                    <div class="w-full bg-komdigi-cerulean/80 rounded-t" style="height: {{ $v }}%"></div>
-                                    <span class="text-[9px] text-muted">M{{ $i + 1 }}</span>
+                                    <span class="text-[10px] text-muted">{{ $bar['nilai'] }}</span>
+                                    <div class="w-full bg-komdigi-cerulean/80 rounded-t" style="height: {{ max(4, $bar['nilai']) }}%"></div>
+                                    <span class="text-[9px] text-muted">{{ $bar['label'] }}</span>
                                 </div>
                             @endforeach
                         </div>
@@ -251,6 +254,10 @@
                         <div class="bg-surface rounded-xl p-3 border border-subtle">
                             <p class="text-[11px] text-muted">Pembimbing</p>
                             <p class="text-sm text-foreground font-semibold">{{ $k['pembimbing_full'] }}</p>
+                        </div>
+                        <div class="bg-surface rounded-xl p-3 border border-subtle">
+                            <p class="text-[11px] text-muted">Penguji</p>
+                            <p class="text-sm text-foreground font-semibold">{{ $k['penguji'] ?? 'Belum ditugaskan' }}</p>
                         </div>
                     </div>
                 </div>

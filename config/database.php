@@ -101,6 +101,10 @@ return [
             // Kirim SQL dan parameter bersama tanpa prepare terpisah ke pooler.
             'options' => extension_loaded('pdo_pgsql') ? [
                 Pgsql::ATTR_DISABLE_PREPARES => true,
+                // Reuse koneksi TCP+TLS antar request. Handshake ke server DB
+                // butuh ~1,3 detik; tanpa persistent, biaya ini dibayar ulang
+                // di SETIAP request (penyebab utama login/dashboard terasa 3-5s).
+                PDO::ATTR_PERSISTENT => true,
             ] : [],
         ],
 

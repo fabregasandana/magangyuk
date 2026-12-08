@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -33,7 +34,7 @@ class DesignSystemTest extends TestCase
             ->assertSee('data-split-text', false)
             ->assertSee('data-anime-stagger', false)
             ->assertSee('data-anime-draw', false)
-            ->assertSee('data-webgl-bg', false)
+            ->assertSee('landing-aura', false)
             ->assertSee('data-canvas-ripple', false)
             ->assertSee('data-parallax', false)
             ->assertSee('data-flow-stage', false)
@@ -92,8 +93,8 @@ class DesignSystemTest extends TestCase
     public function test_mobile_navigation_does_not_hide_secondary_role_features(): void
     {
         $routes = [
-            'peserta' => ['peserta.izin', 'peserta.sertifikat', 'peserta.grafik', 'peserta.profil'],
-            'pembimbing' => ['pembimbing.penilaianpeserta', 'pembimbing.laporanbimbingan', 'pembimbing.profile'],
+            'peserta' => ['peserta.penilaian', 'peserta.sertifikat', 'peserta.grafik', 'peserta.profil'],
+            'pembimbing' => ['pembimbing.laporanbimbingan', 'pembimbing.profile'],
             'admin' => ['admin.cms', 'admin.kelola-penilaian', 'admin.feature-pendukung'],
         ];
 
@@ -104,5 +105,14 @@ class DesignSystemTest extends TestCase
             }
             $view->assertSee('data-navigation-close', false);
         }
+
+        // Menu penilaian hanya untuk penguji; pembimbing biasa tidak menampilkannya.
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_PENGUJI]));
+        $this->view('layouts.navigation', ['role' => 'pembimbing'])
+            ->assertSee(route('pembimbing.penilaianpeserta'), false);
+
+        $this->actingAs(User::factory()->create(['role' => User::ROLE_PEMBIMBING]));
+        $this->view('layouts.navigation', ['role' => 'pembimbing'])
+            ->assertDontSee(route('pembimbing.penilaianpeserta'), false);
     }
 }

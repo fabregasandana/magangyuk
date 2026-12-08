@@ -12,8 +12,8 @@
         ];
         // Warna bar rincian pada modal detail (mengikuti urutan kriteria mockup).
         $barColors = ['bg-komdigi-cerulean', 'bg-indigo-400', 'bg-emerald-400', 'bg-amber-400'];
-        // Daftar pembimbing unik untuk filter (dari data controller).
-        $pembimbingUnik = array_values(array_unique(array_column($penilaian, 'pembimbing')));
+        // Daftar penilai unik untuk filter (dari data controller).
+        $penilaiUnik = array_values(array_unique(array_column($penilaian, 'penilai')));
         // Daftar periode unik untuk filter (label periode dari data controller).
         $periodeUnik = array_values(array_unique(array_column($penilaian, 'periode_label')));
     @endphp
@@ -58,8 +58,12 @@
                             <span class="text-xs font-bold">{{ $kr['nomor'] }}</span>
                         </div>
                         <div class="flex-1 min-w-0">
-                            <p class="text-sm font-semibold text-foreground">{{ $kr['nama'] }}</p>
-                            <p class="text-xs text-muted">{{ $kr['deskripsi'] }}</p>
+                            <p class="text-sm font-semibold text-foreground">{{ $kr['nama'] }}
+                                @if ($kr['auto_absensi'])
+                                    <span class="ml-1 align-middle text-[9px] font-bold uppercase tracking-wide bg-emerald-500/15 text-emerald-400 px-1.5 py-0.5 rounded">Absensi</span>
+                                @endif
+                            </p>
+                            <p class="text-xs text-muted">{{ $kr['auto_absensi'] ? 'Nilai dihitung otomatis dari rekap absensi peserta.' : $kr['deskripsi'] }}</p>
                         </div>
                         <div class="flex items-center gap-3 shrink-0">
                             <div class="text-right">
@@ -105,12 +109,12 @@
                         data-action="filter-table" data-table="penilaianTable" data-key="search">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-semibold text-muted mb-1.5" for="filterPembimbingNilai">Pembimbing</label>
-                    <select id="filterPembimbingNilai" class="form-input" data-action="filter-table"
-                        data-table="penilaianTable" data-key="pembimbing">
+                    <label class="block text-[11px] font-semibold text-muted mb-1.5" for="filterPenilaiNilai">Penilai</label>
+                    <select id="filterPenilaiNilai" class="form-input" data-action="filter-table"
+                        data-table="penilaianTable" data-key="penilai">
                         <option value="">Semua</option>
-                        @foreach ($pembimbingUnik as $pb)
-                            <option value="{{ $pb }}">{{ strstr($pb, ',') ? trim(substr($pb, 0, strpos($pb, ','))) : $pb }}</option>
+                        @foreach ($penilaiUnik as $pl)
+                            <option value="{{ $pl }}">{{ strstr($pl, ',') ? trim(substr($pl, 0, strpos($pl, ','))) : $pl }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -133,14 +137,14 @@
                         <tr class="border-b border-subtle">
                             <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Peserta</th>
                             <th class="text-center px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Nilai</th>
-                            <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Pembimbing</th>
+                            <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Penilai</th>
                             <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Tanggal</th>
                             <th class="text-right px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($penilaian as $pn)
-                            <tr class="table-row border-b border-subtle" data-row data-pembimbing="{{ $pn['pembimbing'] }}"
+                            <tr class="table-row border-b border-subtle" data-row data-penilai="{{ $pn['penilai'] }}"
                                 data-periode="{{ $pn['periode_label'] }}">
                                 <td class="px-4 py-3.5">
                                     <div class="flex items-center gap-3">
@@ -155,7 +159,9 @@
                                     <span class="text-lg font-black {{ $pn['nilai_class'] }}">{{ $pn['nilai'] }}</span>
                                     <span class="text-xs text-muted">/5.0</span>
                                 </td>
-                                <td class="px-4 py-3.5 text-foreground text-xs">{{ $pn['pembimbing'] }}</td>
+                                <td class="px-4 py-3.5 text-foreground text-xs">{{ $pn['penilai'] }}
+                                    <span class="block text-[10px] text-muted">{{ $pn['penilai_role'] }}</span>
+                                </td>
                                 <td class="px-4 py-3.5 text-muted text-xs">{{ $pn['tanggal'] }}</td>
                                 <td class="px-4 py-3.5 text-right">
                                     <div class="flex items-center justify-end gap-1">
@@ -294,6 +300,14 @@
                             <input type="number" id="kriteriaUrutan" name="urutan" class="form-input" min="1" max="99"
                                 placeholder="Otomatis" value="{{ old('urutan') }}">
                         </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-muted mb-1.5" for="kriteriaAuto">Sumber Nilai</label>
+                        <select id="kriteriaAuto" name="auto_absensi" class="form-input">
+                            <option value="0">Manual — diisi penilai</option>
+                            <option value="1">Otomatis — dihitung dari data absensi</option>
+                        </select>
+                        <p class="text-[10px] text-muted mt-1">Hanya boleh ada satu kriteria bersumber otomatis.</p>
                     </div>
                     <div class="flex gap-3 mt-5">
                         <button type="button" data-action="close-modal" data-target="modalKriteria"

@@ -12,6 +12,7 @@ use App\Models\PenilaianDetail;
 use App\Models\Periode;
 use App\Models\Sertifikat;
 use App\Models\User;
+use App\Support\KehadiranPenilaian;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
@@ -55,6 +56,7 @@ class AktivitasSeeder extends Seeder
             ];
 
             $this->absensi($user, $spec, $konteks);
+            $this->laporanHarian($user, $spec, $konteks);
             $this->izin($user, $spec, $konteks);
             $this->laporan($user, $spec, $konteks);
             $this->logbook($user, $spec, $konteks);
@@ -71,7 +73,8 @@ class AktivitasSeeder extends Seeder
     {
         $periode = $ctx['periode'];
         $tanggal = $periode->tanggal_mulai->copy()->startOfDay();
-        // Hari ini sengaja dikosongkan agar fitur "Absen Masuk" bisa diuji.
+        // Data latihan berakhir kemarin; "hari ini" dibiarkan kosong supaya
+        // jelas terlihat saat sinkronan aplikasi absensi asli mulai masuk.
         $batas = $this->earliest($this->hariIni->copy()->subDay(), $periode->tanggal_selesai);
 
         while ($tanggal->lessThanOrEqualTo($batas)) {
@@ -85,23 +88,38 @@ class AktivitasSeeder extends Seeder
 
     private function buatAbsensi(User $user, Carbon $tanggal, array $spec): void
     {
+        // Pencocokan pakai whereDate: kolom date ada yang tersimpan dengan
+        // komponen waktu (mis. SQLite), sehingga key string polos pada
+        // updateOrCreate tidak selalu ketemu dan seed ulang akan menabrak
+        // unique(user_id, tanggal).
+        $simpan = function (array $atribut) use ($user, $tanggal): void {
+            $baris = Absensi::where('user_id', $user->id)
+                ->whereDate('tanggal', $tanggal->toDateString())
+                ->first();
+
+            $baris
+                ? $baris->fill($atribut)->save()
+                : Absensi::create($atribut + [
+                    'user_id' => $user->id,
+                    'tanggal' => $tanggal->toDateString(),
+                    'sumber' => Absensi::SUMBER_DUMMY,
+                ]);
+        };
+
         $roll = mt_rand(1, 100);
         $kehadiran = (int) $spec['kehadiran'];
 
         // Peluang tidak hadir = 100 - kehadiran, dibagi ke izin & alpha.
         if ($roll > $kehadiran) {
             $status = $roll % 2 === 0 ? 'izin' : 'alpha';
-            Absensi::updateOrCreate(
-                ['user_id' => $user->id, 'tanggal' => $tanggal->toDateString()],
-                [
-                    'jam_masuk' => null,
-                    'jam_pulang' => null,
-                    'status' => $status,
-                    'keterangan' => $status === 'izin'
-                        ? 'Izin — sudah dikonfirmasi pembimbing'
-                        : 'Tidak hadir tanpa keterangan',
-                ],
-            );
+            $simpan([
+                'jam_masuk' => null,
+                'jam_pulang' => null,
+                'status' => $status,
+                'keterangan' => $status === 'izin'
+                    ? 'Izin — sudah dikonfirmasi pembimbing'
+                    : 'Tidak hadir tanpa keterangan',
+            ]);
 
             return;
         }
@@ -112,17 +130,14 @@ class AktivitasSeeder extends Seeder
             : sprintf('07:%02d:00', mt_rand(40, 59));
         $jamPulang = sprintf('16:%02d:00', mt_rand(0, 25));
 
-        Absensi::updateOrCreate(
-            ['user_id' => $user->id, 'tanggal' => $tanggal->toDateString()],
-            [
-                'jam_masuk' => $jamMasuk,
-                'jam_pulang' => $jamPulang,
-                'status' => Absensi::statusDariJamMasuk($jamMasuk),
-                'lokasi' => 'Dinas Kominfo Provinsi Sumatera Utara',
-                'latitude' => 3.5951956 + (mt_rand(-300, 300) / 1000000),
-                'longitude' => 98.6722227 + (mt_rand(-300, 300) / 1000000),
-            ],
-        );
+        $simpan([
+            'jam_masuk' => $jamMasuk,
+            'jam_pulang' => $jamPulang,
+            'status' => Absensi::statusDariJamMasuk($jamMasuk),
+            'lokasi' => 'Dinas Kominfo Provinsi Sumatera Utara',
+            'latitude' => 3.5951956 + (mt_rand(-300, 300) / 1000000),
+            'longitude' => 98.6722227 + (mt_rand(-300, 300) / 1000000),
+        ]);
     }
 
     /* ============================== IZIN ============================== */
@@ -140,19 +155,29 @@ class AktivitasSeeder extends Seeder
                 continue;
             }
 
-            Izin::updateOrCreate(
-                ['user_id' => $user->id, 'tanggal_mulai' => $mulai->toDateString(), 'jenis' => $jenis[$i]],
-                [
-                    'tanggal_selesai' => $mulai->copy()->addDays($i === 1 ? 1 : 0)->toDateString(),
-                    'alasan' => $i === 0
-                        ? 'Demam dan perlu beristirahat sesuai anjuran dokter.'
-                        : 'Ada keperluan keluarga yang tidak dapat ditinggalkan.',
-                    'status' => $i === 0 ? 'disetujui' : 'menunggu',
-                    'reviewed_by' => $i === 0 ? $user->dataMagang?->pembimbing_id : null,
-                    'catatan_review' => $i === 0 ? 'Semoga lekas sembuh. Silakan susul materi yang tertinggal.' : null,
-                    'reviewed_at' => $i === 0 ? $mulai->copy()->addDay()->startOfDay() : null,
-                ],
-            );
+            $sudahDiajukan = Izin::where('user_id', $user->id)
+                ->whereDate('tanggal_mulai', $mulai->toDateString())
+                ->where('jenis', $jenis[$i])
+                ->first();
+
+            $attrs = [
+                'tanggal_selesai' => $mulai->copy()->addDays($i === 1 ? 1 : 0)->toDateString(),
+                'alasan' => $i === 0
+                    ? 'Demam dan perlu beristirahat sesuai anjuran dokter.'
+                    : 'Ada keperluan keluarga yang tidak dapat ditinggalkan.',
+                'status' => $i === 0 ? 'disetujui' : 'menunggu',
+                'reviewed_by' => $i === 0 ? $user->dataMagang?->pembimbing_id : null,
+                'catatan_review' => $i === 0 ? 'Semoga lekas sembuh. Silakan susul materi yang tertinggal.' : null,
+                'reviewed_at' => $i === 0 ? $mulai->copy()->addDay()->startOfDay() : null,
+            ];
+
+            $sudahDiajukan
+                ? $sudahDiajukan->fill($attrs)->save()
+                : Izin::create($attrs + [
+                    'user_id' => $user->id,
+                    'tanggal_mulai' => $mulai->toDateString(),
+                    'jenis' => $jenis[$i],
+                ]);
         }
     }
 
@@ -168,11 +193,12 @@ class AktivitasSeeder extends Seeder
             Laporan::updateOrCreate(
                 ['user_id' => $user->id, 'tipe' => Laporan::TIPE_MINGGUAN, 'minggu_ke' => $minggu],
                 [
-                    'judul' => 'Laporan Mingguan — Minggu ke-' . $minggu,
-                    'isi' => "Ringkasan kegiatan minggu ke-{$minggu} (" . $periode->rentangMinggu($minggu) . "):\n"
-                        . "1. Mengerjakan tugas pada bidang {$spec['bidang']}.\n"
-                        . "2. Mengikuti rapat koordinasi unit.\n"
-                        . "3. Menyusun dokumentasi hasil pekerjaan.\n",
+                    'judul' => 'Laporan Mingguan — Minggu ke-'.$minggu,
+                    'sumber' => Laporan::SUMBER_DUMMY,
+                    'isi' => "Ringkasan kegiatan minggu ke-{$minggu} (".$periode->rentangMinggu($minggu)."):\n"
+                        ."1. Mengerjakan tugas pada bidang {$spec['bidang']}.\n"
+                        ."2. Mengikuti rapat koordinasi unit.\n"
+                        ."3. Menyusun dokumentasi hasil pekerjaan.\n",
                     'status' => $isTerakhir ? 'menunggu' : 'disetujui',
                     'submitted_at' => $periode->selesaiMinggu($minggu)?->endOfDay(),
                     'reviewed_by' => $isTerakhir ? null : $user->dataMagang?->pembimbing_id,
@@ -182,24 +208,95 @@ class AktivitasSeeder extends Seeder
             );
         }
 
-        // Laporan akhir: sudah disetujui untuk peserta yang selesai, draft untuk lainnya.
-        Laporan::updateOrCreate(
-            ['user_id' => $user->id, 'tipe' => Laporan::TIPE_AKHIR, 'minggu_ke' => null],
-            $ctx['tuntas'] ? [
-                'judul' => 'Laporan Akhir Magang',
-                'isi' => "Laporan akhir magang pada bidang {$spec['bidang']}. Seluruh target kegiatan tercapai "
-                    . 'dan dokumentasi telah diverifikasi pembimbing.',
-                'status' => 'disetujui',
-                'submitted_at' => $periode->tanggal_selesai,
-                'reviewed_by' => $user->dataMagang?->pembimbing_id,
-                'catatan' => 'Laporan akhir disetujui. Terima kasih atas kontribusinya.',
-                'reviewed_at' => $periode->tanggal_selesai,
-            ] : [
-                'judul' => 'Laporan Akhir Magang',
-                'isi' => null,
-                'status' => 'draft',
+        // Laporan akhir tidak lagi menjadi fitur peserta; hanya laporan mingguan
+        // yang diisi sebagai catatan progres.
+    }
+
+    /**
+     * Laporan harian dummy — satu baris per hari hadir/terlambat, mengikuti
+     * data absensi yang baru dibuat. Nanti baris seperti ini datang dari
+     * website laporan harian (sumber 'website_laporan'), bukan dari seeder.
+     */
+    private function laporanHarian(User $user, array $spec, array $ctx): void
+    {
+        $hadir = Absensi::where('user_id', $user->id)
+            ->whereIn('status', ['hadir', 'terlambat'])
+            ->orderBy('tanggal')
+            ->get();
+
+        if ($hadir->isEmpty()) {
+            return;
+        }
+
+        $terakhir = $hadir->last();
+        $bidang = strtolower($spec['bidang']);
+
+        foreach ($hadir->values() as $i => $absen) {
+            $tanggal = $absen->tanggal;
+            $isTerbaru = $absen->id === $terakhir->id && ! $ctx['tuntas'];
+
+            $attrs = [
+                'judul' => 'Laporan Harian — '.$tanggal->translatedFormat('d F Y'),
+                'isi' => 'Aktivitas hari ke-'.($i + 1)." pada bidang {$bidang}:\n"
+                    .'- '.implode("\n- ", $this->aktivitasHarian($bidang, $i)),
+                'status' => $isTerbaru ? 'menunggu' : 'disetujui',
+                'sumber' => Laporan::SUMBER_DUMMY,
+                'submitted_at' => $tanggal->copy()->setTime(16, 45),
+                'reviewed_by' => $isTerbaru ? null : $user->dataMagang?->pembimbing_id,
+                'reviewed_at' => $isTerbaru ? null : $tanggal->copy()->addDay()->setTime(9, 15),
+                'catatan' => null,
+            ];
+
+            $baris = Laporan::where('user_id', $user->id)
+                ->where('tipe', Laporan::TIPE_HARIAN)
+                ->whereDate('tanggal', $tanggal->toDateString())
+                ->first();
+
+            $baris
+                ? $baris->fill($attrs)->save()
+                : Laporan::create($attrs + [
+                    'user_id' => $user->id,
+                    'tipe' => Laporan::TIPE_HARIAN,
+                    'tanggal' => $tanggal->toDateString(),
+                ]);
+        }
+    }
+
+    /**
+     * Potongan aktivitas harian per bidang, dipilih deterministik (mt_rand
+     * sudah di-seed per user di run()).
+     *
+     * @return array<int, string>
+     */
+    private function aktivitasHarian(string $bidang, int $nomor): array
+    {
+        $pool = match ($bidang) {
+            'infrastruktur jaringan' => [
+                'Monitoring uptime perangkat jaringan dan penanganan dua tiket lambat.',
+                'Perbaikan konfigurasi port switch di ruang server bersama tim.',
+                'Pembaruan dokumentasi topologi jaringan instansi.',
             ],
-        );
+            'data & analitik' => [
+                'Pembersihan dan validasi data layanan dari unit terkait.',
+                'Penyusunan visualisasi tren layanan mingguan.',
+                'Ekstraksi laporan statistik dan pengecekan konsistensi angka.',
+            ],
+            'pengembangan aplikasi' => [
+                'Implementasi modul antrean daring bersama tim aplikasi.',
+                'Perbaikan bug formulir layanan dan pengujian manual.',
+                'Menyusun dokumentasi API endpoint yang dikembangkan minggu ini.',
+            ],
+            default => [
+                'Melanjutkan pekerjaan utama pada bidang '.$bidang.' bersama tim unit.',
+            ],
+        };
+
+        return [
+            $pool[$nomor % count($pool)],
+            mt_rand(0, 1) === 0
+                ? 'Mengikuti briefing pagi dan koordinasi progres dengan pembimbing.'
+                : 'Mendampingi operator layanan dan mencatat kendala di lapangan.',
+        ];
     }
 
     /* ============================= LOGBOOK ============================= */
@@ -226,13 +323,13 @@ class AktivitasSeeder extends Seeder
                 ['user_id' => $user->id, 'minggu_ke' => $minggu],
                 [
                     'rentang' => $periode->rentangMinggu($minggu),
-                    'uraian' => 'Aktivitas magang minggu ke-' . $minggu . ' pada bidang ' . $spec['bidang'] . '.',
+                    'uraian' => 'Aktivitas magang minggu ke-'.$minggu.' pada bidang '.$spec['bidang'].'.',
                     'kegiatan' => [
-                        'Mendampingi tim pada pekerjaan ' . strtolower($spec['bidang']),
+                        'Mendampingi tim pada pekerjaan '.strtolower($spec['bidang']),
                         'Mengikuti apel pagi dan rapat koordinasi',
                         'Menyusun dokumentasi hasil pekerjaan',
                     ],
-                    'hasil' => 'Tugas minggu ke-' . $minggu . ' selesai sesuai target dan sudah diverifikasi pembimbing.',
+                    'hasil' => 'Tugas minggu ke-'.$minggu.' selesai sesuai target dan sudah diverifikasi pembimbing.',
                     'kendala' => $minggu % 2 === 0
                         ? 'Terkendala akses data yang belum lengkap dari unit terkait.'
                         : null,
@@ -262,67 +359,54 @@ class AktivitasSeeder extends Seeder
             return;
         }
 
+        // Penilaian hanya sekali: nilai akhir di ujung magang, diberikan penguji.
+        // Peserta yang periodenya belum selesai belum dinilai.
+        if (! $ctx['tuntas']) {
+            return;
+        }
+
+        // Flag spec 'nilai' => false: magang sudah selesai tetapi penguji belum
+        // sempat memberi nilai — dipakai untuk menguji sertifikat skor 0.
+        if (($spec['nilai'] ?? true) === false) {
+            return;
+        }
+
+        $penilaiId = $user->dataMagang?->penguji_id ?? $user->dataMagang?->pembimbing_id;
+        if ($penilaiId === null) {
+            return;
+        }
+
         $periode = $ctx['periode'];
-        $pembimbingId = $user->dataMagang?->pembimbing_id;
         $skorAkhir = (int) $spec['skor'];
-        $mingguSelesai = max(1, $ctx['minggu_selesai']);
 
-        foreach (range(1, $mingguSelesai) as $minggu) {
-            // Skor menanjak dari (akhir - 13) menuju skor akhir.
-            $pembagi = max(1, $mingguSelesai - 1);
-            $skorMinggu = max(40, min(99, (int) round($skorAkhir - ($mingguSelesai - $minggu) * (13 / $pembagi))));
-
-            $penilaian = $this->buatPenilaian(
-                $user, $pembimbingId, $kriteria, $minggu, $skorMinggu,
-                $periode->rentangMinggu($minggu), $periode->selesaiMinggu($minggu),
-                'mingguan', 'w' . $minggu,
-            );
-
-            $this->simpanDetail($penilaian, $kriteria, $skorMinggu);
-        }
-
-        // Penilaian akhir hanya untuk peserta yang sudah selesai.
-        if ($ctx['tuntas']) {
-            $penilaian = $this->buatPenilaian(
-                $user, $pembimbingId, $kriteria, $mingguSelesai, $skorAkhir,
-                'Penilaian Akhir Periode', $periode->tanggal_selesai,
-                'akhir', 'final',
-            );
-
-            $this->simpanDetail($penilaian, $kriteria, $skorAkhir);
-        }
-    }
-
-    private function buatPenilaian(
-        User $user,
-        ?int $pembimbingId,
-        $kriteria,
-        int $minggu,
-        int $skorTarget,
-        string $label,
-        ?Carbon $tanggal,
-        string $jenis,
-        string $periodeKey,
-    ): Penilaian {
-        return Penilaian::firstOrCreate(
-            ['peserta_id' => $user->id, 'jenis' => $jenis, 'periode_key' => $periodeKey],
+        $penilaian = Penilaian::firstOrCreate(
+            ['peserta_id' => $user->id, 'jenis' => 'akhir', 'periode_key' => 'akhir'],
             [
-                'pembimbing_id' => $pembimbingId,
-                'periode_label' => $jenis === 'akhir' ? $label : 'Minggu ke-' . $minggu . ' (' . $label . ')',
-                'total_skor' => $skorTarget,
-                'grade' => Penilaian::gradeDariSkor($skorTarget),
-                'komentar' => $this->komentarPenilaian($skorTarget, $minggu, $jenis),
-                'tanggal' => $tanggal,
+                'penilai_id' => $penilaiId,
+                'periode_label' => 'Penilaian Akhir',
+                'total_skor' => $skorAkhir,
+                'grade' => Penilaian::gradeDariSkor($skorAkhir),
+                'komentar' => $this->komentarPenilaian($skorAkhir, 0, 'akhir'),
+                'tanggal' => $this->earliest($periode->tanggal_selesai, $this->hariIni),
                 'status' => 'final',
             ],
         );
+
+        $this->simpanDetail($penilaian, $kriteria, $skorAkhir, $user, $periode);
     }
 
-    private function simpanDetail(Penilaian $penilaian, $kriteria, int $skorTarget): void
+    private function simpanDetail(Penilaian $penilaian, $kriteria, int $skorTarget, User $user, Periode $periode): void
     {
+        $kehadiran = KehadiranPenilaian::ringkas($user, $periode);
+
         foreach ($kriteria as $k) {
-            // Konversi skor 0–100 menjadi nilai 0–5 per kriteria + variasi kecil.
-            $nilai = round(max(1, min(5, $skorTarget / 20 + mt_rand(-20, 20) / 100)), 1);
+            if ($k->auto_absensi) {
+                // Kriteria disiplin mengikuti rekap absensi, sama seperti runtime.
+                $nilai = $kehadiran['nilai'];
+            } else {
+                // Konversi skor 0–100 menjadi nilai 0–5 per kriteria + variasi kecil.
+                $nilai = round(max(1, min(5, $skorTarget / 20 + mt_rand(-20, 20) / 100)), 1);
+            }
 
             PenilaianDetail::updateOrCreate(
                 ['penilaian_id' => $penilaian->id, 'kriteria_penilaian_id' => $k->id],
@@ -355,49 +439,19 @@ class AktivitasSeeder extends Seeder
     private function sertifikat(User $user, array $spec, array $ctx): void
     {
         $periode = $ctx['periode'];
-        $totalMinggu = $periode->total_minggu;
 
-        $totalHariKerja = $this->hitungHariKerja($periode, $ctx);
-        $hadir = Absensi::where('user_id', $user->id)
-            ->whereIn('status', ['hadir', 'terlambat'])
-            ->count();
-        $hadirPersen = $totalHariKerja > 0 ? (int) round($hadir / $totalHariKerja * 100) : 0;
-
-        $syarat = [
-            $hadirPersen >= 80,
-            Laporan::where('user_id', $user->id)->mingguan()->disetujui()->count() >= $totalMinggu,
-            Laporan::where('user_id', $user->id)->where('tipe', Laporan::TIPE_AKHIR)->where('status', 'disetujui')->exists(),
-            Penilaian::where('peserta_id', $user->id)->where('jenis', 'akhir')->exists(),
-        ];
-
-        $progress = (int) round(count(array_filter($syarat)) / count($syarat) * 100);
+        // Sertifikat terbit saat periode magang peserta selesai — tidak bergantung
+        // pada kelengkapan laporan atau sudah/adanya penilaian akhir.
+        $selesai = $ctx['tuntas'] || $periode->tanggal_selesai->lessThan(Carbon::today());
 
         Sertifikat::updateOrCreate(['user_id' => $user->id], [
-            'nomor' => $progress >= 100
-                ? 'SRT/MKD/' . $periode->tanggal_selesai->format('Y') . '/' . str_pad((string) $user->id, 4, '0', STR_PAD_LEFT)
+            'nomor' => $selesai
+                ? 'SRT/DIKLAT/'.$periode->tanggal_selesai->format('Y').'/'.str_pad((string) $user->id, 4, '0', STR_PAD_LEFT)
                 : null,
-            'progress' => $progress,
-            'status' => $progress >= 100 ? 'terbit' : 'proses',
-            'issued_at' => $progress >= 100 ? $periode->tanggal_selesai : null,
+            'progress' => $selesai ? 100 : 0,
+            'status' => $selesai ? 'terbit' : 'proses',
+            'issued_at' => $selesai ? $periode->tanggal_selesai : null,
         ]);
-    }
-
-    private function hitungHariKerja(Periode $periode, array $ctx): int
-    {
-        $tanggal = $periode->tanggal_mulai->copy()->startOfDay();
-        $batas = $ctx['tuntas']
-            ? $periode->tanggal_selesai->copy()
-            : $this->earliest($this->hariIni->copy()->subDay(), $periode->tanggal_selesai);
-        $total = 0;
-
-        while ($tanggal->lessThanOrEqualTo($batas)) {
-            if ($tanggal->dayOfWeekIso <= 4) {
-                $total++;
-            }
-            $tanggal->addDay();
-        }
-
-        return $total;
     }
 
     /** Tanggal paling awal dari dua Carbon (null-safe). */

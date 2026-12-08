@@ -83,10 +83,12 @@
             </div>
             <!-- Quick actions -->
             <div class="flex lg:flex-col gap-2 shrink-0 justify-center">
-                <a href="{{ route('pembimbing.penilaianpeserta', ['peserta' => $peserta['id']]) }}" class="ui-button inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm">
-                    <i data-lucide="star" class="w-4 h-4" aria-hidden="true"></i>
-                    Beri Penilaian
-                </a>
+                @if (auth()->user()->isPenguji())
+                    <a href="{{ route('pembimbing.penilaianpeserta', ['peserta' => $peserta['id']]) }}" class="ui-button inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm">
+                        <i data-lucide="star" class="w-4 h-4" aria-hidden="true"></i>
+                        Beri Penilaian Akhir
+                    </a>
+                @endif
                 <a href="{{ route('pembimbing.logbook') }}" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-surface border border-subtle text-foreground text-sm font-bold rounded-xl hover:bg-elevated transition">
                     <i data-lucide="file-text" class="w-4 h-4" aria-hidden="true"></i>
                     Lihat Logbook
@@ -203,7 +205,6 @@
                             <p class="text-xs text-muted mt-0.5 truncate">{{ $lb['ringkasan'] }}</p>
                         </div>
                         <span class="px-2.5 py-1 rounded-full {{ $gaya['badge'] }} text-[11px] font-bold shrink-0">{{ $gaya['label'] }}</span>
-                        <a href="{{ route('pembimbing.logbook') }}" class="text-xs font-bold text-komdigi-blue hover:underline shrink-0">{{ $lb['aksi'] }}</a>
                     </div>
                 @empty
                     <p class="text-sm text-muted text-center py-6">Belum ada logbook yang diisi peserta.</p>
@@ -217,7 +218,9 @@
         <div class="glass-card rounded-2xl p-6">
             <div class="flex items-center justify-between mb-5">
                 <h3 class="font-bold text-foreground">Riwayat Penilaian</h3>
-                <a href="{{ route('pembimbing.penilaianpeserta', ['peserta' => $peserta['id']]) }}" class="text-sm font-bold text-komdigi-blue hover:underline">+ Beri Penilaian Baru</a>
+                @if (auth()->user()->isPenguji())
+                    <a href="{{ route('pembimbing.penilaianpeserta', ['peserta' => $peserta['id']]) }}" class="text-sm font-bold text-komdigi-blue hover:underline">+ Perbarui Nilai Akhir</a>
+                @endif
             </div>
             <div class="space-y-4">
                 @forelse ($riwayatPenilaian as $rp)

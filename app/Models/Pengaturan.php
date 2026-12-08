@@ -4,18 +4,28 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 #[Fillable(['key', 'value', 'grup', 'label'])]
 class Pengaturan extends Model
 {
     public const CACHE_BINDING = 'pengaturan.values';
 
+    /** Kunci cache lintas-request untuk seluruh baris pengaturan. */
+    public const CACHE_KEY = 'pengaturan.semua';
+
     protected $table = 'pengaturan';
 
     protected static function booted(): void
     {
-        static::saved(fn () => app()->forgetInstance(self::CACHE_BINDING));
-        static::deleted(fn () => app()->forgetInstance(self::CACHE_BINDING));
+        static::saved(function (): void {
+            app()->forgetInstance(self::CACHE_BINDING);
+            Cache::forget(self::CACHE_KEY);
+        });
+        static::deleted(function (): void {
+            app()->forgetInstance(self::CACHE_BINDING);
+            Cache::forget(self::CACHE_KEY);
+        });
     }
 
     /**

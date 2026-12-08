@@ -10,7 +10,7 @@ if (! function_exists('dashboardRoute')) {
     {
         return match ($role) {
             User::ROLE_ADMIN => 'admin.dashboard',
-            User::ROLE_PEMBIMBING => 'pembimbing.dashboard',
+            User::ROLE_PEMBIMBING, User::ROLE_PENGUJI => 'pembimbing.dashboard',
             default => 'peserta.dashboard',
         };
     }
@@ -24,7 +24,7 @@ if (! function_exists('dashboardPath')) {
     {
         return match ($role) {
             User::ROLE_ADMIN => '/admin',
-            User::ROLE_PEMBIMBING => '/dashboardpembimbing',
+            User::ROLE_PEMBIMBING, User::ROLE_PENGUJI => '/dashboardpembimbing',
             default => '/dashboard',
         };
     }

@@ -10,6 +10,7 @@ use App\Models\Penilaian;
 use App\Models\User;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -63,6 +64,12 @@ class BackendPerformanceTest extends TestCase
 
         Pengaturan::simpan('min_skor', 90);
         $this->assertSame(90, Pengaturan::ambil('min_skor'));
+        // Scope request baru memakai cache lintas-request (0 query); hanya
+        // setelah cache dibuang (mis. proses baru) DB dibaca ulang sekali.
+        $this->app->forgetScopedInstances();
+        $cached = $this->queriesDuring(fn () => $this->assertSame(90, Pengaturan::ambil('min_skor')));
+        $this->assertCount(0, $cached);
+        Cache::forget(Pengaturan::CACHE_KEY);
         $this->app->forgetScopedInstances();
         $queries = $this->queriesDuring(fn () => $this->assertSame(90, Pengaturan::ambil('min_skor')));
         $this->assertCount(1, $queries);
@@ -89,14 +96,14 @@ class BackendPerformanceTest extends TestCase
         $this->assertSame(0.0, Penilaian::hitungSkorBerbobot([$first->id => 5]));
     }
 
-    public function test_attendance_page_reads_settings_only_once(): void
+    public function test_dashboard_reads_absensi_settings_only_once(): void
     {
         $peserta = User::factory()->create(['role' => User::ROLE_PESERTA, 'status' => 'aktif']);
         Pengaturan::simpan('radius_absensi', 500);
         $this->actingAs($peserta);
 
         $queries = $this->queriesDuring(function (): void {
-            $this->get(route('peserta.absensi'))
+            $this->get(route('peserta.dashboard'))
                 ->assertOk()
                 ->assertViewHas('areaAbsensi', fn (array $area): bool => $area['radius'] === '500 meter');
         });
@@ -110,27 +117,26 @@ class BackendPerformanceTest extends TestCase
         $other = User::factory()->create(['role' => User::ROLE_PESERTA]);
         $criterion = KriteriaPenilaian::create(['kode' => 'A', 'nama' => 'Disiplin', 'bobot' => 100]);
 
-        foreach (range(1, 6) as $week) {
-            $rating = Penilaian::create([
-                'peserta_id' => $peserta->id,
-                'jenis' => 'mingguan',
-                'periode_key' => 'w'.$week,
-                'tanggal' => '2026-11-'.str_pad((string) $week, 2, '0', STR_PAD_LEFT),
-                'total_skor' => 80,
-            ]);
-            $rating->detail()->create(['kriteria_penilaian_id' => $criterion->id, 'nilai' => 4]);
-        }
-        Penilaian::create(['peserta_id' => $other->id, 'jenis' => 'akhir', 'tanggal' => '2026-11-18', 'total_skor' => 100]);
+        // Penilaian hanya satu: nilai akhir per peserta.
+        $rating = Penilaian::create([
+            'peserta_id' => $peserta->id,
+            'jenis' => Penilaian::JENIS_AKHIR,
+            'periode_key' => Penilaian::PERIODE_AKHIR,
+            'tanggal' => '2026-11-18',
+            'total_skor' => 80,
+        ]);
+        $rating->detail()->create(['kriteria_penilaian_id' => $criterion->id, 'nilai' => 4]);
+        Penilaian::create(['peserta_id' => $other->id, 'jenis' => Penilaian::JENIS_AKHIR, 'tanggal' => '2026-11-18', 'total_skor' => 100]);
         $this->actingAs($peserta);
 
         $queries = $this->queriesDuring(function (): void {
             $this->get(route('peserta.penilaian'))
                 ->assertOk()
                 ->assertViewHas('riwayat', function (array $history): bool {
-                    $this->assertCount(6, $history);
+                    $this->assertCount(1, $history);
                     $this->assertSame(['4.0'], array_values(array_unique(array_column($history, 'nilai'))));
 
-                    return $history[0]['judul'] === 'Evaluasi Minggu 6';
+                    return $history[0]['judul'] === 'Penilaian Akhir';
                 });
         });
 

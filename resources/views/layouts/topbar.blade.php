@@ -3,8 +3,13 @@
     $accountEmail = auth()->user()?->email ?? '';
     $accountInitials = collect(explode(' ', trim($accountName)))->filter()->take(2)
         ->map(fn ($word) => mb_strtoupper(mb_substr($word, 0, 1)))->implode('');
+    $isPenguji = auth()->user()?->isPenguji() ?? false;
     $roleLabel = ['admin' => 'Administrator', 'pembimbing' => 'Pembimbing', 'peserta' => 'Peserta magang'][$role];
     $roleShort = ['admin' => 'Admin', 'pembimbing' => 'Pembimbing', 'peserta' => 'Peserta'][$role];
+    if ($isPenguji) {
+        $roleLabel = 'Penguji magang';
+        $roleShort = 'Penguji';
+    }
     $pageTitle = trim($pageTitle ?? $roleShort);
     $profileRoute = match ($role) {
         'peserta' => route('peserta.profil'),
@@ -13,15 +18,16 @@
     };
     $notifications = match ($role) {
         'peserta' => [
-            ['title' => 'Lengkapi logbook harian', 'desc' => 'Catat kegiatan sebelum hari berakhir.', 'href' => route('peserta.laporan'), 'icon' => 'notebook-pen', 'time' => 'Hari ini'],
-            ['title' => 'Absensi menunggu', 'desc' => 'Pastikan kehadiran hari ini sudah tercatat.', 'href' => route('peserta.absensi'), 'icon' => 'scan-face', 'time' => 'Hari ini'],
+            ['title' => 'Cek status sertifikat', 'desc' => 'Terbit otomatis saat periode magang selesai.', 'href' => route('peserta.sertifikat'), 'icon' => 'award', 'time' => 'Periode'],
+            ['title' => 'Laporan harian', 'desc' => 'Cek catatan aktivitas harian dari website laporan.', 'href' => route('peserta.laporan-harian'), 'icon' => 'book-open', 'time' => 'Harian'],
             ['title' => 'Feedback pembimbing', 'desc' => 'Lihat penilaian dan catatan terbaru.', 'href' => route('peserta.penilaian'), 'icon' => 'star', 'time' => 'Minggu ini'],
         ],
-        'pembimbing' => [
-            ['title' => 'Logbook menunggu review', 'desc' => 'Beberapa peserta menunggu persetujuan.', 'href' => route('pembimbing.logbook'), 'icon' => 'book-open-check', 'time' => 'Hari ini'],
-            ['title' => 'Penilaian belum lengkap', 'desc' => 'Lengkapi penilaian peserta bimbingan.', 'href' => route('pembimbing.penilaianpeserta'), 'icon' => 'star', 'time' => 'Minggu ini'],
+        'pembimbing' => array_values(array_filter([
+            ['title' => 'Logbook peserta diperbarui', 'desc' => 'Data logbook terbaru dari sumber laporan harian (sementara masih dummy).', 'href' => route('pembimbing.logbook'), 'icon' => 'book-open', 'time' => 'Harian'],
+            ['title' => 'Rekap absensi diperbarui', 'desc' => 'Total kehadiran tiap peserta tersinkron dari aplikasi absensi (sementara masih dummy).', 'href' => route('pembimbing.absensi'), 'icon' => 'calendar-check', 'time' => 'Harian'],
+            $isPenguji ? ['title' => 'Penilaian belum lengkap', 'desc' => 'Simpan nilai akhir peserta sebelum periode berakhir.', 'href' => route('pembimbing.penilaianpeserta'), 'icon' => 'star', 'time' => 'Minggu ini'] : null,
             ['title' => 'Laporan bimbingan', 'desc' => 'Rekap progres peserta siap ditinjau.', 'href' => route('pembimbing.laporanbimbingan'), 'icon' => 'chart-column', 'time' => 'Minggu ini'],
-        ],
+        ])),
         default => [
             ['title' => 'Peserta perlu perhatian', 'desc' => 'Tinjau performa dan kehadiran peserta.', 'href' => route('admin.monitoring'), 'icon' => 'circle-alert', 'time' => 'Hari ini'],
             ['title' => 'Logbook menunggu approval', 'desc' => 'Antrean persetujuan perlu ditindaklanjuti.', 'href' => route('admin.kelola-penilaian'), 'icon' => 'clipboard-check', 'time' => 'Hari ini'],

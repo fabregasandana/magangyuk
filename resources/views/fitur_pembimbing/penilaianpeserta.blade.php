@@ -17,7 +17,7 @@
                     : ['label' => 'Perlu Perbaikan', 'kelas' => 'bg-rose-500/15 text-rose-400']));
     @endphp
 
-    <x-page-header eyebrow="Manajemen bimbingan" title="Penilaian Peserta" description="Beri nilai mingguan dan akhir untuk peserta bimbingan">
+    <x-page-header eyebrow="Penilaian akhir" title="Penilaian Peserta" description="Beri nilai akhir magang sekali di penghujung periode — kriteria kehadiran dinilai otomatis dari data absensi">
         <div class="flex items-center gap-3 glass px-4 py-2.5 rounded-2xl">
             <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
             <div class="text-right">
@@ -29,7 +29,6 @@
 
     <form method="POST" action="{{ route('pembimbing.penilaian.store') }}" class="space-y-6">
         @csrf
-        <input type="hidden" name="jenis_periode" id="jenisPeriode" value="mingguan">
         <input type="hidden" name="total_skor" id="totalSkorInput" value="{{ $totalAwal }}">
 
         {{-- Participant Selector Card --}}
@@ -87,21 +86,35 @@
                         <h3 class="text-base font-bold text-foreground">Form Penilaian</h3>
                     </div>
 
-                    {{-- Period Type --}}
-                    <div class="flex flex-wrap items-center gap-2 mb-4">
-                        <button type="button" class="period-btn active px-4 py-2 text-xs font-semibold rounded-xl border border-subtle text-foreground transition" data-periode-type="mingguan">Mingguan</button>
-                        <button type="button" class="period-btn px-4 py-2 text-xs font-semibold rounded-xl border border-subtle text-foreground transition hover:border-subtle" data-periode-type="bulanan">Bulanan</button>
+                    {{-- Jenis penilaian: hanya nilai akhir --}}
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-komdigi-cerulean/15 text-komdigi-cerulean text-xs font-bold border border-komdigi-cerulean/30">
+                            <i data-lucide="award" class="w-3.5 h-3.5" aria-hidden="true"></i> Penilaian Akhir Magang
+                        </span>
+                        @if ($penilaianAkhir)
+                            <span class="text-[11px] text-muted">Disimpan {{ $penilaianAkhir->tanggal_format }} — menyimpan akan memperbarui nilai akhir.</span>
+                        @endif
                     </div>
 
-                    <div class="mb-5">
-                        <select id="periodeSelect" name="periode" class="w-full text-sm bg-surface border border-subtle text-foreground rounded-xl px-4 py-2.5 focus:outline-none focus:border-komdigi-cerulean">
-                            @foreach ($opsiPeriode['mingguan'] as $opsi)
-                                <option value="{{ $opsi['value'] }}" data-periode-group="mingguan">{{ $opsi['label'] }}</option>
-                            @endforeach
-                            @foreach ($opsiPeriode['bulanan'] as $opsi)
-                                <option value="{{ $opsi['value'] }}" data-periode-group="bulanan" hidden>{{ $opsi['label'] }}</option>
-                            @endforeach
-                        </select>
+                    {{-- Rekap absensi untuk kriteria otomatis --}}
+                    <div class="mb-5 p-4 rounded-2xl bg-surface border border-subtle">
+                        <div class="flex items-center justify-between gap-3 flex-wrap">
+                            <div class="flex items-center gap-2">
+                                <div class="w-8 h-8 rounded-lg bg-emerald-500/15 flex items-center justify-center">
+                                    <i data-lucide="calendar-check" class="w-4 h-4 text-emerald-400" aria-hidden="true"></i>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-semibold text-foreground">Rekap absensi peserta</p>
+                                    <p class="text-[11px] text-muted">Dasar perhitungan otomatis kriteria disiplin &amp; kehadiran</p>
+                                </div>
+                            </div>
+                            <div class="flex gap-2 text-[11px]">
+                                <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 font-semibold">Hadir {{ $kehadiran['hadir'] }}</span>
+                                <span class="px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 font-semibold">Terlambat {{ $kehadiran['terlambat'] }}</span>
+                                <span class="px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-400 font-semibold">Alpha {{ $kehadiran['alpha'] }}</span>
+                                <span class="px-2.5 py-1 rounded-lg bg-komdigi-cerulean/10 text-komdigi-cerulean font-semibold">Skor {{ number_format($kehadiran['skor'], 1, ',', '.') }}</span>
+                            </div>
+                        </div>
                     </div>
 
                     {{-- Criteria List --}}
@@ -110,10 +123,17 @@
                             <div class="kriteria-card p-4 rounded-2xl bg-surface border border-subtle">
                                 <div class="flex items-center justify-between mb-3">
                                     <span class="text-sm font-semibold text-foreground">{{ $k['label'] }}</span>
-                                    <span class="text-[10px] font-medium text-muted bg-surface px-2 py-0.5 rounded-md">Bobot {{ $k['bobot'] }}%</span>
+                                    <div class="flex items-center gap-2">
+                                        @if ($k['auto'])
+                                            <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md uppercase tracking-wide">Otomatis</span>
+                                        @endif
+                                        <span class="text-[10px] font-medium text-muted bg-surface px-2 py-0.5 rounded-md">Bobot {{ $k['bobot'] }}%</span>
+                                    </div>
                                 </div>
                                 <div class="flex items-center gap-4">
-                                    <input type="range" name="kriteria[{{ $k['key'] }}]" class="score-slider flex-1" min="0" max="100" value="{{ $k['nilai'] }}" data-weight="{{ $k['weight'] }}" data-default="{{ $k['nilai'] }}">
+                                    <input type="range" name="kriteria[{{ $k['key'] }}]" class="score-slider flex-1 @if($k['auto']) opacity-60 cursor-not-allowed @endif"
+                                        min="0" max="100" value="{{ $k['nilai'] }}" data-weight="{{ $k['weight'] }}" data-default="{{ $k['nilai'] }}"
+                                        @if ($k['auto']) disabled aria-disabled="true" @endif>
                                     <div class="w-12 text-center text-lg font-black text-komdigi-cerulean bg-komdigi-cerulean/10 rounded-lg py-1 score-value">{{ $k['nilai'] }}</div>
                                 </div>
                                 <p class="text-[11px] text-muted mt-2">{{ $k['deskripsi'] }}</p>
@@ -146,7 +166,7 @@
                         </button>
                         <button type="submit" class="ui-button inline-flex items-center gap-2 px-5 py-2.5 text-sm">
                             <i data-lucide="check" class="w-4 h-4" aria-hidden="true"></i>
-                            Simpan Penilaian
+                            Simpan Nilai Akhir
                         </button>
                     </div>
                 </div>
@@ -159,7 +179,7 @@
                         <div class="w-8 h-8 rounded-lg bg-komdigi-cerulean/20 flex items-center justify-center">
                             <i data-lucide="clock-3" class="w-4 h-4 text-komdigi-cerulean" aria-hidden="true"></i>
                         </div>
-                        <h3 class="text-base font-bold text-foreground">Riwayat Penilaian</h3>
+                        <h3 class="text-base font-bold text-foreground">Riwayat Nilai Akhir</h3>
                     </div>
 
                     <div class="space-y-3" id="historyList">

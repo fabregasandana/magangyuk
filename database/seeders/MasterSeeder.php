@@ -60,10 +60,10 @@ class MasterSeeder extends Seeder
     private function kriteria(): void
     {
         $data = [
-            ['kode' => 'KRT-1', 'nama' => 'Disiplin & Kehadiran', 'bobot' => 25, 'deskripsi' => 'Ketepatan waktu dan kehadiran selama magang', 'urutan' => 1],
-            ['kode' => 'KRT-2', 'nama' => 'Kerjasama Tim', 'bobot' => 20, 'deskripsi' => 'Kemampuan berkolaborasi dan komunikasi', 'urutan' => 2],
-            ['kode' => 'KRT-3', 'nama' => 'Kompetensi Teknis', 'bobot' => 30, 'deskripsi' => 'Penguasaan skill teknis sesuai bidang', 'urutan' => 3],
-            ['kode' => 'KRT-4', 'nama' => 'Inisiatif & Kreativitas', 'bobot' => 25, 'deskripsi' => 'Kemampuan memberikan ide dan solusi', 'urutan' => 4],
+            ['kode' => 'KRT-1', 'nama' => 'Disiplin & Kehadiran', 'bobot' => 25, 'auto_absensi' => true, 'deskripsi' => 'Ketepatan waktu dan kehadiran selama magang — dinilai otomatis dari data absensi', 'urutan' => 1],
+            ['kode' => 'KRT-2', 'nama' => 'Kerjasama Tim', 'bobot' => 20, 'auto_absensi' => false, 'deskripsi' => 'Kemampuan berkolaborasi dan komunikasi', 'urutan' => 2],
+            ['kode' => 'KRT-3', 'nama' => 'Kompetensi Teknis', 'bobot' => 30, 'auto_absensi' => false, 'deskripsi' => 'Penguasaan skill teknis sesuai bidang', 'urutan' => 3],
+            ['kode' => 'KRT-4', 'nama' => 'Inisiatif & Kreativitas', 'bobot' => 25, 'auto_absensi' => false, 'deskripsi' => 'Kemampuan memberikan ide dan solusi', 'urutan' => 4],
         ];
 
         foreach ($data as $baris) {

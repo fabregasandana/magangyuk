@@ -1,17 +1,17 @@
 @php
     $quickActions = match ($role) {
         'peserta' => [
-            ['Absen sekarang', 'scan-face', route('peserta.absensi')],
-            ['Isi logbook', 'notebook-pen', route('peserta.laporan')],
-            ['Ajukan izin', 'calendar-off', route('peserta.izin')],
+            ['Lihat riwayat', 'history', route('peserta.riwayat')],
+            ['Laporan harian', 'book-open', route('peserta.laporan-harian')],
             ['Lihat sertifikat', 'award', route('peserta.sertifikat')],
         ],
-        'pembimbing' => [
-            ['Review logbook', 'book-open-check', route('pembimbing.logbook')],
-            ['Nilai peserta', 'star', route('pembimbing.penilaianpeserta')],
+        'pembimbing' => array_values(array_filter([
+            ['Lihat logbook', 'book-open', route('pembimbing.logbook')],
+            ['Rekap absensi', 'calendar-check', route('pembimbing.absensi')],
+            auth()->user()?->isPenguji() ? ['Nilai peserta', 'star', route('pembimbing.penilaianpeserta')] : null,
             ['Daftar peserta', 'users-round', route('pembimbing.peserta')],
             ['Laporan bimbingan', 'chart-column', route('pembimbing.laporanbimbingan')],
-        ],
+        ])),
         default => [
             ['Monitoring kinerja', 'chart-no-axes-combined', route('admin.monitoring')],
             ['Manajemen peserta', 'users-round', route('admin.manajemen-peserta')],

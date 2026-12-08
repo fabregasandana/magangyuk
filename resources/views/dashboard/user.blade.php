@@ -50,8 +50,8 @@
                 ['label' => 'Progress periode', 'value' => $peserta['periode_progress'] . '%'],
             ],
             'actions' => [
-                ['label' => 'Absen sekarang', 'href' => route('peserta.absensi'), 'icon' => 'scan-face'],
-                ['label' => 'Isi logbook', 'href' => route('peserta.laporan'), 'icon' => 'notebook-pen', 'variant' => 'secondary'],
+                ['label' => 'Lihat riwayat', 'href' => route('peserta.riwayat'), 'icon' => 'history'],
+                ['label' => 'Lihat sertifikat', 'href' => route('peserta.sertifikat'), 'icon' => 'award', 'variant' => 'secondary'],
             ],
         ])
 
@@ -83,16 +83,10 @@
                     </div>
                 </dl>
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p class="text-sm leading-relaxed text-muted">Catat kehadiran dan lengkapi aktivitas harianmu.</p>
-                    <a href="{{ route('peserta.absensi') }}" class="ui-button inline-flex shrink-0 items-center justify-center gap-2 px-4 py-3 text-sm">
-                        <i data-lucide="scan-face" class="w-5 h-5" aria-hidden="true"></i>
-                        @if ($absenHariIni['pulang'])
-                            Lihat Absensi Hari Ini
-                        @elseif ($absenHariIni['masuk'])
-                            Absen Pulang
-                        @else
-                            Absen Masuk Sekarang
-                        @endif
+                    <p class="text-sm leading-relaxed text-muted">Kehadiran tercatat otomatis dari aplikasi absensi terpisah.</p>
+                    <a href="{{ route('peserta.laporan-harian') }}" class="ui-button-secondary inline-flex shrink-0 items-center justify-center gap-2 px-4 py-3 text-sm">
+                        <i data-lucide="book-open" class="w-5 h-5" aria-hidden="true"></i>
+                        Laporan Harian
                         <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
                     </a>
                 </div>
@@ -133,8 +127,8 @@
 
                     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-subtle pt-4">
                         <button type="button" class="text-xs font-semibold text-muted hover:text-foreground" @click="reset()">Reset target</button>
-                        <a href="{{ route('peserta.laporan') }}" class="inline-flex items-center gap-2 py-1 text-xs font-semibold text-primary hover:underline">
-                            Buka logbook
+                        <a href="{{ route('peserta.riwayat') }}" class="inline-flex items-center gap-2 py-1 text-xs font-semibold text-primary hover:underline">
+                            Lihat riwayat
                             <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
                         </a>
                     </div>
@@ -198,8 +192,8 @@
                         <dd class="ui-stat-value mt-1 text-2xl font-semibold tabular-nums"><span data-counter="{{ $logbook['menunggu'] }}">{{ $logbook['menunggu'] }}</span></dd>
                     </div>
                 </dl>
-                <a href="{{ route('peserta.laporan') }}" class="mt-3 inline-flex items-center gap-2 text-xs font-medium text-primary hover:underline">
-                    Isi logbook <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+                <a href="{{ route('peserta.riwayat') }}" class="mt-3 inline-flex items-center gap-2 text-xs font-medium text-primary hover:underline">
+                    Lihat riwayat <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
                 </a>
             </section>
         </div>
@@ -209,7 +203,7 @@
                 <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h2 id="progress-heading" class="text-base font-semibold">Grafik Perkembangan</h2>
-                        <p class="mt-1 text-sm text-muted">Skor kinerja mingguan</p>
+                        <p class="mt-1 text-sm text-muted">Tren kehadiran mingguan</p>
                     </div>
                     <a href="{{ route('peserta.grafik') }}" class="ui-button-secondary inline-flex items-center gap-2 px-3 py-2 text-xs">
                         {{ count($chartData['labels']) }} Minggu Terakhir
@@ -285,44 +279,7 @@
                 </blockquote>
             </section>
 
-            <section class="glass-card min-w-0 rounded-2xl p-5 sm:p-6" aria-labelledby="report-heading">
-                <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                        <i data-lucide="file-text" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                        <h2 id="report-heading" class="text-base font-semibold">Laporan Akhir</h2>
                     </div>
-                    <span class="rounded-lg border border-subtle bg-elevated px-2.5 py-1.5 text-xs font-medium">{{ $laporan['status'] }}</span>
-                </div>
-                <div class="flex items-center gap-3 rounded-xl border border-subtle bg-elevated p-4">
-                    <i data-lucide="calendar-check" class="w-5 h-5 shrink-0 text-accent" aria-hidden="true"></i>
-                    <div>
-                        <p class="text-xs text-muted">Batas pengumpulan</p>
-                        <p class="mt-1 text-sm font-medium">{{ $laporan['batas'] }}</p>
-                    </div>
-                </div>
-                <ul class="my-5 space-y-3 text-sm">
-                    @foreach ($laporan['checklist'] as $item)
-                        <li class="flex items-start gap-3">
-                            @if ($item['done'])
-                                <i data-lucide="circle-check" class="w-5 h-5 shrink-0 text-accent" aria-hidden="true"></i>
-                                <span><span class="sr-only">Selesai: </span>{{ $item['label'] }}
-                                    @if ($item['detail'])
-                                        <span class="font-medium text-primary">{{ $item['detail'] }}</span>
-                                    @endif
-                                </span>
-                            @else
-                                <i data-lucide="clock" class="w-5 h-5 shrink-0 text-muted" aria-hidden="true"></i>
-                                <span class="text-muted"><span class="sr-only">Belum selesai: </span>{{ $item['label'] }}</span>
-                            @endif
-                        </li>
-                    @endforeach
-                </ul>
-                <a href="{{ route('peserta.laporan') }}" class="ui-button-secondary inline-flex w-full items-center justify-center gap-2 px-4 py-3 text-sm">
-                    <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
-                    Mulai Buat Laporan Akhir
-                </a>
-            </section>
-        </div>
 
         <section class="glass-card rounded-2xl p-5 sm:p-6" aria-labelledby="certificate-heading">
             <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -372,7 +329,7 @@
                             <p class="text-sm font-semibold">Sertifikat tersedia</p>
                         @endif
                     </div>
-                    <p class="mt-2 text-sm text-muted">{{ $sertifikat['terkunci'] ? 'Lengkapi semua syarat untuk membuka.' : 'Semua syarat penerbitan telah terpenuhi.' }}</p>
+                    <p class="mt-2 text-sm text-muted">{{ $sertifikat['terkunci'] ? 'Sertifikat terbit otomatis saat periode magang selesai.' : 'Periode magang selesai — sertifikat siap diunduh.' }}</p>
                     <a href="{{ route('peserta.sertifikat') }}" class="ui-button-secondary mt-4 inline-flex items-center gap-2 px-4 py-2.5 text-sm">
                         Lihat Detail Sertifikat
                         <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
@@ -386,13 +343,13 @@
                 <i data-lucide="history" class="w-5 h-5 text-primary" aria-hidden="true"></i>
                 <div><p class="text-sm font-semibold">Riwayat</p><p class="mt-1 text-xs text-muted">Catatan kehadiran</p></div>
             </a>
-            <a href="{{ route('peserta.laporan') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
-                <i data-lucide="book-open" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                <div><p class="text-sm font-semibold">Laporan</p><p class="mt-1 text-xs text-muted">Harian & mingguan</p></div>
+            <a href="{{ route('peserta.penilaian') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
+                <i data-lucide="star" class="w-5 h-5 text-primary" aria-hidden="true"></i>
+                <div><p class="text-sm font-semibold">Penilaian</p><p class="mt-1 text-xs text-muted">Feedback penguji</p></div>
             </a>
-            <a href="{{ route('peserta.izin') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
-                <i data-lucide="calendar-days" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                <div><p class="text-sm font-semibold">Izin / Sakit</p><p class="mt-1 text-xs text-muted">Ajukan ketidakhadiran</p></div>
+            <a href="{{ route('peserta.sertifikat') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
+                <i data-lucide="award" class="w-5 h-5 text-primary" aria-hidden="true"></i>
+                <div><p class="text-sm font-semibold">Sertifikat</p><p class="mt-1 text-xs text-muted">Status penerbitan</p></div>
             </a>
             <a href="{{ route('peserta.profil') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
                 <i data-lucide="user-round" class="w-5 h-5 text-primary" aria-hidden="true"></i>

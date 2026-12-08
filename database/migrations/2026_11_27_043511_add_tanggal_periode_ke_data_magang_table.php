@@ -1,0 +1,28 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Tanggal periode bisa berbeda per peserta, bukan hanya per master periode.
+ * Kolom ini menimpa tanggal_mulai/tanggal_selesai milik `periode_id` bila
+ * diisi; bila NULL, peserta mengikuti tanggal master periodenya.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('data_magang', function (Blueprint $table) {
+            $table->date('tanggal_mulai')->nullable()->after('periode_id');
+            $table->date('tanggal_selesai')->nullable()->after('tanggal_mulai');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('data_magang', function (Blueprint $table) {
+            $table->dropColumn(['tanggal_mulai', 'tanggal_selesai']);
+        });
+    }
+};

@@ -8,21 +8,27 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
-    'peserta_id', 'pembimbing_id', 'jenis', 'periode_label', 'periode_key',
+    'peserta_id', 'penilai_id', 'jenis', 'periode_label', 'periode_key',
     'total_skor', 'grade', 'komentar', 'tanggal', 'status', 'di_override_admin',
 ])]
 class Penilaian extends Model
 {
     protected $table = 'penilaian';
 
+    /** Penilaian tunggal di akhir magang. */
+    public const JENIS_AKHIR = 'akhir';
+
+    public const PERIODE_AKHIR = 'akhir';
+
     public function peserta(): BelongsTo
     {
         return $this->belongsTo(User::class, 'peserta_id');
     }
 
-    public function pembimbing(): BelongsTo
+    /** Penguji yang memberikan penilaian. */
+    public function penilai(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'pembimbing_id');
+        return $this->belongsTo(User::class, 'penilai_id');
     }
 
     public function detail(): HasMany

@@ -30,7 +30,7 @@
                             <i data-lucide="lock-keyhole" class="w-8 h-8 text-amber-400/80" aria-hidden="true"></i>
                         </div>
                         <p class="text-sm font-bold text-foreground mb-1">Sertifikat masih terkunci</p>
-                        <p class="text-xs text-muted mb-4">Lengkapi semua syarat untuk membuka</p>
+                        <p class="text-xs text-muted mb-4">Sertifikat terbit otomatis saat periode magang Anda selesai</p>
                         <button type="button" disabled class="px-5 py-2.5 bg-elevated text-muted text-xs font-bold rounded-xl cursor-not-allowed border border-subtle">
                             Unduh Sertifikat
                         </button>
@@ -39,10 +39,11 @@
                             <i data-lucide="badge-check" class="w-8 h-8 text-emerald-400" aria-hidden="true"></i>
                         </div>
                         <p class="text-sm font-bold text-foreground mb-1">Sertifikat siap diunduh</p>
-                        <p class="text-xs text-muted mb-4">Semua syarat penerbitan telah terpenuhi</p>
-                        <button type="button" class="ui-button px-5 py-2.5 text-white text-xs/30 transition">
+                        <p class="text-xs text-muted mb-4">Periode magang telah selesai — nilai otomatis mengikuti penilaian penguji</p>
+                        <a href="{{ route('peserta.sertifikat.cetak') }}" target="_blank" rel="noopener" class="ui-button inline-flex items-center gap-2 px-5 py-2.5 text-xs/30 transition">
+                            <i data-lucide="download" class="w-4 h-4" aria-hidden="true"></i>
                             Unduh Sertifikat
-                        </button>
+                        </a>
                     @endif
                 </div>
             </div>
@@ -77,6 +78,40 @@
                 @endforeach
             </div>
         </div>
+
+        <!-- Nilai yang tercetak pada sertifikat -->
+        @if (! $terkunci || $nilaiAkhir)
+            @php $skorAkhir = $nilaiAkhir ? (int) round($nilaiAkhir->total_skor) : 0; @endphp
+            <div class="glass-card rounded-2xl p-6">
+                <div class="flex items-center justify-between gap-3 mb-5">
+                    <h3 class="font-bold text-foreground">Nilai pada Sertifikat</h3>
+                    <span class="text-[11px] text-muted">{{ $nilaiAkhir
+                        ? 'Sumber: Penilaian Akhir oleh '.($nilaiAkhir->penilai?->nama_lengkap ?? 'Penguji')
+                        : 'Menunggu penilaian akhir penguji' }}</span>
+                </div>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="rounded-xl bg-surface border border-subtle p-4 text-center">
+                        <p class="text-2xl font-black text-komdigi-cerulean">{{ $skorAkhir }}<span class="text-xs text-muted font-medium">/100</span></p>
+                        <p class="text-[11px] text-muted mt-1">Nilai Akhir</p>
+                    </div>
+                    <div class="rounded-xl bg-surface border border-subtle p-4 text-center">
+                        <p class="text-base font-black text-emerald-400 mt-1">{{ $nilaiAkhir ? ($nilaiAkhir->grade ?: \App\Models\Penilaian::gradeDariSkor((float) $nilaiAkhir->total_skor)) : '—' }}</p>
+                        <p class="text-[11px] text-muted mt-1">Predikat</p>
+                    </div>
+                    <div class="rounded-xl bg-surface border border-subtle p-4 text-center">
+                        <p class="text-2xl font-black text-amber-400">{{ $nilaiAkhir?->nilai_rata_rata ?? '0,0' }}<span class="text-xs text-muted font-medium">/5</span></p>
+                        <p class="text-[11px] text-muted mt-1">Rata-rata Kriteria</p>
+                    </div>
+                    <div class="rounded-xl bg-surface border border-subtle p-4 text-center">
+                        <p class="text-2xl font-black text-foreground">{{ $hadirPersen }}<span class="text-xs text-muted font-medium">%</span></p>
+                        <p class="text-[11px] text-muted mt-1">Kehadiran</p>
+                    </div>
+                </div>
+                <p class="text-[11px] text-muted mt-4">{{ $nilaiAkhir
+                    ? 'Nilai diperbarui otomatis setiap penguji menyimpan ulang penilaian akhir.'
+                    : 'Sertifikat tetap bisa diunduh sekarang dengan skor 0; nilai akan terisi otomatis begitu penguji menyimpan penilaian akhir.' }}</p>
+            </div>
+        @endif
 
         <!-- Info Tambahan -->
         <div class="glass-card rounded-2xl p-6">
