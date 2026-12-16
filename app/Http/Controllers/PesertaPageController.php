@@ -4,9 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Absensi;
 use App\Models\ActivityLog;
-use App\Models\Izin;
 use App\Models\Laporan;
-use App\Models\Logbook;
 use App\Models\Pengaturan;
 use App\Models\Penilaian;
 use App\Models\PenilaianDetail;
@@ -21,8 +19,9 @@ use Illuminate\Support\Facades\Hash;
  * Controller halaman peserta MagangYuk.
  *
  * Seluruh data dibaca dari database dan selalu dibatasi pada user yang sedang
- * login (tidak ada id peserta dari request). Aksi POST (absen, izin, laporan)
- * memvalidasi input lalu menyimpan ke tabel terkait.
+ * login (tidak ada id peserta dari request). Absensi dan laporan harian
+ * bersifat read-only — sumbernya disinkron dari aplikasi absensi dan aplikasi
+ * laporan terpisah, bukan diisi dari aplikasi ini.
  */
 class PesertaPageController extends Controller
 {
@@ -65,8 +64,9 @@ class PesertaPageController extends Controller
         $totalHariKerja = $this->totalHariKerja($periode);
         $hadirPersen = $this->persenKehadiran($kehadiran, $totalHariKerja);
 
-        $logbookBelum = max(0, ($periode?->mingguAktif() ?? 1) - Logbook::where('user_id', $user->id)->count());
-        $logbookMenunggu = Logbook::where('user_id', $user->id)->menunggu()->count();
+        $laporanTotal = Laporan::where('user_id', $user->id)->harian()->count();
+        $laporanHariIni = Laporan::where('user_id', $user->id)->harian()
+            ->whereDate('tanggal', Carbon::today())->exists();
 
         $skor = $penilaian ? (int) round($penilaian->total_skor) : 0;
 
@@ -77,9 +77,9 @@ class PesertaPageController extends Controller
                 'nilai' => $skor,
                 'label' => $skor === 0 ? 'Belum ada' : Penilaian::gradeDariSkor($skor),
             ],
-            'logbook' => [
-                'belum_isi' => $logbookBelum,
-                'menunggu' => $logbookMenunggu,
+            'laporan' => [
+                'total' => $laporanTotal,
+                'hari_ini' => $laporanHariIni,
             ],
             'chartData' => $this->chartSkor($skorMingguan, 'light'),
             'absenHariIni' => $this->absenHariIni($user),
@@ -121,8 +121,7 @@ class PesertaPageController extends Controller
             'ringkasan' => $this->ringkasanKehadiran($user),
             'bulanOptions' => $bulanOptions,
             'bulanAktif' => $bulanAktif,
-            'totalTercatat' => Absensi::where('user_id', $user->id)->count()
-                + Izin::where('user_id', $user->id)->count(),
+            'totalTercatat' => Absensi::where('user_id', $user->id)->count(),
             'items' => $items,
         ]);
     }
@@ -742,7 +741,8 @@ class PesertaPageController extends Controller
     }
 
     /**
-     * Gabungan absensi + izin untuk satu bulan tertentu.
+     * Riwayat kehadiran satu bulan — murni dari absensi yang disinkron dari
+     * aplikasi absensi (status izin/sakit sudah menjadi bagian absensi).
      */
     private function riwayatItems(User $user, string $bulan): array
     {
@@ -756,7 +756,7 @@ class PesertaPageController extends Controller
         }
         $akhir = $awal->copy()->endOfMonth();
 
-        $absensi = Absensi::where('user_id', $user->id)
+        return Absensi::where('user_id', $user->id)
             ->whereBetween('tanggal', [$awal->toDateString(), $akhir->toDateString()])
             ->orderByDesc('tanggal')
             ->get()
@@ -767,33 +767,7 @@ class PesertaPageController extends Controller
                 'judul' => $a->tanggal_panjang,
                 'detail' => $a->detail,
                 'status' => $a->status,
-            ]);
-
-        $izin = Izin::with('reviewer')
-            ->where('user_id', $user->id)
-            ->where(function ($q) use ($awal, $akhir) {
-                $q->whereBetween('tanggal_mulai', [$awal->toDateString(), $akhir->toDateString()])
-                    ->orWhereBetween('tanggal_selesai', [$awal->toDateString(), $akhir->toDateString()]);
-            })
-            ->whereNotExists(function ($query) {
-                $query->selectRaw('1')
-                    ->from('absensi')
-                    ->whereColumn('absensi.user_id', 'izin.user_id')
-                    ->whereColumn('absensi.tanggal', 'izin.tanggal_mulai');
-            })
-            ->orderByDesc('tanggal_mulai')
-            ->get()
-            ->map(fn (Izin $i) => [
-                'sort' => $i->tanggal_mulai->timestamp,
-                'bulan' => strtoupper(substr($i->tanggal_mulai->translatedFormat('M'), 0, 3)),
-                'tgl' => $i->tanggal_mulai->format('d'),
-                'judul' => $i->tanggal_mulai->translatedFormat('l, j F Y'),
-                'detail' => $i->jenis_label.' · '.ucfirst($i->status)
-                    .($i->reviewer ? ' oleh '.$i->reviewer->nama_lengkap : ''),
-                'status' => 'izin',
-            ]);
-
-        return $absensi->concat($izin)
+            ])
             ->sortByDesc('sort')
             ->values()
             ->map(function (array $item) {

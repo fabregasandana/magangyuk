@@ -10,9 +10,8 @@
  *  - close-modal  (data-target)
  *  - switch-tab   (data-tab, data-group, opsional data-title -> #pageTitle)
  *  - filter-table (data-table, data-key: "search" atau nama atribut data-* baris)
- *  - sort-table   (data-table, data-key, data-dir: asc|desc)
- *  - sort-select  (data-table; value: key-dir mis. "skor-desc")
  *  - rich-command (data-command: bold/italic/... untuk editor contenteditable)
+ *  - data-bobot-peringatan (peringatan live total bobot > 100% di modal kriteria)
  */
 
 import './app';
@@ -134,6 +133,10 @@ function openModal(id, trigger) {
             const descEl = modal.querySelector('[data-modal-desc-slot]');
             if (descEl) descEl.textContent = desc;
         }
+
+        // Form kriteria terisi: evaluasi ulang peringatan total bobot.
+        const bobotInput = modal.querySelector('[data-bobot-peringatan]');
+        if (bobotInput) perbaruiPeringatanBobot(bobotInput);
     }
 }
 
@@ -213,34 +216,6 @@ function applyTableFilters(tableId) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Sortir tabel (monitoring kinerja)                                   */
-/* ------------------------------------------------------------------ */
-
-function sortTable(tableId, key, dir) {
-    const table = document.getElementById(tableId);
-    if (!table) return;
-    const tbody = table.querySelector('tbody');
-    if (!tbody) return;
-    const rows = Array.from(tbody.querySelectorAll('tr[data-row]'));
-
-    rows.sort((a, b) => {
-        const av = a.dataset[key] ?? '';
-        const bv = b.dataset[key] ?? '';
-        const an = parseFloat(av);
-        const bn = parseFloat(bv);
-        let cmp;
-        if (!Number.isNaN(an) && !Number.isNaN(bn)) {
-            cmp = an - bn;
-        } else {
-            cmp = av.localeCompare(bv, 'id');
-        }
-        return dir === 'asc' ? cmp : -cmp;
-    });
-
-    rows.forEach((row) => tbody.appendChild(row));
-}
-
-/* ------------------------------------------------------------------ */
 /* Delegasi event global                                               */
 /* ------------------------------------------------------------------ */
 
@@ -268,12 +243,6 @@ document.addEventListener('click', (event) => {
         return;
     }
 
-    if (action === 'sort-table') {
-        event.preventDefault();
-        sortTable(trigger.dataset.table, trigger.dataset.key, trigger.dataset.dir || 'asc');
-        return;
-    }
-
     if (action === 'rich-command') {
         event.preventDefault();
         const editor = document.querySelector(trigger.dataset.editor || '.rich-editor');
@@ -290,6 +259,39 @@ document.addEventListener('click', (event) => {
     }
 });
 
+/* ------------------------------------------------------------------ */
+/* Peringatan total bobot > 100% pada modal kriteria                   */
+/* ------------------------------------------------------------------ */
+
+function perbaruiPeringatanBobot(input) {
+    const pesan = document.getElementById(input.dataset.bobotPeringatan);
+    if (!pesan) return;
+    let peta = {};
+    try {
+        peta = JSON.parse(input.dataset.bobotPeta || '{}');
+    } catch (e) { /* biarkan tanpa peringatan */ }
+
+    const form = input.closest('form');
+    const idAktif = form ? (form.querySelector('[name="id"]')?.value || '') : '';
+    const nilai = parseInt(input.value, 10);
+    let total = Number.isNaN(nilai) ? 0 : nilai;
+    Object.entries(peta).forEach(([kode, bobot]) => {
+        if (kode !== idAktif) total += parseInt(bobot, 10) || 0;
+    });
+
+    if (total > 100) {
+        pesan.textContent = 'Total bobot menjadi ' + total + '% (maks 100%). Bobot akan disesuaikan otomatis saat disimpan.';
+        pesan.classList.remove('hidden');
+    } else {
+        pesan.classList.add('hidden');
+    }
+}
+
+document.addEventListener('input', (event) => {
+    const bobotInput = event.target.closest('[data-bobot-peringatan]');
+    if (bobotInput) perbaruiPeringatanBobot(bobotInput);
+});
+
 document.addEventListener('input', (event) => {
     const trigger = event.target.closest('[data-action="filter-table"]');
     if (trigger) applyTableFilters(trigger.dataset.table);
@@ -297,18 +299,7 @@ document.addEventListener('input', (event) => {
 
 document.addEventListener('change', (event) => {
     const filter = event.target.closest('[data-action="filter-table"]');
-    if (filter) {
-        applyTableFilters(filter.dataset.table);
-        return;
-    }
-
-    const sorter = event.target.closest('[data-action="sort-select"]');
-    if (sorter && sorter.value) {
-        const idx = sorter.value.lastIndexOf('-');
-        const key = sorter.value.slice(0, idx);
-        const dir = sorter.value.slice(idx + 1);
-        sortTable(sorter.dataset.table, key, dir);
-    }
+    if (filter) applyTableFilters(filter.dataset.table);
 });
 
 // Tutup modal dengan tombol Escape.

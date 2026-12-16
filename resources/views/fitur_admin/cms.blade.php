@@ -31,7 +31,7 @@
     <div data-panel="kegiatan" data-group="cms" class="space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-                <h2 class="text-lg font-bold text-foreground">Logbook Kegiatan Publik</h2>
+                <h2 class="text-lg font-bold text-foreground">Kegiatan Publik</h2>
                 <p class="text-xs text-muted">Section “Kegiatan Terbaru”</p>
             </div>
             <button type="button" data-action="open-modal" data-target="modalKegiatan"

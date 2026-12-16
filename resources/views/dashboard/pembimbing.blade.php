@@ -20,14 +20,10 @@
             ],
             'mini' => [
                 ['label' => 'Peserta bimbingan', 'value' => $jumlahPeserta],
-                ['label' => 'Logbook terisi', 'value' => $ringkasan['logbook_terisi']],
+                ['label' => 'Laporan harian', 'value' => $ringkasan['laporan_harian']],
                 ['label' => 'Perlu perhatian', 'value' => $ringkasan['perhatian']],
                 ['label' => 'Rata-rata skor', 'value' => $ringkasan['rata_skor']],
             ],
-            'actions' => array_values(array_filter([
-                ['label' => 'Lihat logbook', 'href' => route('pembimbing.logbook'), 'icon' => 'book-open'],
-                $isPenguji ? ['label' => 'Nilai peserta', 'href' => route('pembimbing.penilaianpeserta'), 'icon' => 'star', 'variant' => 'secondary'] : null,
-            ])),
         ])
 
         <div class="grid grid-cols-2 gap-4 xl:grid-cols-4" data-stagger>
@@ -39,13 +35,13 @@
                 <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $jumlahPeserta }}">{{ $jumlahPeserta }}</span></p>
                 <p class="mt-2 text-xs leading-relaxed text-muted">{{ $ringkasan['aktif'] }} Aktif · {{ $ringkasan['selesai'] }} Selesai</p>
             </section>
-            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5" aria-label="Logbook terisi">
+            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5" aria-label="Laporan harian">
                 <div class="mb-4 flex items-start justify-between gap-3">
-                    <p class="text-sm font-medium text-muted">Logbook Terisi</p>
-                    <i data-lucide="book-open" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
+                    <p class="text-sm font-medium text-muted">Laporan Harian</p>
+                    <i data-lucide="file-text" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
                 </div>
-                <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $ringkasan['logbook_terisi'] }}">{{ $ringkasan['logbook_terisi'] }}</span></p>
-                <p class="mt-2 text-xs leading-relaxed text-muted">minggu terisi dari {{ $ringkasan['logbook_minggu'] }} minggu peserta</p>
+                <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $ringkasan['laporan_harian'] }}">{{ $ringkasan['laporan_harian'] }}</span></p>
+                <p class="mt-2 text-xs leading-relaxed text-muted">entri tersinkron dari aplikasi laporan</p>
             </section>
             <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5" aria-label="Peserta perlu perhatian">
                 <div class="mb-4 flex items-start justify-between gap-3">
@@ -53,7 +49,7 @@
                     <i data-lucide="circle-alert" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
                 </div>
                 <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $ringkasan['perhatian'] }}">{{ $ringkasan['perhatian'] }}</span></p>
-                <p class="mt-2 text-xs leading-relaxed text-muted">Kehadiran / logbook rendah</p>
+                <p class="mt-2 text-xs leading-relaxed text-muted">Kehadiran / skor rendah</p>
             </section>
             <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5" aria-label="Rata-rata skor">
                 <div class="mb-4 flex items-start justify-between gap-3">
@@ -65,36 +61,35 @@
             </section>
         </div>
 
-        {{-- Logbook harian peserta & performa — read-only, tanpa approval. --}}
+        {{-- Laporan harian terbaru & performa — read-only, tanpa approval. --}}
         <div class="grid gap-5 xl:grid-cols-3">
-            <section class="glass-card min-w-0 rounded-2xl p-5 sm:p-6 xl:col-span-1" aria-labelledby="logbook-heading">
+            <section class="glass-card min-w-0 rounded-2xl p-5 sm:p-6 xl:col-span-1" aria-labelledby="laporan-heading">
                 <div class="mb-5 flex items-start justify-between gap-3">
                     <div>
                         <p class="ui-eyebrow">Aktivitas peserta</p>
-                        <h2 id="logbook-heading" class="mt-2 text-lg font-semibold">Logbook Terbaru</h2>
-                        <p class="mt-1 text-sm text-muted">Entri terakhir dari data logbook.</p>
+                        <h2 id="laporan-heading" class="mt-2 text-lg font-semibold">Laporan Harian Terbaru</h2>
+                        <p class="mt-1 text-sm text-muted">Entri terakhir dari aplikasi laporan.</p>
                     </div>
-                    <span class="rounded-lg border border-subtle bg-elevated px-3 py-1.5 text-sm font-medium tabular-nums text-primary">{{ count($logbookTerbaru) }}</span>
+                    <span class="rounded-lg border border-subtle bg-elevated px-3 py-1.5 text-sm font-medium tabular-nums text-primary">{{ count($laporanTerbaru) }}</span>
                 </div>
                 <ul class="space-y-3">
-                    @forelse ($logbookTerbaru as $lb)
+                    @forelse ($laporanTerbaru as $lp)
                         <li class="flex flex-wrap items-center gap-3 rounded-xl border border-subtle bg-elevated p-3">
-                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-white">{{ $lb['peserta_inisial'] }}</div>
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-white">{{ $lp['peserta_inisial'] }}</div>
                             <div class="min-w-0 flex-1">
-                                <p class="text-sm font-medium break-words">{{ $lb['peserta_nama'] }}</p>
-                                <p class="mt-1 text-xs text-muted">{{ $lb['minggu_label'] }} · {{ \Illuminate\Support\Str::before($lb['dikirim'], ',') }}</p>
+                                <p class="text-sm font-medium break-words">{{ $lp['peserta_nama'] }}</p>
+                                <p class="mt-1 text-xs text-muted">{{ $lp['tanggal'] }}</p>
                             </div>
-                            <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold {{ $lb['badge'] }}">{{ $lb['status_label'] }}</span>
                         </li>
                     @empty
                         <li class="flex items-center gap-3 rounded-xl border border-dashed border-subtle p-5 text-sm text-muted">
                             <i data-lucide="circle-check" class="w-5 h-5 shrink-0 text-accent" aria-hidden="true"></i>
-                            Belum ada data logbook peserta.
+                            Belum ada laporan harian peserta.
                         </li>
                     @endforelse
                 </ul>
-                <a href="{{ route('pembimbing.logbook') }}" class="ui-button-secondary mt-5 inline-flex w-full items-center justify-center gap-2 px-4 py-3 text-sm">
-                    Lihat semua logbook
+                <a href="{{ route('pembimbing.peserta') }}" class="ui-button-secondary mt-5 inline-flex w-full items-center justify-center gap-2 px-4 py-3 text-sm">
+                    Lihat peserta bimbingan
                     <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
                 </a>
             </section>
@@ -120,7 +115,7 @@
                     <i data-lucide="circle-alert" class="w-5 h-5 mt-0.5 shrink-0 text-primary" aria-hidden="true"></i>
                     <div>
                         <h2 id="attention-heading" class="text-base font-semibold">Peserta Perlu Perhatian</h2>
-                        <p class="mt-1 text-sm text-muted">Kehadiran rendah atau jarang isi logbook</p>
+                        <p class="mt-1 text-sm text-muted">Kehadiran rendah atau skor di bawah ambang</p>
                     </div>
                 </div>
                 <span class="rounded-lg border border-subtle bg-elevated px-3 py-1.5 text-xs font-medium">{{ count($perluPerhatian) }} Peserta</span>
@@ -175,12 +170,12 @@
                         </div>
                     </div>
 
-                    <p class="mt-3 text-sm leading-relaxed text-muted">Rata-rata kehadiran peserta bimbingan. Pantau logbook peserta secara berkala.</p>
+                    <p class="mt-3 text-sm leading-relaxed text-muted">Rata-rata kehadiran peserta bimbingan. Pantau laporan harian peserta secara berkala.</p>
 
                     <ul class="mt-5 space-y-2.5">
                         <li class="flex items-center justify-between gap-3 rounded-xl border border-subtle bg-elevated px-3.5 py-3">
-                            <span class="flex items-center gap-2.5 text-sm"><i data-lucide="book-open" class="w-4 h-4 text-primary" aria-hidden="true"></i> Logbook terisi</span>
-                            <span class="text-sm font-semibold tabular-nums">{{ $ringkasan['logbook_terisi'] }}</span>
+                            <span class="flex items-center gap-2.5 text-sm"><i data-lucide="file-text" class="w-4 h-4 text-primary" aria-hidden="true"></i> Laporan harian</span>
+                            <span class="text-sm font-semibold tabular-nums">{{ $ringkasan['laporan_harian'] }}</span>
                         </li>
                         <li class="flex items-center justify-between gap-3 rounded-xl border border-subtle bg-elevated px-3.5 py-3">
                             <span class="flex items-center gap-2.5 text-sm"><i data-lucide="circle-alert" class="w-4 h-4 text-primary" aria-hidden="true"></i> Perlu perhatian</span>
@@ -192,8 +187,8 @@
                         </li>
                     </ul>
 
-                    <a href="{{ route('pembimbing.logbook') }}" class="ui-button mt-5 inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-xs">
-                        Lihat data logbook
+                    <a href="{{ route('pembimbing.absensi') }}" class="ui-button mt-5 inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-xs">
+                        Lihat rekap absensi
                         <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
                     </a>
                 </div>
@@ -286,7 +281,7 @@
                             @if ($isPenguji)
                                 <a href="{{ route('pembimbing.penilaianpeserta', ['peserta' => $p['id']]) }}" class="ui-button-secondary inline-flex items-center justify-center px-3 py-2.5 text-xs" aria-label="Nilai peserta {{ $p['nama'] }}">Nilai</a>
                             @else
-                                <a href="{{ route('pembimbing.logbook') }}" class="ui-button-secondary inline-flex items-center justify-center px-3 py-2.5 text-xs" aria-label="Logbook peserta {{ $p['nama'] }}">Logbook</a>
+                                <a href="{{ route('pembimbing.absensi') }}" class="ui-button-secondary inline-flex items-center justify-center px-3 py-2.5 text-xs" aria-label="Absensi peserta {{ $p['nama'] }}">Absensi</a>
                             @endif
                         </div>
                     </article>
@@ -305,29 +300,5 @@
             </div>
         </section>
 
-        <nav class="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Akses cepat pembimbing" data-stagger>
-            <a href="{{ route('pembimbing.peserta') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
-                <i data-lucide="users-round" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                <div><p class="text-sm font-semibold">Daftar Peserta</p><p class="mt-1 text-xs text-muted">Kelola peserta</p></div>
-            </a>
-            <a href="{{ route('pembimbing.logbook') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
-                <i data-lucide="book-open" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                <div><p class="text-sm font-semibold">Logbook</p><p class="mt-1 text-xs text-muted">Data aktivitas peserta</p></div>
-            </a>
-            <a href="{{ route('pembimbing.absensi') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
-                <i data-lucide="calendar-check" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                <div><p class="text-sm font-semibold">Absensi</p><p class="mt-1 text-xs text-muted">Rekap total kehadiran</p></div>
-            </a>
-            @if ($isPenguji)
-                <a href="{{ route('pembimbing.penilaianpeserta') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
-                    <i data-lucide="star" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                    <div><p class="text-sm font-semibold">Penilaian</p><p class="mt-1 text-xs text-muted">Simpan nilai akhir</p></div>
-                </a>
-            @endif
-            <a href="{{ route('pembimbing.laporanbimbingan') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
-                <i data-lucide="chart-column" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                <div><p class="text-sm font-semibold">Laporan</p><p class="mt-1 text-xs text-muted">Export & rekap</p></div>
-            </a>
-        </nav>
     </div>
 @endsection

@@ -22,6 +22,12 @@
                             <p class="text-sm font-medium text-emerald-400">{{ session('success') }}</p>
                         </div>
                     @endif
+                    @if (session('warning'))
+                        <div role="alert" class="flex items-start gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/25">
+                            <i data-lucide="triangle-alert" class="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true"></i>
+                            <p class="text-sm font-medium text-amber-400">{{ session('warning') }}</p>
+                        </div>
+                    @endif
                     @if ($errors->any())
                         <div role="alert" class="flex items-start gap-3 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20">
                             <i data-lucide="circle-alert" class="w-5 h-5 text-rose-400 shrink-0" aria-hidden="true"></i>

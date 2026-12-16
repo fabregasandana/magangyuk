@@ -7,7 +7,3 @@
 .score-slider { appearance: none; width: 100%; height: 6px; background: var(--ui-border); border-radius: 999px; accent-color: #3b82f6; }
 .score-slider::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; background: #3b82f6; border-radius: 50%; cursor: pointer; border: 2px solid var(--ui-surface); }
 .score-slider::-moz-range-thumb { width: 18px; height: 18px; background: #3b82f6; border-radius: 50%; cursor: pointer; border: 2px solid var(--ui-surface); }
-.logbook-item { transition: background-color .2s, border-color .2s; cursor: pointer; }
-.logbook-item:hover, .logbook-item.active { background: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface)); border-color: var(--ui-primary); }
-.preview-panel { max-height: calc(100dvh - 220px); overflow-y: auto; }
-@media (max-width: 767px) { .preview-panel { max-height: none; } }

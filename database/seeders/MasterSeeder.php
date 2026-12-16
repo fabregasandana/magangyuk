@@ -83,10 +83,6 @@ class MasterSeeder extends Seeder
             'kehadiran' => 25, 'kerjasama' => 20, 'teknis' => 30, 'inisiatif' => 25,
         ], 'penilaian', 'Bobot kriteria penilaian');
 
-        Pengaturan::simpan('notif_logbook', true, 'notifikasi', 'Notifikasi logbook baru');
-        Pengaturan::simpan('notif_penilaian', true, 'notifikasi', 'Notifikasi penilaian dirilis');
-        Pengaturan::simpan('notif_izin', true, 'notifikasi', 'Notifikasi pengajuan izin');
-
         Pengaturan::simpan('session_timeout', 120, 'keamanan', 'Timeout sesi (menit)');
         Pengaturan::simpan('maks_login_gagal', 5, 'keamanan', 'Maks percobaan login gagal');
         Pengaturan::simpan('radius_absensi', 2000, 'keamanan', 'Radius absensi GPS (meter)');

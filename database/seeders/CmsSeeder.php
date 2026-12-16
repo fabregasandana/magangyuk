@@ -155,7 +155,7 @@ class CmsSeeder extends Seeder
     {
         $data = [
             ['Pendaftaran Magang Batch 2 Dibuka!', 'Hero', 'Semua', '2026-11-01', '2026-11-30', '/daftar', 'aktif', 'Daftarkan diri Anda untuk periode magang November–Desember 2026. Kuota terbatas.'],
-            ['Batas Submit Logbook Minggu 5', 'Popup', 'Peserta', '2026-11-05', '2026-11-10', '/logbook', 'aktif', 'Mohon segera unggah logbook minggu ke-5 sebelum 10 November 2026 pukul 23:59 WIB.'],
+            ['Ingat Isi Laporan Harian', 'Popup', 'Peserta', '2026-11-05', '2026-11-10', '/laporan-harian', 'aktif', 'Mohon pastikan laporan harian di aplikasi laporan terisi setiap hari kerja sebelum 10 November 2026 pukul 23:59 WIB.'],
             ['Workshop UI/UX Design Dasar', 'Running Text', 'Peserta', '2026-11-15', '2026-11-15', '/kegiatan', 'nonaktif', 'Kuota masih tersedia untuk workshop Design Thinking.'],
         ];
 
@@ -200,7 +200,7 @@ class CmsSeeder extends Seeder
     {
         $data = [
             ['Panduan Magang Komdigi 2026', 'panduan-magang-2026.pdf', 'Panduan', 'Publik', '2.4 MB'],
-            ['Template Logbook Mingguan', 'template-logbook.docx', 'Template', 'Login saja', '156 KB'],
+            ['Template Laporan Harian', 'template-laporan-harian.docx', 'Template', 'Login saja', '156 KB'],
             ['Form Penilaian Pembimbing', 'form-penilaian.xlsx', 'Form', 'Login saja', '98 KB'],
         ];
 

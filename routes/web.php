@@ -60,13 +60,10 @@ Route::middleware(['auth', 'role:pembimbing,penguji'])->name('pembimbing.')->gro
     Route::get('/detailpeserta/{peserta?}', [PembimbingPageController::class, 'detailPeserta'])
         ->whereNumber('peserta')
         ->name('detailpeserta');
-    Route::get('/logbook', [PembimbingPageController::class, 'logbook'])->name('logbook');
     Route::get('/absensi', [PembimbingPageController::class, 'absensi'])->name('absensi');
     Route::get('/laporanbimbingan', [PembimbingPageController::class, 'laporanBimbingan'])->name('laporanbimbingan');
     Route::get('/profile', [PembimbingPageController::class, 'profile'])->name('profile');
 
-    Route::post('/laporan/review', [PembimbingPageController::class, 'reviewLaporan'])->name('laporan.review');
-    Route::post('/izin/review', [PembimbingPageController::class, 'reviewIzin'])->name('izin.review');
     Route::post('/profile', [PembimbingPageController::class, 'simpanProfil'])->name('profile.update');
     Route::post('/profile/password', [PembimbingPageController::class, 'gantiPassword'])->name('password.update');
 
@@ -86,7 +83,6 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin', [AdminPageController::class, 'dashboard'])->name('admin.dashboard');
     Route::get('/manajemen', [AdminPageController::class, 'manajemenPeserta'])->name('admin.manajemen-peserta');
     Route::get('/manajemenpenilai', [AdminPageController::class, 'manajemenPenilai'])->name('admin.manajemen-penilai');
-    Route::get('/monitoring', [AdminPageController::class, 'monitoring'])->name('admin.monitoring');
     Route::get('/kelolapenilaian', [AdminPageController::class, 'kelolaPenilaian'])->name('admin.kelola-penilaian');
     Route::get('/cms', [AdminPageController::class, 'cms'])->name('admin.cms');
     Route::get('/featurependukung', [AdminPageController::class, 'featurePendukung'])->name('admin.feature-pendukung');
@@ -112,7 +108,6 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
         Route::post('/admin/penguji/unassign', [AdminPageController::class, 'unassignPenguji'])->name('penguji.unassign');
 
         // Monitoring
-        Route::post('/admin/monitoring/export', [AdminPageController::class, 'exportLaporan'])->name('monitoring.export');
 
         // Penilaian
         Route::post('/admin/penilaian/kriteria/store', [AdminPageController::class, 'storeKriteria'])->name('kriteria.store');

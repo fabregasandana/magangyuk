@@ -107,19 +107,9 @@ class User extends Authenticatable
         return $this->hasMany(Absensi::class);
     }
 
-    public function izin(): HasMany
-    {
-        return $this->hasMany(Izin::class);
-    }
-
     public function laporan(): HasMany
     {
         return $this->hasMany(Laporan::class);
-    }
-
-    public function logbook(): HasMany
-    {
-        return $this->hasMany(Logbook::class);
     }
 
     public function penilaian(): HasMany

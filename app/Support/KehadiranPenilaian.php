@@ -11,22 +11,31 @@ use Illuminate\Support\Carbon;
  * Perhitungan nilai kriteria "Disiplin & Kehadiran" langsung dari data
  * absensi peserta, sehingga penguji tidak menilai kriteria ini manual.
  *
+ * Setiap entri absensi membawa nilai harian (skala 0–5, lihat NILAI_STATUS):
+ * hadir tepat waktu 5, terlambat 4, izin/sakit/cuti berstatus 3,
+ * alpha tanpa keterangan 0. Hari kerja tanpa entri apa pun dihitung 0.
+ *
  * Rumus (skala 0–100):
- *   kehadiran  = (hadir + terlambat) / total hari kerja  × 100
- *   ketepatan  = hadir / (hadir + terlambat)            × 100
- *   skor       = 0,7 × kehadiran + 0,3 × ketepatan
+ *   skor = Σ nilai harian ÷ (total hari kerja × 5) × 100
  * Nilai kriteria disimpan dalam skala 0–5 (skor / 20).
  */
 class KehadiranPenilaian
 {
-    public const BOBOT_KEHADIRAN = 0.7;
-
-    public const BOBOT_KETEPATAN = 0.3;
+    /** Nilai per entri absensi sesuai status (skala 0–5). */
+    public const NILAI_STATUS = [
+        'hadir' => 5.0,
+        'terlambat' => 4.0,
+        'izin' => 3.0,
+        'sakit' => 3.0,
+        'cuti' => 3.0,
+        'alpha' => 0.0,
+        'menunggu' => 0.0,
+    ];
 
     /**
      * Rekap absensi peserta selama periode magang.
      *
-     * @return array{hadir:int,terlambat:int,izin:int,sakit:int,cuti:int,alpha:int,menunggu:int,total_hari_kerja:int,persen_kehadiran:float,persen_tepat_waktu:float,skor:float,nilai:float}
+     * @return array{hadir:int,terlambat:int,izin:int,sakit:int,cuti:int,alpha:int,menunggu:int,total_hari_kerja:int,poin:float,poin_maks:int,persen_kehadiran:float,persen_tepat_waktu:float,skor:float,nilai:float}
      */
     public static function ringkas(User $peserta, ?Periode $periode): array
     {
@@ -42,22 +51,33 @@ class KehadiranPenilaian
                 ->whereDate('tanggal', '<=', $batas->toDateString());
         }
 
-        foreach ($query->pluck('status') as $status) {
+        $statusTercatat = $query->pluck('status');
+        foreach ($statusTercatat as $status) {
             $ringkas[$status] = ($ringkas[$status] ?? 0) + 1;
         }
 
         $totalHari = $mulai ? self::hitungHariKerja($mulai, $batas) : 0;
         $masuk = $ringkas['hadir'] + $ringkas['terlambat'];
 
+        // Akumulasi poin harian; hari tanpa entri otomatis menyumbang 0.
+        $poin = 0.0;
+        foreach ($statusTercatat as $status) {
+            $poin += self::NILAI_STATUS[$status] ?? 0.0;
+        }
+
+        $maksPoin = $totalHari * 5;
+        $skor = $maksPoin > 0 ? min(100, $poin / $maksPoin * 100) : 0.0;
+
         $persenKehadiran = $totalHari > 0 ? min(100, $masuk / $totalHari * 100) : 0.0;
         $persenTepatWaktu = $masuk > 0 ? $ringkas['hadir'] / $masuk * 100 : 0.0;
-        $skor = round(self::BOBOT_KEHADIRAN * $persenKehadiran + self::BOBOT_KETEPATAN * $persenTepatWaktu, 2);
 
         return $ringkas + [
             'total_hari_kerja' => $totalHari,
+            'poin' => round($poin, 1),
+            'poin_maks' => $maksPoin,
             'persen_kehadiran' => round($persenKehadiran, 1),
             'persen_tepat_waktu' => round($persenTepatWaktu, 1),
-            'skor' => $skor,
+            'skor' => round($skor, 2),
             'nilai' => round($skor / 20, 1),
         ];
     }

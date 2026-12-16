@@ -76,7 +76,7 @@
                         <th class="px-4 py-4 text-[11px] font-bold text-muted uppercase tracking-wider">ID</th>
                         <th class="px-4 py-4 text-[11px] font-bold text-muted uppercase tracking-wider text-center">Skor</th>
                         <th class="px-4 py-4 text-[11px] font-bold text-muted uppercase tracking-wider text-center">Kehadiran</th>
-                        <th class="px-4 py-4 text-[11px] font-bold text-muted uppercase tracking-wider text-center">Logbook</th>
+                        <th class="px-4 py-4 text-[11px] font-bold text-muted uppercase tracking-wider text-center">Laporan Harian</th>
                         <th class="px-4 py-4 text-[11px] font-bold text-muted uppercase tracking-wider">Status</th>
                         <th class="px-4 py-4 text-[11px] font-bold text-muted uppercase tracking-wider text-center">Aksi</th>
                     </tr>
@@ -108,7 +108,7 @@
                                 <span class="text-sm font-semibold {{ $p['hadir_color'] }}">{{ $p['kehadiran'] }}%</span>
                             </td>
                             <td class="px-4 py-4 text-center">
-                                <span class="text-sm font-semibold {{ $p['logbook_color'] }}">{{ $p['logbook_terisi'] }}/{{ $p['logbook_total'] }}</span>
+                                <span class="text-sm font-semibold text-slate-300">{{ $p['laporan_harian'] }} entri</span>
                             </td>
                             <td class="px-4 py-4">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full {{ $p['gaya']['badge'] }} text-[11px] font-bold">
@@ -125,9 +125,6 @@
                                             <i data-lucide="star" class="w-4 h-4" aria-hidden="true"></i>
                                         </a>
                                     @endif
-                                    <a href="{{ route('pembimbing.logbook') }}" title="Lihat Logbook" class="w-8 h-8 rounded-lg bg-surface hover:bg-indigo-500/20 flex items-center justify-center text-muted hover:text-indigo-400 transition">
-                                        <i data-lucide="file-text" class="w-4 h-4" aria-hidden="true"></i>
-                                    </a>
                                 </div>
                             </td>
                         </tr>

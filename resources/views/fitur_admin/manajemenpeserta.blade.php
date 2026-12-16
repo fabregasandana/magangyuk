@@ -54,29 +54,19 @@
 
     <!-- Filters -->
     <div class="glass-card rounded-2xl p-4">
-        <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
                 <label class="block text-[11px] font-semibold text-muted mb-1.5" for="searchInput">Cari</label>
                 <input type="text" id="searchInput" placeholder="Nama / ID / NIM..." class="form-input"
                     data-action="filter-table" data-table="pesertaTable" data-key="search">
             </div>
             <div>
-                <label class="block text-[11px] font-semibold text-muted mb-1.5" for="filterInstitusi">Institusi</label>
-                <select id="filterInstitusi" class="form-input" data-action="filter-table" data-table="pesertaTable"
-                    data-key="institusi">
-                    <option value="">Semua Institusi</option>
-                    @foreach ($institusiOptions as $kode => $namaIns)
-                        <option value="{{ $kode }}">{{ $namaIns }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="block text-[11px] font-semibold text-muted mb-1.5" for="filterPeriode">Periode</label>
-                <select id="filterPeriode" class="form-input" data-action="filter-table" data-table="pesertaTable"
-                    data-key="periode">
-                    <option value="">Semua Periode</option>
-                    @foreach ($periodeOptions as $kodePeriode => $namaPeriode)
-                        <option value="{{ $kodePeriode }}">{{ $namaPeriode }}</option>
+                <label class="block text-[11px] font-semibold text-muted mb-1.5" for="filterBidang">Bidang</label>
+                <select id="filterBidang" class="form-input" data-action="filter-table" data-table="pesertaTable"
+                    data-key="bidang">
+                    <option value="">Semua Bidang</option>
+                    @foreach ($bidangOptions as $namaBidang)
+                        <option value="{{ $namaBidang }}">{{ $namaBidang }}</option>
                     @endforeach
                 </select>
             </div>
@@ -130,8 +120,8 @@
                     @forelse ($peserta as $p)
                         @php $badge = $statusBadges[$p['status']] ?? $statusBadges['nonaktif']; @endphp
                         <tr class="table-row border-b border-subtle {{ $p['status'] === 'nonaktif' ? 'opacity-60' : '' }}"
-                            data-row data-institusi="{{ $p['institusi_key'] }}" data-status="{{ $p['status'] }}"
-                            data-pembimbing="{{ $p['pembimbing_key'] }}" data-periode="{{ $p['periode_key'] }}">
+                            data-row data-status="{{ $p['status'] }}"
+                            data-pembimbing="{{ $p['pembimbing_key'] }}" data-bidang="{{ $p['bidang'] }}">
                             <td class="px-4 py-3.5">
                                 <div class="flex items-center gap-3">
                                     <div
@@ -321,14 +311,12 @@
                         <div>
                             <label class="block text-xs font-semibold text-muted mb-1.5"
                                 for="pesertaBidang">Bidang</label>
-                            <input type="text" id="pesertaBidang" name="bidang" class="form-input"
-                                list="bidangOptions" placeholder="Contoh: Pengembangan Aplikasi"
-                                value="{{ old('bidang') }}" required>
-                            <datalist id="bidangOptions">
+                            <select id="pesertaBidang" name="bidang" class="form-input" required>
+                                <option value="">Pilih bidang</option>
                                 @foreach ($bidangOptions as $namaBidang)
-                                    <option value="{{ $namaBidang }}"></option>
+                                    <option value="{{ $namaBidang }}" @selected(old('bidang') === $namaBidang)>{{ $namaBidang }}</option>
                                 @endforeach
-                            </datalist>
+                            </select>
                             <p class="text-[10px] text-muted mt-1">Penguji tidak dipilih manual — sistem menautkan
                                 otomatis ke penguji (kabid) yang mengampu bidang ini.</p>
                         </div>
@@ -500,9 +488,6 @@
                             </div>
                         </div>
                         <div class="flex gap-2 mt-4">
-                            <a href="{{ route('admin.monitoring') }}"
-                                class="flex-1 py-2.5 bg-elevated text-foreground text-sm font-semibold rounded-xl hover:bg-elevated border border-subtle text-center">Lihat
-                                Kehadiran</a>
                             <a href="{{ route('admin.kelola-penilaian') }}"
                                 class="flex-1 py-2.5 bg-elevated text-foreground text-sm font-semibold rounded-xl hover:bg-elevated border border-subtle text-center">Lihat
                                 Penilaian</a>

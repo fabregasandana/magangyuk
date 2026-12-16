@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Absensi;
-use App\Models\Izin;
 use App\Models\KriteriaPenilaian;
 use App\Models\Pengaturan;
 use App\Models\Penilaian;
@@ -143,53 +142,23 @@ class BackendPerformanceTest extends TestCase
         $this->assertCount(2, array_filter($queries, fn (array $query): bool => str_contains($query['query'], 'from "penilaian_detail"')));
     }
 
-    public function test_leave_history_avoids_per_row_queries_and_preserves_cross_month_deduplication(): void
+    public function test_riwayat_murni_dari_absensi_tanpa_tabel_izin(): void
     {
         $peserta = User::factory()->create(['role' => User::ROLE_PESERTA, 'status' => 'aktif']);
-        $other = User::factory()->create(['role' => User::ROLE_PESERTA]);
-        $reviewer = User::factory()->create(['role' => User::ROLE_PEMBIMBING, 'nama_lengkap' => 'Reviewer Test']);
-        Absensi::create(['user_id' => $peserta->id, 'tanggal' => '2026-10-30', 'status' => 'izin']);
         Absensi::create(['user_id' => $peserta->id, 'tanggal' => '2026-11-03', 'status' => 'hadir']);
-        Absensi::create(['user_id' => $other->id, 'tanggal' => '2026-11-02', 'status' => 'hadir']);
-
-        foreach ([['2026-10-30', '2026-11-02'], ['2026-11-02', '2026-11-02'], ['2026-11-03', '2026-11-03']] as [$start, $end]) {
-            Izin::create([
-                'user_id' => $peserta->id, 'jenis' => 'izin', 'tanggal_mulai' => $start,
-                'tanggal_selesai' => $end, 'alasan' => 'Keperluan keluarga',
-                'reviewed_by' => $reviewer->id, 'status' => 'disetujui',
-            ]);
-        }
-        Izin::create([
-            'user_id' => $other->id, 'jenis' => 'izin', 'tanggal_mulai' => '2026-11-05',
-            'tanggal_selesai' => '2026-11-05', 'alasan' => 'Private',
-        ]);
+        Absensi::create(['user_id' => $peserta->id, 'tanggal' => '2026-11-04', 'status' => 'izin']);
         $this->actingAs($peserta);
 
-        $before = $this->queriesDuring(function (): void {
+        $queries = $this->queriesDuring(function (): void {
             $this->get(route('peserta.riwayat', ['bulan' => 'November 2026']))
                 ->assertOk()
-                ->assertViewHas('items', function (array $items): bool {
-                    $this->assertSame(['03', '02'], array_column($items, 'tgl'));
-
-                    return str_contains($items[1]['detail'], 'Reviewer Test');
-                });
+                ->assertViewHas('items', fn (array $items): bool => array_column($items, 'tgl') === ['04', '03']);
         });
 
-        foreach (range(6, 15) as $day) {
-            Izin::create([
-                'user_id' => $peserta->id, 'jenis' => 'izin',
-                'tanggal_mulai' => '2026-11-'.str_pad((string) $day, 2, '0', STR_PAD_LEFT),
-                'tanggal_selesai' => '2026-11-'.str_pad((string) $day, 2, '0', STR_PAD_LEFT),
-                'alasan' => 'Keperluan keluarga', 'reviewed_by' => $reviewer->id,
-            ]);
-        }
-
-        $after = $this->queriesDuring(function (): void {
-            $this->get(route('peserta.riwayat', ['bulan' => 'November 2026']))
-                ->assertOk()
-                ->assertViewHas('items', fn (array $items): bool => count($items) === 12);
-        });
-        $this->assertLessThanOrEqual(count($before), count($after));
+        $this->assertSame([], array_values(array_filter(
+            $queries,
+            fn (array $query): bool => str_contains($query['query'], 'from "izin"'),
+        )));
     }
 
     /** @return array<int, array{query: string, bindings: array, time: float}> */

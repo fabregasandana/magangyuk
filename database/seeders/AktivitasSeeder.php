@@ -3,10 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\Absensi;
-use App\Models\Izin;
 use App\Models\KriteriaPenilaian;
 use App\Models\Laporan;
-use App\Models\Logbook;
 use App\Models\Penilaian;
 use App\Models\PenilaianDetail;
 use App\Models\Periode;
@@ -17,7 +15,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 
 /**
- * Data aktivitas peserta: absensi, izin, laporan, logbook, penilaian, sertifikat.
+ * Data aktivitas peserta: absensi, laporan harian, penilaian, sertifikat.
  *
  * Semua rentang minggu diturunkan dari model Periode (bukan tanggal hardcoded)
  * agar konsisten dengan perhitungan di controller. Angka kinerja diambil dari
@@ -57,9 +55,6 @@ class AktivitasSeeder extends Seeder
 
             $this->absensi($user, $spec, $konteks);
             $this->laporanHarian($user, $spec, $konteks);
-            $this->izin($user, $spec, $konteks);
-            $this->laporan($user, $spec, $konteks);
-            $this->logbook($user, $spec, $konteks);
             $this->penilaian($user, $spec, $konteks);
             $this->sertifikat($user, $spec, $konteks);
         }
@@ -140,78 +135,6 @@ class AktivitasSeeder extends Seeder
         ]);
     }
 
-    /* ============================== IZIN ============================== */
-
-    private function izin(User $user, array $spec, array $ctx): void
-    {
-        $periode = $ctx['periode'];
-        $jenis = ['sakit', 'izin'];
-        $jumlah = (int) $spec['kehadiran'] >= 90 ? 1 : 2;
-
-        for ($i = 0; $i < $jumlah; $i++) {
-            $minggu = min($i + 2, max(1, $ctx['minggu_selesai']));
-            $mulai = $periode->mulaiMinggu($minggu)?->copy()->addDays(mt_rand(1, 4));
-            if (! $mulai || $mulai->greaterThan($this->hariIni)) {
-                continue;
-            }
-
-            $sudahDiajukan = Izin::where('user_id', $user->id)
-                ->whereDate('tanggal_mulai', $mulai->toDateString())
-                ->where('jenis', $jenis[$i])
-                ->first();
-
-            $attrs = [
-                'tanggal_selesai' => $mulai->copy()->addDays($i === 1 ? 1 : 0)->toDateString(),
-                'alasan' => $i === 0
-                    ? 'Demam dan perlu beristirahat sesuai anjuran dokter.'
-                    : 'Ada keperluan keluarga yang tidak dapat ditinggalkan.',
-                'status' => $i === 0 ? 'disetujui' : 'menunggu',
-                'reviewed_by' => $i === 0 ? $user->dataMagang?->pembimbing_id : null,
-                'catatan_review' => $i === 0 ? 'Semoga lekas sembuh. Silakan susul materi yang tertinggal.' : null,
-                'reviewed_at' => $i === 0 ? $mulai->copy()->addDay()->startOfDay() : null,
-            ];
-
-            $sudahDiajukan
-                ? $sudahDiajukan->fill($attrs)->save()
-                : Izin::create($attrs + [
-                    'user_id' => $user->id,
-                    'tanggal_mulai' => $mulai->toDateString(),
-                    'jenis' => $jenis[$i],
-                ]);
-        }
-    }
-
-    /* ============================= LAPORAN ============================= */
-
-    private function laporan(User $user, array $spec, array $ctx): void
-    {
-        $periode = $ctx['periode'];
-
-        foreach (range(1, max(1, $ctx['minggu_selesai'])) as $minggu) {
-            $isTerakhir = $minggu === $ctx['minggu_selesai'] && ! $ctx['tuntas'];
-
-            Laporan::updateOrCreate(
-                ['user_id' => $user->id, 'tipe' => Laporan::TIPE_MINGGUAN, 'minggu_ke' => $minggu],
-                [
-                    'judul' => 'Laporan Mingguan — Minggu ke-'.$minggu,
-                    'sumber' => Laporan::SUMBER_DUMMY,
-                    'isi' => "Ringkasan kegiatan minggu ke-{$minggu} (".$periode->rentangMinggu($minggu)."):\n"
-                        ."1. Mengerjakan tugas pada bidang {$spec['bidang']}.\n"
-                        ."2. Mengikuti rapat koordinasi unit.\n"
-                        ."3. Menyusun dokumentasi hasil pekerjaan.\n",
-                    'status' => $isTerakhir ? 'menunggu' : 'disetujui',
-                    'submitted_at' => $periode->selesaiMinggu($minggu)?->endOfDay(),
-                    'reviewed_by' => $isTerakhir ? null : $user->dataMagang?->pembimbing_id,
-                    'catatan' => $isTerakhir ? null : 'Laporan sudah baik, pertahankan.',
-                    'reviewed_at' => $isTerakhir ? null : $periode->selesaiMinggu($minggu)?->addDay(),
-                ],
-            );
-        }
-
-        // Laporan akhir tidak lagi menjadi fitur peserta; hanya laporan mingguan
-        // yang diisi sebagai catatan progres.
-    }
-
     /**
      * Laporan harian dummy — satu baris per hari hadir/terlambat, mengikuti
      * data absensi yang baru dibuat. Nanti baris seperti ini datang dari
@@ -271,20 +194,25 @@ class AktivitasSeeder extends Seeder
     private function aktivitasHarian(string $bidang, int $nomor): array
     {
         $pool = match ($bidang) {
-            'infrastruktur jaringan' => [
+            'persandian dan keamanan' => [
                 'Monitoring uptime perangkat jaringan dan penanganan dua tiket lambat.',
-                'Perbaikan konfigurasi port switch di ruang server bersama tim.',
-                'Pembaruan dokumentasi topologi jaringan instansi.',
+                'Pembaruan konfigurasi sertifikat dan dokumentasi topologi jaringan instansi.',
+                'Pemeriksaan berkala log keamanan perangkat server bersama tim.',
             ],
-            'data & analitik' => [
+            'statistik sektoral' => [
                 'Pembersihan dan validasi data layanan dari unit terkait.',
                 'Penyusunan visualisasi tren layanan mingguan.',
                 'Ekstraksi laporan statistik dan pengecekan konsistensi angka.',
             ],
-            'pengembangan aplikasi' => [
+            'aplikasi informatika' => [
                 'Implementasi modul antrean daring bersama tim aplikasi.',
                 'Perbaikan bug formulir layanan dan pengujian manual.',
                 'Menyusun dokumentasi API endpoint yang dikembangkan minggu ini.',
+            ],
+            'informasi dan komunikasi publik' => [
+                'Penyusunan draf siaran pers kegiatan dinas dan publikasi situs resmi.',
+                'Pendokumentasian media sosial instansi dan rekap unggahan mingguan.',
+                'Verifikasi infografis layanan sebelum dirilis ke kanal publik.',
             ],
             default => [
                 'Melanjutkan pekerjaan utama pada bidang '.$bidang.' bersama tim unit.',
@@ -297,57 +225,6 @@ class AktivitasSeeder extends Seeder
                 ? 'Mengikuti briefing pagi dan koordinasi progres dengan pembimbing.'
                 : 'Mendampingi operator layanan dan mencatat kendala di lapangan.',
         ];
-    }
-
-    /* ============================= LOGBOOK ============================= */
-
-    private function logbook(User $user, array $spec, array $ctx): void
-    {
-        $periode = $ctx['periode'];
-        $skor = (int) $spec['skor'];
-        $mingguSelesai = max(1, $ctx['minggu_selesai']);
-
-        foreach (range(1, $mingguSelesai) as $minggu) {
-            // Peserta berkinerja rendah menyisakan beberapa logbook kosong.
-            if ($skor < 75 && ! $ctx['tuntas'] && $minggu % 3 === 0) {
-                continue;
-            }
-
-            $status = match (true) {
-                $minggu === $mingguSelesai && ! $ctx['tuntas'] => Logbook::STATUS_MENUNGGU,
-                $skor < 75 && $minggu === $mingguSelesai - 1 => Logbook::STATUS_DITOLAK,
-                default => Logbook::STATUS_DISETUJUI,
-            };
-
-            Logbook::updateOrCreate(
-                ['user_id' => $user->id, 'minggu_ke' => $minggu],
-                [
-                    'rentang' => $periode->rentangMinggu($minggu),
-                    'uraian' => 'Aktivitas magang minggu ke-'.$minggu.' pada bidang '.$spec['bidang'].'.',
-                    'kegiatan' => [
-                        'Mendampingi tim pada pekerjaan '.strtolower($spec['bidang']),
-                        'Mengikuti apel pagi dan rapat koordinasi',
-                        'Menyusun dokumentasi hasil pekerjaan',
-                    ],
-                    'hasil' => 'Tugas minggu ke-'.$minggu.' selesai sesuai target dan sudah diverifikasi pembimbing.',
-                    'kendala' => $minggu % 2 === 0
-                        ? 'Terkendala akses data yang belum lengkap dari unit terkait.'
-                        : null,
-                    'rencana' => [
-                        'Melanjutkan pengerjaan modul berikutnya',
-                        'Melengkapi dokumentasi teknis',
-                    ],
-                    'status' => $status,
-                    'reviewed_by' => $status === Logbook::STATUS_MENUNGGU ? null : $user->dataMagang?->pembimbing_id,
-                    'catatan_review' => match ($status) {
-                        Logbook::STATUS_DISETUJUI => 'Logbook lengkap dan jelas. Pertahankan.',
-                        Logbook::STATUS_DITOLAK => 'Uraian kegiatan terlalu singkat. Mohon dilengkapi lalu ajukan ulang.',
-                        default => null,
-                    },
-                    'submitted_at' => $periode->selesaiMinggu($minggu)?->endOfDay(),
-                ],
-            );
-        }
     }
 
     /* ============================ PENILAIAN ============================ */

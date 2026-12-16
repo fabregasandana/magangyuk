@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Masuk ke ruang Magang Komdigi untuk mengakses logbook, absensi, dan perkembangan magang sesuai peran akun Anda.">
+    <meta name="description" content="Masuk ke ruang Magang Komdigi untuk mengakses laporan harian, absensi, dan perkembangan magang sesuai peran akun Anda.">
     <title>Login | Magang Komdigi 2026</title>
     @include('layouts.theme-init')
     @vite(['resources/css/login.css', 'resources/js/login.js'])
@@ -28,7 +28,7 @@
                 <div class="login-form-shell">
                     <p class="login-form-eyebrow">Program Magang 2026</p>
                     <h1 data-split-text>Selamat datang<br>kembali.</h1>
-                    <p class="login-form-description">Masuk untuk melanjutkan perjalanan magangmu. Kelola absensi, logbook, dan ulasan pembimbing dalam satu ruang.</p>
+                    <p class="login-form-description">Masuk untuk melanjutkan perjalanan magangmu. Pantau absensi, laporan harian, dan ulasan pembimbing dalam satu ruang.</p>
 
                     <form action="{{ route('login') }}" method="POST" id="login-form" class="login-form" data-anime-stagger>
                         @csrf
@@ -131,7 +131,7 @@
 
                 <div class="login-story-workflow" data-anime-stagger>
                     <div><span><i data-lucide="calendar-check" class="w-5 h-5" aria-hidden="true"></i></span><p><strong>Mulai dengan kehadiran</strong><small>Catat absensi dan bangun kebiasaan baik.</small></p></div>
-                    <div><span><i data-lucide="notebook-pen" class="w-5 h-5" aria-hidden="true"></i></span><p><strong>Rekam proses belajarmu</strong><small>Dokumentasikan kegiatan melalui logbook.</small></p></div>
+                    <div><span><i data-lucide="notebook-pen" class="w-5 h-5" aria-hidden="true"></i></span><p><strong>Rekam proses belajarmu</strong><small>Dokumentasikan kegiatan melalui laporan harian.</small></p></div>
                     <div><span><i data-lucide="message-square" class="w-5 h-5" aria-hidden="true"></i></span><p><strong>Berkembang lewat arahan</strong><small>Ikuti evaluasi dan ulasan pembimbing.</small></p></div>
                 </div>
 

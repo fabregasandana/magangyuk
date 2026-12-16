@@ -16,24 +16,6 @@
         'pembimbing' => route('pembimbing.profile'),
         default => route('admin.feature-pendukung'),
     };
-    $notifications = match ($role) {
-        'peserta' => [
-            ['title' => 'Cek status sertifikat', 'desc' => 'Terbit otomatis saat periode magang selesai.', 'href' => route('peserta.sertifikat'), 'icon' => 'award', 'time' => 'Periode'],
-            ['title' => 'Laporan harian', 'desc' => 'Cek catatan aktivitas harian dari website laporan.', 'href' => route('peserta.laporan-harian'), 'icon' => 'book-open', 'time' => 'Harian'],
-            ['title' => 'Feedback pembimbing', 'desc' => 'Lihat penilaian dan catatan terbaru.', 'href' => route('peserta.penilaian'), 'icon' => 'star', 'time' => 'Minggu ini'],
-        ],
-        'pembimbing' => array_values(array_filter([
-            ['title' => 'Logbook peserta diperbarui', 'desc' => 'Data logbook terbaru dari sumber laporan harian (sementara masih dummy).', 'href' => route('pembimbing.logbook'), 'icon' => 'book-open', 'time' => 'Harian'],
-            ['title' => 'Rekap absensi diperbarui', 'desc' => 'Total kehadiran tiap peserta tersinkron dari aplikasi absensi (sementara masih dummy).', 'href' => route('pembimbing.absensi'), 'icon' => 'calendar-check', 'time' => 'Harian'],
-            $isPenguji ? ['title' => 'Penilaian belum lengkap', 'desc' => 'Simpan nilai akhir peserta sebelum periode berakhir.', 'href' => route('pembimbing.penilaianpeserta'), 'icon' => 'star', 'time' => 'Minggu ini'] : null,
-            ['title' => 'Laporan bimbingan', 'desc' => 'Rekap progres peserta siap ditinjau.', 'href' => route('pembimbing.laporanbimbingan'), 'icon' => 'chart-column', 'time' => 'Minggu ini'],
-        ])),
-        default => [
-            ['title' => 'Peserta perlu perhatian', 'desc' => 'Tinjau performa dan kehadiran peserta.', 'href' => route('admin.monitoring'), 'icon' => 'circle-alert', 'time' => 'Hari ini'],
-            ['title' => 'Logbook menunggu approval', 'desc' => 'Antrean persetujuan perlu ditindaklanjuti.', 'href' => route('admin.kelola-penilaian'), 'icon' => 'clipboard-check', 'time' => 'Hari ini'],
-            ['title' => 'Konten CMS', 'desc' => 'Perbarui informasi landing page.', 'href' => route('admin.cms'), 'icon' => 'panels-top-left', 'time' => 'Minggu ini'],
-        ],
-    };
 @endphp
 <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
 <header class="app-header">
@@ -59,33 +41,6 @@
         </button>
 
         @include('layouts.theme-toggle')
-
-        <div class="app-action" @keydown.escape="notifOpen = false">
-            <button type="button" class="ui-icon-button app-action-button" @click="toggleNotifications()" :aria-expanded="notifOpen ? 'true' : 'false'" aria-haspopup="true" aria-label="Notifikasi">
-                <i data-lucide="bell" class="w-4 h-4" aria-hidden="true"></i>
-                <span class="app-action-dot" aria-hidden="true"></span>
-            </button>
-            <div class="popover" x-show="notifOpen" x-cloak x-transition.origin.top.right @click.outside="notifOpen = false" role="menu" aria-label="Notifikasi">
-                <div class="popover-head">
-                    <p class="popover-title">Notifikasi</p>
-                    <span class="chip">{{ count($notifications) }} baru</span>
-                </div>
-                <div class="popover-body">
-                    @foreach ($notifications as $notification)
-                        <a href="{{ $notification['href'] }}" class="popover-item" role="menuitem">
-                            <span class="popover-item-icon"><i data-lucide="{{ $notification['icon'] }}" class="w-4 h-4" aria-hidden="true"></i></span>
-                            <span class="min-w-0">
-                                <span class="popover-item-title block">{{ $notification['title'] }}</span>
-                                <span class="popover-item-desc block">{{ $notification['desc'] }} · {{ $notification['time'] }}</span>
-                            </span>
-                        </a>
-                    @endforeach
-                </div>
-                <div class="popover-foot">
-                    <a href="{{ $profileRoute }}" class="text-xs font-semibold text-primary hover:underline">Kelola preferensi</a>
-                </div>
-            </div>
-        </div>
 
         <div class="app-action" @keydown.escape="profileOpen = false">
             <button type="button" class="app-account" @click="toggleProfile()" :aria-expanded="profileOpen ? 'true' : 'false'" aria-haspopup="true" aria-label="Menu akun {{ $accountName }}">

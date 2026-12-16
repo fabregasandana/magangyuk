@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Http\Controllers\AdminPageController;
 use App\Models\Absensi;
 use App\Models\ActivityLog;
+use App\Models\CmsKonten;
 use App\Models\DataMagang;
 use App\Models\Institusi;
 use App\Models\KriteriaPenilaian;
@@ -61,41 +62,21 @@ class AdminPerformanceTest extends TestCase
     }
 
     #[DataProvider('scales')]
-    public function test_supporting_features_batch_counts_without_changing_totals(int $size): void
+    public function test_supporting_features_page_keeps_queries_constant(int $size): void
     {
-        $expectedPeriods = [];
-        $expectedInstitutions = [];
         for ($i = 0; $i < $size; $i++) {
             $suffix = sprintf('%02d', $i);
-            $period = $this->period($suffix);
-            $period->update([
-                'tanggal_mulai' => now()->subDays(3 + $i * 7),
-                'tanggal_selesai' => now()->subDays($i * 7),
-                'status' => $i === 0 ? 'aktif' : 'selesai',
-            ]);
             $institution = $this->institution($suffix);
-            $this->participant('A'.$suffix, institution: $institution, period: $period);
-            $inactive = $this->participant('B'.$suffix, institution: $institution, period: $period);
+            $this->participant('A'.$suffix, institution: $institution);
+            $inactive = $this->participant('B'.$suffix, institution: $institution);
             $inactive->update(['status' => 'nonaktif']);
-            $expectedPeriods[(string) $period->id] = 2;
-            $expectedInstitutions[(string) $institution->id] = 2;
         }
-        $emptyPeriod = $this->period('empty');
-        $emptyPeriod->update(['tanggal_mulai' => '2025-01-01', 'tanggal_selesai' => '2025-01-04', 'status' => 'selesai']);
-        $emptyInstitution = $this->institution('empty');
-        $expectedPeriods[(string) $emptyPeriod->id] = 0;
-        $expectedInstitutions[(string) $emptyInstitution->id] = 0;
         $unlinked = $this->participant('unlinked');
         ActivityLog::create(['user_id' => $unlinked->id, 'role' => 'peserta', 'aksi' => 'login', 'deskripsi' => 'Masuk']);
 
         [$data, $queries] = $this->page('featurePendukung');
 
-        $this->assertCount(10, $queries, implode("\n", $queries));
-        $this->assertSame($expectedPeriods, array_column($data['periode'], 'peserta', 'id'));
-        $this->assertSame($expectedInstitutions, array_column($data['institusi'], 'peserta', 'id'));
-        $this->assertSame(['total' => $size + 1, 'aktif' => 1, 'peserta' => $size * 2 + 1, 'progress' => '100%'], $data['periodeStats']);
-        $this->assertSame('Aktif', $data['periode'][0]['status']);
-        $this->assertSame('Selesai', $data['periode'][$size]['status']);
+        $this->assertCount(5, $queries, implode("\n", $queries));
         $this->assertSame(['ditampilkan' => 1, 'total' => 1], $data['logMeta']);
         $this->assertSame($unlinked->name, $data['logs'][0]['user']);
     }
@@ -191,7 +172,7 @@ class AdminPerformanceTest extends TestCase
 
         [$data, $queries] = $this->page('manajemenPembimbing');
 
-        $this->assertCount(15, $queries, implode("\n", $queries));
+        $this->assertCount(14, $queries, implode("\n", $queries));
         $this->assertSame($expectedParticipants, $data['pesertaTersedia']);
         $this->assertSame(array_slice($expectedParticipants, 0, 2), $data['pesertaTerassign']);
         $this->assertSame($size * 4, $data['pembimbingStats']['peserta_dibimbing']);
@@ -251,7 +232,7 @@ class AdminPerformanceTest extends TestCase
 
         [$data, $queries] = $this->page('manajemenPeserta');
 
-        $this->assertCount(15, $queries, implode("\n", $queries));
+        $this->assertCount(12, $queries, implode("\n", $queries));
         $this->assertSame($size * 4, $data['pesertaStats']['total']);
         $this->assertEqualsCanonicalizing($expectedDetails, $this->loadedDetailRatings);
         foreach ($data['peserta'] as $row) {
@@ -265,9 +246,31 @@ class AdminPerformanceTest extends TestCase
                 $this->assertSame(1, $row['terlambat']);
                 $this->assertSame(1, $row['izin_hari']);
                 $this->assertSame(1, $row['alpha']);
-                $this->assertSame('1/2', $row['laporan']);
             }
         }
+    }
+
+    public function test_admin_dashboard_reports_system_stats_with_constant_queries(): void
+    {
+        $pembuat = $this->participant('aktor');
+        ActivityLog::create(['user_id' => $pembuat->id, 'role' => 'peserta', 'aksi' => 'login', 'deskripsi' => 'Masuk ke sistem']);
+        CmsKonten::create([
+            'jenis' => 'pengumuman', 'judul' => 'Pengujian', 'slug' => 'pengujian',
+            'isi' => 'Ringkas', 'kategori' => 'umum', 'status' => 'aktif', 'urutan' => 1,
+        ]);
+
+        [$data, $queries] = $this->page('dashboard');
+
+        $this->assertCount(6, $queries, implode("\n", $queries));
+        $this->assertSame(1, $data['stats']['login_hari_ini']);
+        $this->assertSame(1, $data['stats']['konten_aktif']);
+        $this->assertSame('LOGIN', $data['aktivitasSistem'][0]['aksi']);
+        $this->assertSame($pembuat->name, $data['aktivitasSistem'][0]['user']);
+        $this->assertSame('bar', $data['loginTrend']['type']);
+        $this->assertCount(14, $data['loginTrend']['data']['labels']);
+        $this->assertArrayNotHasKey('lowPerformers', $data);
+        $this->assertArrayNotHasKey('trendChart', $data);
+        $this->assertArrayNotHasKey('institusiChart', $data);
     }
 
     public function test_empty_admin_lists_and_unrated_participants_keep_their_defaults(): void
@@ -276,8 +279,8 @@ class AdminPerformanceTest extends TestCase
         [$ratings] = $this->page('kelolaPenilaian');
         [$mentors] = $this->page('manajemenPembimbing');
         [$participants] = $this->page('manajemenPeserta');
-        $this->assertSame([], $support['periode']);
-        $this->assertSame([], $support['institusi']);
+        $this->assertSame('Log Aktivitas Sistem', $support['sectionTitles']['log']);
+        $this->assertArrayNotHasKey('periode', $support);
         $this->assertSame([], $ratings['penilaian']);
         $this->assertSame([], $mentors['pesertaTersedia']);
         $this->assertSame([], $participants['peserta']);

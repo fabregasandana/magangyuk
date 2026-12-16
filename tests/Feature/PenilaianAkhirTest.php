@@ -11,6 +11,7 @@ use App\Models\Penilaian;
 use App\Models\Periode;
 use App\Models\User;
 use App\Support\KehadiranPenilaian;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -56,7 +57,7 @@ class PenilaianAkhirTest extends TestCase
         $this->get(route('pembimbing.penilaianpeserta'))->assertNotFound(); // belum ada penugasan
     }
 
-    public function test_hanya_satu_nilai_akhir_yang_tersimpan_per_peserta(): void
+    public function test_nilai_akhir_hanya_dapat_diberi_sekali_oleh_penguji(): void
     {
         [$penguji, $peserta, $auto] = $this->skenarioPenilaian();
         $manual = KriteriaPenilaian::create([
@@ -70,19 +71,28 @@ class PenilaianAkhirTest extends TestCase
             'komentar' => 'Penilaian pertama untuk peserta.',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
-        $this->post(route('pembimbing.penilaian.store'), [
-            'peserta_id' => $peserta->id,
-            'kriteria' => [$auto->id => 20, $manual->id => 100],
-            'komentar' => 'Perbarui nilai akhir peserta.',
-        ])->assertRedirect()->assertSessionHasNoErrors();
-
-        $this->assertDatabaseCount('penilaian', 1);
         $penilaian = Penilaian::sole();
         $this->assertSame(Penilaian::JENIS_AKHIR, $penilaian->jenis);
         $this->assertSame($penguji->id, (int) $penilaian->penilai_id);
-        // Tanpa absensi, kriteria otomatis bernilai 0; manual 100 => 5.0; total (0+100)/2.
-        $this->assertSame(50.0, (float) $penilaian->total_skor);
-        $this->assertSame(5.0, (float) $penilaian->detail()->where('kriteria_penilaian_id', $manual->id)->sole()->nilai);
+        // Tanpa absensi, kriteria otomatis bernilai 0; manual 80 => 4.0; total (0+80)/2.
+        $this->assertSame(40.0, (float) $penilaian->total_skor);
+        $this->assertSame(4.0, (float) $penilaian->detail()->where('kriteria_penilaian_id', $manual->id)->sole()->nilai);
+        $firstUpdated = $penilaian->updated_at->toDateTimeString();
+
+        // Percobaan perubahan nilai oleh penguji ditolak: form terkunci, nilai tetap.
+        $this->travel(5)->minutes();
+        $this->post(route('pembimbing.penilaian.store'), [
+            'peserta_id' => $peserta->id,
+            'kriteria' => [$auto->id => 20, $manual->id => 100],
+            'komentar' => 'Percobaan mengubah nilai akhir.',
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $penilaian->refresh();
+        $this->assertDatabaseCount('penilaian', 1);
+        $this->assertSame(40.0, (float) $penilaian->total_skor);
+        $this->assertSame('Penilaian pertama untuk peserta.', $penilaian->komentar);
+        $this->assertSame(4.0, (float) $penilaian->detail()->where('kriteria_penilaian_id', $manual->id)->sole()->nilai);
+        $this->assertSame($firstUpdated, $penilaian->updated_at->toDateTimeString());
     }
 
     public function test_kriteria_kehadiran_dinilai_otomatis_dari_absensi(): void
@@ -109,14 +119,43 @@ class PenilaianAkhirTest extends TestCase
         $harapan = KehadiranPenilaian::ringkas($peserta, $peserta->dataMagang?->periodeRel)['nilai'];
         $auto = Penilaian::sole()->detail()->where('kriteria_penilaian_id', 1)->sole();
         $this->assertSame($harapan, (float) $auto->nilai);
-        // Nilai slider (5) diabaikan server: dua hadir + satu terlambat dari
-        // jendela periode menghasilkan skor kehadiran otomatis (skala 5 = 3,8).
-        // Nilai slider (5) diabaikan server: 3/3 masuk (2 hadir + 1 terlambat) dari
-        // jendela periode => 0,7*100 + 0,3*66,67 = 90 => skala 5 = 4,5.
-        $this->assertSame(4.5, (float) $auto->nilai);
+        // Nilai slider (5) diabaikan server: 3/3 hari kerja tercatat
+        // (2 hadir = 5 + 1 terlambat = 4) => 14/15 = 93,33 => skala 5 = 4,7.
+        $this->assertSame(4.7, (float) $auto->nilai);
 
         $manualDetail = Penilaian::sole()->detail()->where('kriteria_penilaian_id', $manual->id)->sole();
         $this->assertSame(4.0, (float) $manualDetail->nilai);
+    }
+
+    public function test_nilai_kriteria_oleh_poin_harian_per_status_absensi(): void
+    {
+        $periode = $this->periode(); // 16-30 Nov 2026; batas hitung = hari ini (Rabu 18) => 3 hari kerja
+        $peserta = $this->user('Peserta Poin');
+
+        // 1 hadir (5) + 1 terlambat (4) + 1 izin (3) = 12 poin dari maks 15.
+        foreach (['2026-11-16' => 'hadir', '2026-11-17' => 'terlambat', '2026-11-18' => 'izin'] as $tanggal => $status) {
+            Absensi::create(['user_id' => $peserta->id, 'tanggal' => $tanggal, 'status' => $status]);
+        }
+        $ringkas = KehadiranPenilaian::ringkas($peserta, $periode);
+        $this->assertSame(12.0, $ringkas['poin']);
+        $this->assertSame(15, $ringkas['poin_maks']);
+        $this->assertSame(80.0, $ringkas['skor']);
+        $this->assertSame(4.0, $ringkas['nilai']);
+
+        // Tanpa entri sama sekali: 0 poin, nilai 0 (hari kosong dihitung alpha).
+        $kosong = $this->user('Peserta Kosong');
+        $this->assertSame(0.0, KehadiranPenilaian::nilaiSkalaLima($kosong, $periode));
+
+        // Alpha tidak menyumbang poin meski izin/sakit tetap 3.
+        $alpha = $this->user('Peserta Alpha');
+        foreach (['2026-11-16' => 'alpha', '2026-11-17' => 'sakit', '2026-11-18' => 'cuti'] as $tanggal => $status) {
+            Absensi::create(['user_id' => $alpha->id, 'tanggal' => $tanggal, 'status' => $status]);
+        }
+        $this->assertSame(6.0, KehadiranPenilaian::ringkas($alpha, $periode)['poin']);
+
+        // Entri ganda per hari mustahil: UNIQUE (user_id, tanggal) ditolak DB.
+        $this->expectException(UniqueConstraintViolationException::class);
+        Absensi::create(['user_id' => $alpha->id, 'tanggal' => '2026-11-16', 'status' => 'hadir']);
     }
 
     public function test_tambah_peserta_membuat_akun_dengan_sandi_awal(): void
@@ -127,7 +166,7 @@ class PenilaianAkhirTest extends TestCase
             'user_id' => $penguji->id, 'nik' => '1234567890123009', 'nama_lengkap' => $penguji->nama_lengkap,
             'tempat_lahir' => 'Medan', 'tanggal_lahir' => '1985-02-02', 'alamat' => 'Medan',
             'jenis_kelamin' => 'L', 'email' => $penguji->email, 'no_hp' => '081234560009',
-            'unit_kerja' => 'Bidang Teknologi Informasi',
+            'unit_kerja' => 'Bidang Aplikasi Informatika',
         ]);
         $institusi = Institusi::create(['kode' => 'USR', 'nama' => 'Universitas Riset', 'singkat' => 'UR']);
 
@@ -141,7 +180,7 @@ class PenilaianAkhirTest extends TestCase
             'institusi' => $institusi->kode,
             'prodi' => 'Informatika',
             'penempatan' => 'Dinas Kominfo Sumut',
-            'bidang' => 'Teknologi Informasi',
+            'bidang' => 'Aplikasi Informatika',
             'mulai' => '2026-11-16',
             'selesai' => '2026-12-30',
         ])->assertSessionHasNoErrors();

@@ -447,19 +447,6 @@
 .app-action {
     position: relative;
 }
-.app-action-button {
-    position: relative;
-}
-.app-action-dot {
-    position: absolute;
-    top: 0.55rem;
-    right: 0.55rem;
-    width: 0.45rem;
-    height: 0.45rem;
-    border-radius: 50%;
-    background: var(--ui-danger);
-    border: 2px solid var(--ui-bg);
-}
 .app-account {
     display: flex;
     gap: 0.65rem;
@@ -1176,35 +1163,6 @@ textarea.form-input {
 }
 
 /* ---------- Dashboard-specific widgets --------------------------------- */
-.quick-actions-fab {
-    position: fixed;
-    right: 1.25rem;
-    bottom: 1.25rem;
-    z-index: 90;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 46px;
-    padding: 0.7rem 1rem;
-    border-radius: 999px;
-    color: #fff;
-    background: #0b5ed7;
-    box-shadow: var(--ui-shadow);
-    font-size: 0.875rem;
-    font-weight: 600;
-}
-.quick-actions-fab:hover {
-    filter: brightness(1.06);
-}
-.popover.quick-actions-popover {
-    position: fixed;
-    right: 1.25rem;
-    bottom: 5.2rem;
-    top: auto;
-    max-height: calc(100dvh - 6.5rem);
-    overflow-y: auto;
-}
-
 .dash-tabs {
     display: inline-flex;
     flex-wrap: wrap;
@@ -1531,15 +1489,6 @@ textarea.form-input {
         left: 0.75rem;
         top: 4.8rem;
         width: auto;
-    }
-    .quick-actions-fab {
-        right: var(--dash-gutter);
-        bottom: calc(5.75rem + env(safe-area-inset-bottom));
-    }
-    .popover.quick-actions-popover {
-        right: 0.75rem;
-        bottom: calc(9.5rem + env(safe-area-inset-bottom));
-        max-height: calc(100dvh - 11rem - env(safe-area-inset-bottom));
     }
     .toast-stack {
         bottom: calc(9.5rem + env(safe-area-inset-bottom));

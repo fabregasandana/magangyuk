@@ -119,7 +119,7 @@
 
     <div class="flex items-start gap-2.5 rounded-2xl border border-subtle bg-surface px-4 py-3.5">
         <i data-lucide="info" class="w-4 h-4 shrink-0 text-sky-500 mt-0.5" aria-hidden="true"></i>
-        <p class="text-xs text-muted leading-relaxed">Halaman ini menampilkan total rekapan absensi per peserta, bukan entri harian — rincian harian ada di tab Riwayat Absensi pada Detail Peserta. Saat ini masih data dummy dan ke depan akan diambil otomatis dari aplikasi absensi, sama seperti data logbook yang bersumber dari proyek laporan harian.</p>
+        <p class="text-xs text-muted leading-relaxed">Halaman ini menampilkan total rekapan absensi per peserta, bukan entri harian — rincian harian ada di tab Riwayat Absensi pada Detail Peserta. Saat ini masih data dummy dan ke depan akan diambil otomatis dari aplikasi absensi, sama seperti laporan harian yang bersumber dari aplikasi laporan terpisah.</p>
     </div>
 
 @endsection

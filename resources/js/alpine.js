@@ -26,8 +26,6 @@ function register() {
 
     Alpine.data('appChrome', () => ({
         commandOpen: false,
-        quickOpen: false,
-        notifOpen: false,
         profileOpen: false,
         query: '',
         activeIndex: 0,
@@ -51,8 +49,6 @@ function register() {
             this.commandOpen = true;
             this.query = '';
             this.activeIndex = 0;
-            this.quickOpen = false;
-            this.notifOpen = false;
             this.profileOpen = false;
             this.$nextTick(() => this.$refs.commandInput?.focus());
         },
@@ -72,13 +68,7 @@ function register() {
             if (item) window.location.href = item.href;
         },
 
-        toggleNotifications() {
-            this.profileOpen = false;
-            this.notifOpen = !this.notifOpen;
-        },
-
         toggleProfile() {
-            this.notifOpen = false;
             this.profileOpen = !this.profileOpen;
         },
 

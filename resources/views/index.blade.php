@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Pusat informasi, kegiatan, dan dokumentasi Magang Komdigi 2026. Pantau perjalanan magang melalui logbook dan absensi dalam satu tempat.">
+    <meta name="description" content="Pusat informasi, kegiatan, dan dokumentasi Magang Komdigi 2026. Pantau perjalanan magang melalui laporan harian dan absensi dalam satu tempat.">
     <title>MagangYuk | Kementerian Komunikasi dan Digital</title>
     @include('layouts.theme-init')
     @vite(['resources/css/landing.css', 'resources/js/landing.js'])
@@ -65,7 +65,7 @@
 
                             <h1 id="hero-title" data-split-text>Belajar hari ini.<br><span>Berkontribusi</span> untuk esok.</h1>
 
-                            <p class="landing-hero-description" data-intro>Ruang untuk mencatat perjalanan magang—dari absensi, logbook, bimbingan, hingga penilaian. Setiap proses punya tempatnya, setiap langkah terlihat.</p>
+                            <p class="landing-hero-description" data-intro>Ruang untuk mencatat perjalanan magang—dari absensi, laporan harian, bimbingan, hingga penilaian. Setiap proses punya tempatnya, setiap langkah terlihat.</p>
 
                             <div class="landing-hero-actions" data-intro>
                                 <a href="{{ route('login') }}" class="landing-pill landing-pill-primary">
@@ -92,17 +92,17 @@
                             </div>
                             <div class="landing-float-chip landing-float-chip-right" aria-hidden="true">
                                 <span class="landing-float-icon"><i data-lucide="notebook-pen" class="w-4 h-4"></i></span>
-                                <span><strong>Logbook disetujui</strong><small>Ulasan pembimbing hari ini</small></span>
+                                <span><strong>Laporan disetujui</strong><small>Ulasan pembimbing hari ini</small></span>
                             </div>
 
                             <div class="landing-device">
-                                <div class="landing-app" role="img" aria-label="Pratinjau ruang magang berisi ringkasan kehadiran, logbook, progres, dan penilaian peserta. Bukan data peserta sebenarnya.">
+                                <div class="landing-app" role="img" aria-label="Pratinjau ruang magang berisi ringkasan kehadiran, laporan, progres, dan penilaian peserta. Bukan data peserta sebenarnya.">
                                     <aside class="landing-app-sidebar" aria-hidden="true">
                                         <div class="landing-app-brand"><span>K</span> MagangYuk</div>
                                         <nav class="landing-app-nav">
                                             <span class="is-active"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Ringkasan</span>
                                             <span><i data-lucide="calendar-check" class="w-4 h-4"></i> Absensi</span>
-                                            <span><i data-lucide="notebook-pen" class="w-4 h-4"></i> Logbook</span>
+                                            <span><i data-lucide="notebook-pen" class="w-4 h-4"></i> Laporan</span>
                                             <span><i data-lucide="file-text" class="w-4 h-4"></i> Laporan</span>
                                             <span><i data-lucide="chart-no-axes-combined" class="w-4 h-4"></i> Penilaian</span>
                                         </nav>
@@ -118,7 +118,7 @@
                                                 <p class="landing-app-kicker">Selasa, 18 November 2026</p>
                                                 <h2>Selamat pagi, Rani.</h2>
                                             </div>
-                                            <span class="landing-app-button"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Isi logbook</span>
+                                            <span class="landing-app-button"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Isi laporan</span>
                                         </div>
 
                                         <div class="landing-app-stats">
@@ -128,7 +128,7 @@
                                                 <small><i data-lucide="trending-up" class="w-3 h-3"></i> Tepat waktu</small>
                                             </div>
                                             <div class="landing-app-stat">
-                                                <span>Logbook</span>
+                                                <span>Laporan</span>
                                                 <strong><b data-counter="24">24</b></strong>
                                                 <small><i data-lucide="circle-check" class="w-3 h-3"></i> Semua terisi</small>
                                             </div>
@@ -167,7 +167,7 @@
 
                                         <div class="landing-app-note">
                                             <span class="landing-app-note-icon"><i data-lucide="message-square" class="w-4 h-4"></i></span>
-                                            <span><strong>Ulasan baru dari pembimbing</strong><small>Logbook “Riset konten dashboard” sudah ditinjau.</small></span>
+                                            <span><strong>Ulasan baru dari pembimbing</strong><small>Laporan “Riset konten dashboard” sudah ditinjau.</small></span>
                                             <span class="landing-app-note-tag">Hari ini</span>
                                         </div>
                                     </div>
@@ -182,10 +182,10 @@
                 <div class="landing-marquee" aria-hidden="true">
                     <div class="landing-marquee-track">
                         <div class="landing-marquee-group">
-                            <span>Absensi</span><i></i><span>Logbook</span><i></i><span>Bimbingan</span><i></i><span>Penilaian</span><i></i><span>Dokumentasi</span><i></i><span>Sertifikat</span><i></i>
+                            <span>Absensi</span><i></i><span>Laporan</span><i></i><span>Bimbingan</span><i></i><span>Penilaian</span><i></i><span>Dokumentasi</span><i></i><span>Sertifikat</span><i></i>
                         </div>
                         <div class="landing-marquee-group">
-                            <span>Absensi</span><i></i><span>Logbook</span><i></i><span>Bimbingan</span><i></i><span>Penilaian</span><i></i><span>Dokumentasi</span><i></i><span>Sertifikat</span><i></i>
+                            <span>Absensi</span><i></i><span>Laporan</span><i></i><span>Bimbingan</span><i></i><span>Penilaian</span><i></i><span>Dokumentasi</span><i></i><span>Sertifikat</span><i></i>
                         </div>
                     </div>
                 </div>
@@ -287,7 +287,7 @@
                                 <div class="landing-feature-art landing-timeline-art" aria-hidden="true">
                                     <ul class="landing-mini-timeline" data-anime-stagger>
                                         <li><span class="landing-timeline-dot"></span><span><strong>Absensi</strong><small>08.01 WIB</small></span><em>Tercatat</em></li>
-                                        <li><span class="landing-timeline-dot"></span><span><strong>Logbook</strong><small>16.30 WIB</small></span><em>Terisi</em></li>
+                                        <li><span class="landing-timeline-dot"></span><span><strong>Laporan</strong><small>16.30 WIB</small></span><em>Terisi</em></li>
                                         <li><span class="landing-timeline-dot"></span><span><strong>Ulasan</strong><small>Hari ini</small></span><em>Disetujui</em></li>
                                     </ul>
                                 </div>
@@ -337,7 +337,7 @@
                                         <span class="landing-flow-icon"><i data-lucide="calendar-check" class="w-5 h-5" aria-hidden="true"></i></span>
                                     </div>
                                     <h3>Aktivitas harian</h3>
-                                    <p>Absensi dan logbook tercatat rapi setiap hari kerja.</p>
+                                    <p>Absensi dan laporan harian tercatat rapi setiap hari kerja.</p>
                                     <div class="landing-flow-art flow-art-attendance" aria-hidden="true" data-anime-stagger>
                                         <span class="flow-attendance-check"><i data-lucide="check" class="w-4 h-4"></i></span>
                                         <span><strong>08.01</strong><small>Tepat waktu</small></span>
@@ -354,7 +354,7 @@
                                     <p>Pembimbing memberi arahan dan meninjau hasil kerjamu.</p>
                                     <div class="landing-flow-art flow-art-chat" aria-hidden="true" data-anime-stagger>
                                         <span class="flow-chat-avatar">MB</span>
-                                        <span><strong>Logbook ditinjau</strong><small>“Struktur laporan sudah rapi.”</small></span>
+                                        <span><strong>Laporan ditinjau</strong><small>“Struktur laporan sudah rapi.”</small></span>
                                     </div>
                                 </article>
 
@@ -493,10 +493,10 @@
                             <div class="landing-cta-copy" data-anime-stagger>
                                 <p class="landing-cta-eyebrow"><span aria-hidden="true"></span> Jadikan setiap hari berarti</p>
                                 <h2 id="cta-title">Sudah mencatat<br>kegiatan hari ini?</h2>
-                                <p>Isi logbook dan absensi secara rutin.<br>Bangun rekam jejak yang bisa kamu banggakan.</p>
+                                <p>Isi laporan dan absensi secara rutin.<br>Bangun rekam jejak yang bisa kamu banggakan.</p>
                             </div>
                             <div class="landing-cta-actions" data-anime-stagger>
-                                <a href="{{ route('login') }}" class="landing-pill landing-pill-white">Buka logbook <span class="landing-pill-icon" aria-hidden="true"><i data-lucide="arrow-right" class="w-4 h-4"></i></span></a>
+                                <a href="{{ route('login') }}" class="landing-pill landing-pill-white">Buka laporan <span class="landing-pill-icon" aria-hidden="true"><i data-lucide="arrow-right" class="w-4 h-4"></i></span></a>
                                 <a href="{{ route('login') }}" class="landing-pill landing-pill-ghost"><i data-lucide="book-open" class="w-4 h-4" aria-hidden="true"></i> Lihat laporan harian</a>
                                 <small>Akses sesuai peran akun yang diberikan admin.</small>
                             </div>

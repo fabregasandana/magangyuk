@@ -12,10 +12,10 @@
                 'done' => (bool) $absenHariIni['masuk'],
             ],
             [
-                'id' => 'logbook',
-                'label' => 'Isi logbook harian',
-                'caption' => $logbook['belum_isi'] > 0 ? $logbook['belum_isi'] . ' logbook belum diisi' : 'Semua logbook sudah terisi',
-                'done' => $logbook['belum_isi'] === 0,
+                'id' => 'laporan',
+                'label' => 'Laporan harian hari ini',
+                'caption' => $laporan['hari_ini'] ? 'Sudah terkirim ke aplikasi laporan' : ($laporan['total'] > 0 ? $laporan['total'].' entri sudah tersinkron, hari ini belum' : 'Belum ada laporan tersinkron'),
+                'done' => $laporan['hari_ini'],
             ],
             [
                 'id' => 'feedback',
@@ -36,7 +36,7 @@
         @include('layouts.dashboard-hero', [
             'kicker' => 'Selamat datang kembali',
             'title' => 'Halo, ' . $namaPeserta,
-            'description' => 'Pantau kehadiran, logbook, dan perkembangan magangmu dalam satu ruang yang rapi.',
+            'description' => 'Pantau kehadiran, laporan harian, dan perkembangan magangmu dalam satu ruang yang rapi.',
             'meta' => [
                 ['icon' => 'building-2', 'label' => $peserta['institusi']],
                 ['icon' => 'briefcase-business', 'label' => $peserta['unit_kerja']],
@@ -46,12 +46,8 @@
             'mini' => [
                 ['label' => 'Hadir', 'value' => $kehadiran['hadir']],
                 ['label' => 'Skor kinerja', 'value' => $skor['nilai']],
-                ['label' => 'Logbook belum isi', 'value' => $logbook['belum_isi']],
+                ['label' => 'Laporan harian', 'value' => $laporan['total']],
                 ['label' => 'Progress periode', 'value' => $peserta['periode_progress'] . '%'],
-            ],
-            'actions' => [
-                ['label' => 'Lihat riwayat', 'href' => route('peserta.riwayat'), 'icon' => 'history'],
-                ['label' => 'Lihat sertifikat', 'href' => route('peserta.sertifikat'), 'icon' => 'award', 'variant' => 'secondary'],
             ],
         ])
 
@@ -180,16 +176,16 @@
                 <p class="mt-2 text-xs text-muted">Status kepesertaan</p>
             </section>
 
-            <section class="glass-card ui-stat col-span-2 rounded-2xl p-5 xl:col-span-1" aria-label="Ringkasan logbook">
-                <p class="text-sm font-medium text-muted">Logbook</p>
+            <section class="glass-card ui-stat col-span-2 rounded-2xl p-5 xl:col-span-1" aria-label="Ringkasan laporan harian">
+                <p class="text-sm font-medium text-muted">Laporan Harian</p>
                 <dl class="mt-3 flex gap-6">
                     <div>
-                        <dt class="text-xs text-muted">Belum isi</dt>
-                        <dd class="ui-stat-value mt-1 text-2xl font-semibold tabular-nums"><span data-counter="{{ $logbook['belum_isi'] }}">{{ $logbook['belum_isi'] }}</span></dd>
+                        <dt class="text-xs text-muted">Total entri</dt>
+                        <dd class="ui-stat-value mt-1 text-2xl font-semibold tabular-nums"><span data-counter="{{ $laporan['total'] }}">{{ $laporan['total'] }}</span></dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-muted">Menunggu</dt>
-                        <dd class="ui-stat-value mt-1 text-2xl font-semibold tabular-nums"><span data-counter="{{ $logbook['menunggu'] }}">{{ $logbook['menunggu'] }}</span></dd>
+                        <dt class="text-xs text-muted">Hari ini</dt>
+                        <dd class="ui-stat-value mt-1 text-2xl font-semibold tabular-nums">{{ $laporan['hari_ini'] ? 'Ya' : '—' }}</dd>
                     </div>
                 </dl>
                 <a href="{{ route('peserta.riwayat') }}" class="mt-3 inline-flex items-center gap-2 text-xs font-medium text-primary hover:underline">
@@ -338,24 +334,6 @@
             </div>
         </section>
 
-        <nav class="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Akses cepat peserta" data-stagger>
-            <a href="{{ route('peserta.riwayat') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
-                <i data-lucide="history" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                <div><p class="text-sm font-semibold">Riwayat</p><p class="mt-1 text-xs text-muted">Catatan kehadiran</p></div>
-            </a>
-            <a href="{{ route('peserta.penilaian') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
-                <i data-lucide="star" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                <div><p class="text-sm font-semibold">Penilaian</p><p class="mt-1 text-xs text-muted">Feedback penguji</p></div>
-            </a>
-            <a href="{{ route('peserta.sertifikat') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
-                <i data-lucide="award" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                <div><p class="text-sm font-semibold">Sertifikat</p><p class="mt-1 text-xs text-muted">Status penerbitan</p></div>
-            </a>
-            <a href="{{ route('peserta.profil') }}" class="glass-card flex flex-col items-start gap-3 rounded-2xl p-4 transition-colors hover:bg-elevated sm:p-5">
-                <i data-lucide="user-round" class="w-5 h-5 text-primary" aria-hidden="true"></i>
-                <div><p class="text-sm font-semibold">Profil</p><p class="mt-1 text-xs text-muted">Data peserta</p></div>
-            </a>
-        </nav>
 
         <section class="glass-card flex flex-col gap-5 rounded-2xl p-5 sm:p-6 lg:flex-row lg:items-center" aria-labelledby="attendance-area-heading">
             <div class="flex items-center gap-3 lg:mr-auto">

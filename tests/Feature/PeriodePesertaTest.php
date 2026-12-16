@@ -177,7 +177,7 @@ class PeriodePesertaTest extends TestCase
             'institusi' => 'USU',
             'prodi' => 'Informatika',
             'penempatan' => 'Dinas Kominfo Provinsi Sumut',
-            'bidang' => 'Teknologi Informasi',
+            'bidang' => 'Aplikasi Informatika',
             'mulai' => '2026-10-01',
             'selesai' => '2026-12-19',
         ], $extra);

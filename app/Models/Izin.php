@@ -26,11 +26,6 @@ class Izin extends Model
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
-    public function scopeMenunggu($query)
-    {
-        return $query->where('status', 'menunggu');
-    }
-
     public function getJenisLabelAttribute(): string
     {
         return ucfirst((string) $this->jenis);
@@ -47,7 +42,7 @@ class Izin extends Model
             return $mulai;
         }
 
-        return $mulai . ' – ' . $this->tanggal_selesai->translatedFormat('j M Y');
+        return $mulai.' – '.$this->tanggal_selesai->translatedFormat('j M Y');
     }
 
     public function getJumlahHariAttribute(): int

@@ -86,7 +86,7 @@
                         <th class="px-4 py-3.5 font-semibold">ID</th>
                         <th class="px-4 py-3.5 font-semibold text-center">Skor</th>
                         <th class="px-4 py-3.5 font-semibold text-center">Kehadiran</th>
-                        <th class="px-4 py-3.5 font-semibold text-center">Logbook</th>
+                        <th class="px-4 py-3.5 font-semibold text-center">Laporan Harian</th>
                         <th class="px-4 py-3.5 font-semibold text-center">Penilaian</th>
                         <th class="px-4 py-3.5 font-semibold">Status</th>
                         <th class="px-4 py-3.5 font-semibold text-center">Aksi</th>
@@ -107,7 +107,7 @@
                             <td class="px-4 py-4 text-sm text-foreground font-medium">{{ $p['id_peserta'] }}</td>
                             <td class="px-4 py-4 text-center"><span class="text-sm font-black {{ $p['skor_color'] }}">{{ $p['skor'] }}</span></td>
                             <td class="px-4 py-4 text-center"><span class="text-sm font-semibold {{ $p['hadir_color'] }}">{{ $p['kehadiran'] }}%</span></td>
-                            <td class="px-4 py-4 text-center"><span class="text-sm font-semibold {{ $p['logbook_color'] }}">{{ $p['logbook_terisi'] }}/{{ $p['logbook_total'] }}</span></td>
+                            <td class="px-4 py-4 text-center"><span class="text-sm font-semibold text-slate-300">{{ $p['laporan_harian'] }} entri</span></td>
                             <td class="px-4 py-4 text-center"><span class="text-sm font-semibold text-foreground">{{ $p['jumlah_penilaian'] }}</span></td>
                             <td class="px-4 py-4">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full {{ $p['gaya']['badge_soft'] }} text-[11px] font-bold">

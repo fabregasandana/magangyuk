@@ -172,77 +172,7 @@ document.addEventListener('click', (event) => {
 });
 
 /* ==========================================================================
-   5. Logbook Peserta — pilih item & tampilkan panel preview terkait (read-only,
-      approval logbook sudah dihapus; data akan disinkron dari laporan harian)
-   ========================================================================== */
-
-(function initLogbook() {
-    const daftar = document.querySelectorAll('.logbook-item[data-id]');
-    if (!daftar.length) return;
-
-    const meta = document.getElementById('previewMeta');
-    const inputId = document.getElementById('logbookIdInput');
-
-    function pilih(id) {
-        daftar.forEach((item) => {
-            const aktif = item.dataset.id === id;
-            item.classList.toggle('active', aktif);
-            if (aktif && meta && item.dataset.meta) {
-                meta.textContent = item.dataset.meta;
-            }
-        });
-        document.querySelectorAll('[data-preview-for]').forEach((panel) => {
-            panel.classList.toggle('hidden', panel.dataset.previewFor !== id);
-        });
-        if (inputId) {
-            inputId.value = id;
-        }
-    }
-
-    daftar.forEach((item) => {
-        item.addEventListener('click', () => pilih(item.dataset.id));
-    });
-
-    // Pilih item pertama secara default.
-    pilih(daftar[0].dataset.id);
-})();
-
-// Filter daftar logbook (pencarian + filter peserta/tanggal/status).
-(function initFilterLogbook() {
-    const inputCari = document.getElementById('searchLogbook');
-    const selectPeserta = document.getElementById('filterPeserta');
-    const selectTanggal = document.getElementById('filterTanggal');
-    const selectStatus = document.getElementById('filterStatusLogbook');
-    const daftar = document.querySelectorAll('.logbook-item[data-id]');
-    const kosong = document.getElementById('logbookEmpty');
-    if (!daftar.length || (!inputCari && !selectPeserta && !selectTanggal && !selectStatus)) return;
-
-    function terapkan() {
-        const kata = (inputCari?.value || '').toLowerCase().trim();
-        const peserta = selectPeserta?.value || 'all';
-        const minggu = selectTanggal?.value || 'all';
-        const status = selectStatus?.value || 'all';
-        let tampil = 0;
-        daftar.forEach((item) => {
-            const cocok =
-                (!kata || (item.dataset.nama || '').toLowerCase().includes(kata)) &&
-                (peserta === 'all' || item.dataset.peserta === peserta) &&
-                (minggu === 'all' || item.dataset.minggu === minggu) &&
-                (status === 'all' || item.dataset.status === status);
-            item.classList.toggle('hidden', !cocok);
-            if (cocok) tampil += 1;
-        });
-        if (kosong) kosong.classList.toggle('hidden', tampil > 0);
-    }
-
-    inputCari?.addEventListener('input', terapkan);
-    selectPeserta?.addEventListener('change', terapkan);
-    selectTanggal?.addEventListener('change', terapkan);
-    selectStatus?.addEventListener('change', terapkan);
-})();
-
-/* ==========================================================================
-   6. Rekap Absensi Peserta — filter tabel read-only (cari + periode)
+   5. Rekap Absensi Peserta — filter tabel read-only (cari + periode)
    ========================================================================== */
 
 (function initFilterAbsensi() {

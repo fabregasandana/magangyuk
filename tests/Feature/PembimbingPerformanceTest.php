@@ -7,7 +7,7 @@ use App\Models\Absensi;
 use App\Models\DataDiri;
 use App\Models\DataMagang;
 use App\Models\KriteriaPenilaian;
-use App\Models\Logbook;
+use App\Models\Laporan;
 use App\Models\Pengaturan;
 use App\Models\Penilaian;
 use App\Models\Periode;
@@ -70,7 +70,6 @@ class PembimbingPerformanceTest extends TestCase
             $participant = $this->participant($periode);
             $this->attendance($participant, ['2026-11-16' => 'hadir']);
             $this->score($participant, 81, '2026-11-17');
-            $this->logbook($participant, 1);
         }
         [$large, $largeQueries] = $this->capture(fn () => (new PembimbingPageController)->peserta()->getData());
 
@@ -100,29 +99,26 @@ class PembimbingPerformanceTest extends TestCase
             '2026-11-18' => 'terlambat', '2026-11-19' => 'hadir', '2026-11-26' => 'hadir',
         ]);
         $this->score($first, 70.4, '2026-11-17');
-        $this->logbook($first, 1);
-        $this->logbook($first, 2, Logbook::STATUS_DISETUJUI);
+        $this->harian($first, '2026-11-16');
+        $this->harian($first, '2026-11-17');
         $outsider = $this->participant($past, mentor: $this->user('Mentor Lain', User::ROLE_PEMBIMBING));
         $this->score($outsider, 100, '2026-11-18');
         $this->attendance($outsider, ['2026-11-18' => 'hadir']);
-        $this->logbook($outsider, 1);
+        $this->harian($outsider, '2026-11-18');
 
         $data = (new PembimbingPageController)->peserta()->getData();
         [$a, $b] = $data['peserta'];
         $this->assertSame([$first->id, $second->id], array_column($data['peserta'], 'id'));
         $this->assertSame([
             'id', 'nama', 'inisial', 'id_peserta', 'institusi', 'skor', 'kehadiran',
-            'logbook_terisi', 'logbook_total', 'logbook_kosong', 'jumlah_penilaian', 'status',
+            'laporan_harian', 'jumlah_penilaian', 'status',
             'avatar', 'bar', 'catatan', 'catatan_badge', 'unit_kerja', 'periode', 'periode_key',
-            'logbook_persen', 'skor_color', 'hadir_color', 'logbook_color', 'card_border', 'gaya',
+            'skor_color', 'hadir_color', 'card_border', 'gaya',
         ], array_keys($a));
         $this->assertSame(70, $a['skor']);
         $this->assertSame(1, $a['jumlah_penilaian']);
         $this->assertSame(100, $a['kehadiran']);
-        $this->assertSame(2, $a['logbook_terisi']);
-        $this->assertSame(1, $a['logbook_total']);
-        $this->assertSame(0, $a['logbook_kosong']);
-        $this->assertSame(100, $a['logbook_persen']);
+        $this->assertSame(2, $a['laporan_harian']);
         $this->assertSame('perhatian', $a['status']);
         $this->assertSame('1x Terlambat minggu ini', $a['catatan']);
         $this->assertSame('bg-amber-100 text-amber-700', $a['catatan_badge']);
@@ -134,7 +130,7 @@ class PembimbingPerformanceTest extends TestCase
         $this->assertSame(0, $b['skor']);
         $this->assertSame(0, $b['jumlah_penilaian']);
         $this->assertSame(67, $b['kehadiran']);
-        $this->assertSame(2, $b['logbook_kosong']);
+        $this->assertSame(0, $b['laporan_harian']);
         $this->assertSame('Kehadiran 67%', $b['catatan']);
         $this->assertSame('text-rose-400', $b['hadir_color']);
     }
@@ -163,7 +159,6 @@ class PembimbingPerformanceTest extends TestCase
         $this->assertNull($cards[2]['catatan']);
         $this->assertSame('all', $cards[5]['periode_key']);
         $this->assertSame('Periode lama', $cards[5]['periode']);
-        $this->assertSame(1, $cards[5]['logbook_total']);
     }
 
     public function test_non_statistics_bimbingan_does_not_query_statistics(): void
@@ -204,35 +199,31 @@ class PembimbingPerformanceTest extends TestCase
         $this->assertSame(['labels' => [], 'data' => []], $this->invoke('kehadiranMingguan', $participant, $future));
     }
 
-    public function test_dashboard_and_logbook_page_show_recent_readonly_logbooks(): void
+    public function test_dashboard_shows_recent_laporan_harian_and_logbook_is_gone(): void
     {
         $periode = $this->periode('2026-10-01', '2026-11-30');
         $first = $this->participant($periode);
         $second = $this->participant($periode);
-        $old = $this->logbook($first, 8, submitted: '2026-11-16 10:00:00');
-        $weekOne = $this->logbook($first, 1);
-        $weekTwo = $this->logbook($first, 2);
-        $tie = $this->logbook($second, 2);
-        $newest = $this->logbook($first, 3, submitted: '2026-11-18 11:00:00');
-        $approved = $this->logbook($first, 4, Logbook::STATUS_DISETUJUI);
+        $old = $this->harian($first, '2026-11-17');
+        $tie = $this->harian($second, '2026-11-18');
+        $newest = $this->harian($first, '2026-11-18');
         $outsider = $this->participant($periode, mentor: $this->user('Mentor Lain', User::ROLE_PEMBIMBING));
-        $this->logbook($outsider, 9, submitted: '2026-11-18 12:00:00');
+        $this->harian($outsider, '2026-11-19');
 
         [$dashboard, $queries] = $this->capture(fn () => (new PembimbingPageController)->dashboard()->getData());
-        $this->assertSame([$newest->id, $approved->id, $tie->id], array_column($dashboard['logbookTerbaru'], 'id'));
-        $logbookQueries = $this->queriesContaining($queries, 'select * from "logbook"');
-        $this->assertCount(1, $logbookQueries);
-        $this->assertStringContainsString('limit 3', $logbookQueries[0]['query']);
+        // Urut tanggal desc; tie pada tanggal sama urut id desc.
+        $this->assertSame([$newest->id, $tie->id, $old->id], array_column($dashboard['laporanTerbaru'], 'id'));
+        $this->assertSame(3, $dashboard['ringkasan']['laporan_harian']);
+        $this->assertArrayNotHasKey('logbook_terisi', $dashboard['ringkasan']);
+        $this->assertArrayNotHasKey('logbook_minggu', $dashboard['ringkasan']);
+        $this->assertSame([], $this->queriesContaining($queries, '"logbook"'));
 
-        $page = (new PembimbingPageController)->logbook()->getData();
-        $this->assertSame(6, $page['jumlahEntri']);
-        $this->assertSame([$newest->id, $approved->id, $tie->id, $weekTwo->id, $weekOne->id, $old->id], array_column($page['logbook'], 'id'));
-        $this->assertSame(array_slice($dashboard['logbookTerbaru'], 0, 3), array_slice($page['logbook'], 0, 3));
-
-        // Approval logbook pembimbing sudah dihapus — tidak ada endpoint review.
-        $this->post('/pembimbing/logbook/review')->assertNotFound();
-        $this->assertSame(6, $dashboard['ringkasan']['logbook_terisi']);
-        $this->assertArrayNotHasKey('logbook_pending', $dashboard['ringkasan']);
+        // Halaman & endpoint logbook sudah dihapus dari aplikasi.
+        $this->get('/logbook')->assertNotFound();
+        $this->post('/logbook/review')->assertNotFound();
+        // Laporan & izin pun tidak lagi disetujui pembimbing (sinkron dari aplikasi lain).
+        $this->post('/laporan/review')->assertNotFound();
+        $this->post('/izin/review')->assertNotFound();
     }
 
     public function test_absensi_page_recapitulates_totals_per_participant(): void
@@ -270,7 +261,7 @@ class PembimbingPerformanceTest extends TestCase
         $this->get(route('pembimbing.absensi'))->assertOk();
     }
 
-    public function test_assessment_details_are_batched_and_updates_preserve_scores_timestamps_and_cleanup(): void
+    public function test_assessment_details_are_batched_and_second_submit_is_locked(): void
     {
         $participant = $this->participant($this->periode('2026-11-16', '2026-11-26'), penguji: $this->penguji);
         $this->actingAs($this->penguji);
@@ -279,7 +270,7 @@ class PembimbingPerformanceTest extends TestCase
         $values = [$first->id => 80, $second->id => 60];
         [$response, $queries] = $this->capture(fn () => $this->post(route('pembimbing.penilaian.store'), $this->assessment($participant, $values)));
         $response->assertRedirect(route('pembimbing.penilaianpeserta', ['peserta' => $participant->id]))->assertSessionHasNoErrors();
-        $this->assertCount(2, $this->queriesContaining($queries, '"penilaian_detail"'));
+        $this->assertCount(1, $this->queriesContaining($queries, '"penilaian_detail"'));
         $rating = Penilaian::sole();
         $this->assertSame(65.0, $rating->total_skor);
         $this->assertSame('Kurang', $rating->grade);
@@ -290,30 +281,26 @@ class PembimbingPerformanceTest extends TestCase
         $createdAt = $detail->created_at->toDateTimeString();
         $rating->update(['di_override_admin' => true]);
 
+        // Pengiriman kedua dikunci: nilai, detail, dan status tidak berubah.
         for ($i = 0; $i < 6; $i++) {
             $extra = $this->criterion(1);
             $values[$extra->id] = 80;
         }
         $this->travel(1)->minutes();
         [$response, $queries] = $this->capture(fn () => $this->post(route('pembimbing.penilaian.store'), $this->assessment($participant, $values)));
-        $response->assertSessionHasNoErrors()->assertRedirect();
-        $this->assertCount(2, $this->queriesContaining($queries, '"penilaian_detail"'));
-        $this->assertSame(8, $rating->detail()->count());
-        $this->assertSame(74.0, $rating->fresh()->total_skor);
-
-        $second->update(['aktif' => false]);
-        $this->post(route('pembimbing.penilaian.store'), $this->assessment($participant, [
-            $first->id => 93, $extra->id => 40, $second->id => 100, 99999 => 100,
-        ]))->assertSessionHasNoErrors()->assertRedirect();
+        $response->assertRedirect()->assertSessionHas('error');
+        $this->assertCount(0, $this->queriesContaining($queries, '"penilaian_detail"'));
         $this->assertDatabaseCount('penilaian', 1);
-        $this->assertDatabaseCount('penilaian_detail', 2);
-        $this->assertSame(67.0, $rating->fresh()->total_skor);
-        $this->assertTrue($rating->fresh()->di_override_admin);
-        $this->assertSame(4.7, $detail->fresh()->nilai);
+        $this->assertSame(2, $rating->detail()->count());
+        $this->assertSame(65.0, $rating->fresh()->total_skor);
         $this->assertSame($createdAt, $detail->fresh()->created_at->toDateTimeString());
-        $this->assertTrue($detail->fresh()->updated_at->greaterThan($detail->updated_at));
-        $this->assertDatabaseMissing('penilaian_detail', ['kriteria_penilaian_id' => $second->id]);
-        $this->assertDatabaseCount('activity_log', 3);
+        $this->assertSame($detail->fresh()->updated_at->toDateTimeString(), $detail->updated_at->toDateTimeString());
+        $this->assertDatabaseCount('activity_log', 1);
+
+        // Halaman penilaian ikut ter-render dalam mode terkunci.
+        $this->get(route('pembimbing.penilaianpeserta', ['peserta' => $participant->id]))
+            ->assertOk()
+            ->assertSee('Terkunci');
     }
 
     public function test_assessment_and_detail_access_remain_mentor_scoped_and_validated(): void
@@ -403,11 +390,12 @@ class PembimbingPerformanceTest extends TestCase
         ]);
     }
 
-    private function logbook(User $participant, int $week, string $status = Logbook::STATUS_MENUNGGU, string $submitted = '2026-11-17 10:00:00'): Logbook
+    private function harian(User $participant, string $tanggal): Laporan
     {
-        return Logbook::create([
-            'user_id' => $participant->id, 'minggu_ke' => $week,
-            'status' => $status, 'submitted_at' => $submitted, 'uraian' => 'Kegiatan pengujian',
+        return Laporan::create([
+            'user_id' => $participant->id, 'tipe' => Laporan::TIPE_HARIAN, 'tanggal' => $tanggal,
+            'judul' => 'Laporan Harian '.$tanggal, 'isi' => 'Kegiatan pengujian harian.',
+            'status' => 'disetujui', 'sumber' => Laporan::SUMBER_WEBSITE,
         ]);
     }
 

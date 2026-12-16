@@ -32,42 +32,9 @@ class Laporan extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function reviewer(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'reviewed_by');
-    }
-
-    public function scopeMingguan($query)
-    {
-        return $query->where('tipe', self::TIPE_MINGGUAN);
-    }
-
     public function scopeHarian($query)
     {
         return $query->where('tipe', self::TIPE_HARIAN);
-    }
-
-    public function scopeTanggal($query, ?string $tanggal)
-    {
-        return $tanggal
-            ? $query->whereDate('tanggal', $tanggal)
-            : $query;
-    }
-
-    public function scopeDisetujui($query)
-    {
-        return $query->where('status', 'disetujui');
-    }
-
-    public function getJudulLabelAttribute(): string
-    {
-        if ($this->tipe === self::TIPE_HARIAN) {
-            return 'Harian '.($this->tanggal?->translatedFormat('j/n/Y') ?? '');
-        }
-
-        return $this->judul ?: ($this->tipe === self::TIPE_AKHIR
-            ? 'Laporan Akhir'
-            : 'Minggu '.$this->minggu_ke);
     }
 
     public function getStatusLabelAttribute(): string

@@ -95,7 +95,18 @@
                     </div>
                     <div>
                         <label class="form-label" for="unit_kerja">Unit Kerja</label>
-                        <input type="text" class="form-input" id="unit_kerja" name="unit_kerja" data-profile-field value="{{ old('unit_kerja', $mentor['unit_kerja']) }}" disabled>
+                        <select class="form-input" id="unit_kerja" name="unit_kerja" data-profile-field disabled>
+                            @php
+                                // Nilai lama di luar daftar resmi tetap ditampilkan agar tidak hilang saat edit.
+                                $unitList = \App\Models\DataMagang::UNIT_KERJA;
+                            @endphp
+                            @if (old('unit_kerja', $mentor['unit_kerja']) && ! in_array(old('unit_kerja', $mentor['unit_kerja']), $unitList, true))
+                                <option value="{{ old('unit_kerja', $mentor['unit_kerja']) }}" selected>{{ old('unit_kerja', $mentor['unit_kerja']) }}</option>
+                            @endif
+                            @foreach ($unitList as $unit)
+                                <option value="{{ $unit }}" @selected(old('unit_kerja', $mentor['unit_kerja']) === $unit)>{{ $unit }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div class="sm:col-span-2">
                         <label class="form-label" for="instansi">Instansi</label>

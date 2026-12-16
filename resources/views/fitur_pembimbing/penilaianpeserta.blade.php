@@ -5,6 +5,10 @@
 @section('content')
 
     @php
+        // Nilai hanya boleh diisi sekali: setelah tersimpan, form dikunci permanen
+        // untuk penguji; koreksi dilanjutkan ke admin (override Kelola Penilaian).
+        $terkunci = $penilaianAkhir !== null;
+
         // Skor awal tertimbang (konsisten dengan kriteria dari controller; JS menghitung ulang saat load).
         $totalAwal = collect($kriteria)->sum(fn ($k) => $k['nilai'] * $k['weight']);
         $totalAwalTeks = number_format($totalAwal, 1, ',', '.');
@@ -76,8 +80,8 @@
         {{-- Content Grid --}}
         <div class="grid grid-cols-1 xl:grid-cols-5 gap-6">
 
-            {{-- LEFT: Form Penilaian (3 cols) --}}
-            <div class="xl:col-span-3 space-y-5">
+            {{-- Form Penilaian (lebar penuh; riwayat dihapus karena nilai hanya sekali) --}}
+            <div class="xl:col-span-5 space-y-5">
                 <div class="glass-card rounded-2xl p-5 sm:p-6">
                     <div class="flex items-center gap-2 mb-5">
                         <div class="w-8 h-8 rounded-lg bg-komdigi-cerulean/20 flex items-center justify-center">
@@ -92,7 +96,10 @@
                             <i data-lucide="award" class="w-3.5 h-3.5" aria-hidden="true"></i> Penilaian Akhir Magang
                         </span>
                         @if ($penilaianAkhir)
-                            <span class="text-[11px] text-muted">Disimpan {{ $penilaianAkhir->tanggal_format }} — menyimpan akan memperbarui nilai akhir.</span>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/10 text-rose-400 text-xs font-bold border border-rose-500/25">
+                                <i data-lucide="lock" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                                Terkunci — disimpan {{ $penilaianAkhir->tanggal_format }}. Koreksi nilai hanya melalui admin.
+                            </span>
                         @endif
                     </div>
 
@@ -133,7 +140,7 @@
                                 <div class="flex items-center gap-4">
                                     <input type="range" name="kriteria[{{ $k['key'] }}]" class="score-slider flex-1 @if($k['auto']) opacity-60 cursor-not-allowed @endif"
                                         min="0" max="100" value="{{ $k['nilai'] }}" data-weight="{{ $k['weight'] }}" data-default="{{ $k['nilai'] }}"
-                                        @if ($k['auto']) disabled aria-disabled="true" @endif>
+                                        @if ($k['auto'] || $terkunci) disabled aria-disabled="true" @endif>
                                     <div class="w-12 text-center text-lg font-black text-komdigi-cerulean bg-komdigi-cerulean/10 rounded-lg py-1 score-value">{{ $k['nilai'] }}</div>
                                 </div>
                                 <p class="text-[11px] text-muted mt-2">{{ $k['deskripsi'] }}</p>
@@ -156,49 +163,31 @@
                     {{-- Comment --}}
                     <div class="mt-5">
                         <label for="overallComment" class="block text-sm font-medium text-foreground mb-2">Komentar Keseluruhan</label>
-                        <textarea id="overallComment" name="komentar" rows="4" placeholder="Berikan feedback dan saran pengembangan untuk peserta magang..." class="w-full text-sm bg-surface border border-subtle text-foreground rounded-xl px-4 py-3 placeholder:text-muted focus:outline-none focus:border-komdigi-cerulean focus:ring-1 focus:ring-komdigi-cerulean/40 resize-y">{{ old('komentar') }}</textarea>
+                        <textarea id="overallComment" name="komentar" rows="4" placeholder="Berikan feedback dan saran pengembangan untuk peserta magang..." class="w-full text-sm bg-surface border border-subtle text-foreground rounded-xl px-4 py-3 placeholder:text-muted focus:outline-none focus:border-komdigi-cerulean focus:ring-1 focus:ring-komdigi-cerulean/40 resize-y @if($terkunci) opacity-70 cursor-not-allowed @endif"
+                            @if ($terkunci) readonly aria-readonly="true" @endif>{{ old('komentar', $penilaianAkhir?->komentar) }}</textarea>
                     </div>
 
                     {{-- Actions --}}
-                    <div class="mt-5 flex flex-wrap items-center justify-end gap-3">
-                        <button type="button" data-action="reset-penilaian" class="px-5 py-2.5 text-sm font-semibold text-foreground bg-surface border border-subtle rounded-xl hover:bg-elevated transition cursor-pointer">
-                            Reset
-                        </button>
-                        <button type="submit" class="ui-button inline-flex items-center gap-2 px-5 py-2.5 text-sm">
-                            <i data-lucide="check" class="w-4 h-4" aria-hidden="true"></i>
-                            Simpan Nilai Akhir
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {{-- RIGHT: Riwayat (2 cols) --}}
-            <div class="xl:col-span-2">
-                <div class="glass-card rounded-2xl p-5 sm:p-6 h-full">
-                    <div class="flex items-center gap-2 mb-5">
-                        <div class="w-8 h-8 rounded-lg bg-komdigi-cerulean/20 flex items-center justify-center">
-                            <i data-lucide="clock-3" class="w-4 h-4 text-komdigi-cerulean" aria-hidden="true"></i>
+                    @if ($terkunci)
+                        <div class="mt-5 p-4 rounded-2xl bg-surface border border-subtle flex items-start gap-3">
+                            <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true"></i>
+                            <p class="text-xs text-muted leading-relaxed">
+                                <span class="font-semibold text-foreground">Nilai akhir sudah dikirim dan tidak dapat diubah lagi.</span>
+                                Bila terjadi kesalahan penilaian, mintalah admin melakukan koreksi resmi melalui halaman
+                                <span class="font-medium">Kelola Penilaian</span>; setiap koreksi tercatat dengan alasan dari admin.
+                            </p>
                         </div>
-                        <h3 class="text-base font-bold text-foreground">Riwayat Nilai Akhir</h3>
-                    </div>
-
-                    <div class="space-y-3" id="historyList">
-                        @forelse ($riwayat as $r)
-                            <div class="p-4 rounded-2xl bg-surface border border-subtle hover:border-komdigi-cerulean/40 transition cursor-pointer">
-                                <div class="flex items-center justify-between mb-1.5">
-                                    <span class="text-sm font-semibold text-foreground">{{ $r['periode'] }}</span>
-                                    <span class="text-lg font-black {{ $r['warna'] }}">{{ $r['skor'] }}</span>
-                                </div>
-                                <div class="flex items-center justify-between text-[11px] text-muted mb-2">
-                                    <span>{{ $r['rentang'] }}</span>
-                                    <span class="{{ $r['grade_color'] }} font-medium">{{ $r['grade'] }}</span>
-                                </div>
-                                <p class="text-xs text-muted line-clamp-2">{{ $r['komentar'] }}</p>
-                            </div>
-                        @empty
-                            <p class="text-sm text-muted">Belum ada riwayat penilaian.</p>
-                        @endforelse
-                    </div>
+                    @else
+                        <div class="mt-5 flex flex-wrap items-center justify-end gap-3">
+                            <button type="button" data-action="reset-penilaian" class="px-5 py-2.5 text-sm font-semibold text-foreground bg-surface border border-subtle rounded-xl hover:bg-elevated transition cursor-pointer">
+                                Reset
+                            </button>
+                            <button type="submit" class="ui-button inline-flex items-center gap-2 px-5 py-2.5 text-sm">
+                                <i data-lucide="check" class="w-4 h-4" aria-hidden="true"></i>
+                                Simpan Nilai Akhir
+                            </button>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>

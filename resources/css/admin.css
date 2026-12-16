@@ -1,7 +1,5 @@
 @import "./dashboard.css";
 
-.row-alert { background: color-mix(in srgb, var(--ui-danger) 7%, transparent); border-left: 3px solid var(--ui-danger); }
-.row-warning { background: color-mix(in srgb, var(--ui-warning) 7%, transparent); border-left: 3px solid var(--ui-warning); }
 .tab-btn, .nav-tab, .set-tab { white-space: nowrap; transition: background-color .2s, color .2s; cursor: pointer; }
 .tab-btn.active, .nav-tab.active, .set-tab.active { background: color-mix(in srgb, var(--ui-primary) 12%, transparent); color: var(--ui-primary); border-color: color-mix(in srgb, var(--ui-primary) 40%, transparent); font-weight: 600; }
 .tabs-scroll { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; scrollbar-width: thin; }

@@ -63,7 +63,7 @@ class LaporanHarianTest extends TestCase
         $this->post('/absen', ['jenis' => 'masuk'])->assertNotFound();
     }
 
-    public function test_laporan_harian_tidak_muncul_di_daftar_review_pembimbing(): void
+    public function test_detail_pembimbing_hanya_menampilkan_laporan_harian(): void
     {
         $pembimbing = User::factory()->create(['nama_lengkap' => 'Pak Pembimbing', 'role' => User::ROLE_PEMBIMBING]);
         DataDiri::create([
@@ -94,8 +94,12 @@ class LaporanHarianTest extends TestCase
         $this->actingAs($pembimbing);
         $this->get(route('pembimbing.detailpeserta', $peserta))
             ->assertOk()
-            ->assertSee('Laporan Mingguan')
-            ->assertDontSee('Laporan Harian — 17 November 2026');
+            ->assertSee('Laporan Harian — 17 November 2026')
+            ->assertSee('Aktivitas harian yang tidak perlu direview.')
+            ->assertDontSee('Laporan Mingguan')
+            ->assertDontSee('Pengajuan Izin')
+            ->assertDontSee('Setujui')
+            ->assertDontSee('Perlu Revisi');
     }
 
     private function peserta(string $nama): User

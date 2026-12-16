@@ -7,14 +7,13 @@
             ['Riwayat kehadiran', 'peserta.riwayat', 'history'],
             ['Laporan harian', 'peserta.laporan-harian', 'book-open'],
             ['Grafik perkembangan', 'peserta.grafik', 'chart-no-axes-combined'],
-            ['Penilaian & feedback', 'peserta.penilaian', 'star'],
+            ['Penilaian', 'peserta.penilaian', 'star'],
             ['Sertifikat', 'peserta.sertifikat', 'award'],
             ['Profil', 'peserta.profil', 'user-round'],
         ],
         'pembimbing' => array_values(array_filter([
             ['Beranda', 'pembimbing.dashboard', 'layout-dashboard'],
             ['Daftar peserta', 'pembimbing.peserta', 'users-round', 'pembimbing.detailpeserta'],
-            $isPembimbing ? ['Logbook peserta', 'pembimbing.logbook', 'book-open'] : null,
             $isPembimbing ? ['Rekap absensi', 'pembimbing.absensi', 'calendar-check'] : null,
             // Menu penilaian hanya tampil untuk penguji; pembimbing tidak menilal.
             $isPenguji ? ['Penilaian peserta', 'pembimbing.penilaianpeserta', 'star'] : null,
@@ -25,7 +24,6 @@
             ['Dashboard', 'admin.dashboard', 'layout-dashboard'],
             ['Manajemen peserta', 'admin.manajemen-peserta', 'users-round'],
             ['Manajemen penilai', 'admin.manajemen-penilai', 'user-round-check'],
-            ['Monitoring kinerja', 'admin.monitoring', 'chart-no-axes-combined'],
             ['Laporan & penilaian', 'admin.kelola-penilaian', 'clipboard-check'],
             ['CMS konten', 'admin.cms', 'panels-top-left'],
             ['Fitur pendukung', 'admin.feature-pendukung', 'settings-2'],
@@ -46,9 +44,9 @@
         'admin' => ['label' => 'Administrator', 'icon' => 'shield-check'],
     ][$role];
     $help = [
-        'peserta' => ['title' => 'Butuh bantuan?', 'copy' => 'Pelajari alur absensi dan logbook agar progres magangmu tetap rapi.', 'label' => 'Buka panduan', 'route' => 'peserta.riwayat', 'icon' => 'circle-help'],
-        'pembimbing' => ['title' => 'Ruang bimbingan', 'copy' => 'Pantau data logbook dan beri umpan balik yang membangun setiap minggu.', 'label' => 'Lihat logbook', 'route' => 'pembimbing.logbook', 'icon' => 'book-open'],
-        'admin' => ['title' => 'Pusat kendali', 'copy' => 'Pantau performa program dan tindak lanjuti peserta yang perlu perhatian.', 'label' => 'Monitoring', 'route' => 'admin.monitoring', 'icon' => 'chart-no-axes-combined'],
+        'peserta' => ['title' => 'Butuh bantuan?', 'copy' => 'Pelajari alur absensi dan laporan harian agar progres magangmu tetap rapi.', 'label' => 'Buka panduan', 'route' => 'peserta.riwayat', 'icon' => 'circle-help'],
+        'pembimbing' => ['title' => 'Ruang bimbingan', 'copy' => 'Pantau absensi dan laporan harian peserta, lalu beri umpan balik yang membangun.', 'label' => 'Rekap absensi', 'route' => 'pembimbing.absensi', 'icon' => 'calendar-check'],
+        'admin' => ['title' => 'Pusat kendali', 'copy' => 'Kelola akun, konten, dan pengaturan sistem dari satu tempat.', 'label' => 'Fitur pendukung', 'route' => 'admin.feature-pendukung', 'icon' => 'settings-2'],
     ][$role];
 @endphp
 @if (($variant ?? 'sidebar') === 'bottom')

@@ -33,13 +33,13 @@ class PengujiBidangTest extends TestCase
 
     public function test_penguji_ditautkan_otomatis_dari_bidang_peserta(): void
     {
-        $aplikasi = $this->penguji('Kabid Aplikasi', 'Bidang Pengembangan Aplikasi');
-        $data = $this->penguji('Kabid Data', 'Bidang Data & Analitik');
+        $aplikasi = $this->penguji('Kabid Aplikasi', 'Bidang Aplikasi Informatika');
+        $data = $this->penguji('Kabid Data', 'Bidang Statistik Sektoral');
 
         $this->actingAs($this->admin);
-        $this->post(route('admin.peserta.store'), $this->payload(['email' => 'a@t.test', 'bidang' => 'Pengembangan Aplikasi']))
+        $this->post(route('admin.peserta.store'), $this->payload(['email' => 'a@t.test', 'bidang' => 'Aplikasi Informatika']))
             ->assertSessionHasNoErrors();
-        $this->post(route('admin.peserta.store'), $this->payload(['email' => 'b@t.test', 'nim' => '219900002', 'bidang' => 'Data & Analitik']))
+        $this->post(route('admin.peserta.store'), $this->payload(['email' => 'b@t.test', 'nim' => '219900002', 'bidang' => 'Statistik Sektoral']))
             ->assertSessionHasNoErrors();
 
         $this->assertSame($aplikasi->id, (int) DataMagang::where('nis_nim', '219900001')->firstOrFail()->penguji_id);
@@ -48,12 +48,12 @@ class PengujiBidangTest extends TestCase
 
     public function test_penguji_nonaktif_tidak_ditautkan(): void
     {
-        $this->penguji('Kabid Cuti', 'Bidang Infrastruktur Jaringan', 'nonaktif');
+        $this->penguji('Kabid Cuti', 'Bidang Persandian dan Keamanan', 'nonaktif');
 
         $this->actingAs($this->admin);
         $this->post(route('admin.peserta.store'), $this->payload([
             'email' => 'c@t.test',
-            'bidang' => 'Infrastruktur Jaringan',
+            'bidang' => 'Persandian dan Keamanan',
         ]))->assertSessionHasNoErrors();
 
         $this->assertNull(DataMagang::where('nis_nim', '219900001')->firstOrFail()->penguji_id);
@@ -61,11 +61,11 @@ class PengujiBidangTest extends TestCase
 
     public function test_bidang_berubah_penguji_ikut_berubah(): void
     {
-        $aplikasi = $this->penguji('Kabid Aplikasi', 'Bidang Pengembangan Aplikasi');
-        $data = $this->penguji('Kabid Data', 'Bidang Data & Analitik');
+        $aplikasi = $this->penguji('Kabid Aplikasi', 'Bidang Aplikasi Informatika');
+        $data = $this->penguji('Kabid Data', 'Bidang Statistik Sektoral');
 
         $this->actingAs($this->admin);
-        $this->post(route('admin.peserta.store'), $this->payload(['email' => 'd@t.test', 'bidang' => 'Pengembangan Aplikasi']))
+        $this->post(route('admin.peserta.store'), $this->payload(['email' => 'd@t.test', 'bidang' => 'Aplikasi Informatika']))
             ->assertSessionHasNoErrors();
 
         $magang = DataMagang::where('nis_nim', '219900001')->firstOrFail();
@@ -74,7 +74,7 @@ class PengujiBidangTest extends TestCase
         $this->post(route('admin.peserta.store'), $this->payload([
             'id' => $magang->id_kode,
             'email' => 'd@t.test',
-            'bidang' => 'Data & Analitik',
+            'bidang' => 'Statistik Sektoral',
         ]))->assertSessionHasNoErrors();
 
         $this->assertSame($data->id, (int) $magang->fresh()->penguji_id);
@@ -87,7 +87,7 @@ class PengujiBidangTest extends TestCase
         $this->actingAs($this->admin);
         $this->post(route('admin.peserta.store'), $this->payload([
             'email' => 'e@t.test',
-            'bidang' => 'Humas dan Protokol',
+            'bidang' => 'Informasi dan Komunikasi Publik',
         ]))->assertSessionHasNoErrors();
 
         $magang = DataMagang::where('nis_nim', '219900001')->firstOrFail();
@@ -98,11 +98,24 @@ class PengujiBidangTest extends TestCase
         $this->post(route('admin.peserta.store'), $this->payload([
             'id' => $magang->id_kode,
             'email' => 'e@t.test',
-            'bidang' => 'Humas dan Protokol',
+            'bidang' => 'Informasi dan Komunikasi Publik',
             'nama' => 'Nama Diedit',
         ]))->assertSessionHasNoErrors();
 
         $this->assertSame($manual->id, (int) $magang->fresh()->penguji_id);
+    }
+
+    public function test_bidang_di_luar_empat_bidang_resmi_ditolak(): void
+    {
+        $this->actingAs($this->admin);
+
+        // Nama lama pra-standarisasi tidak lagi diterima form peserta.
+        $this->post(route('admin.peserta.store'), $this->payload([
+            'email' => 'x@t.test',
+            'bidang' => 'Pengembangan Aplikasi',
+        ]))->assertSessionHasErrors('bidang');
+
+        $this->assertDatabaseCount('data_magang', 0);
     }
 
     private function penguji(string $nama, string $unit, string $status = 'aktif'): User
@@ -136,7 +149,7 @@ class PengujiBidangTest extends TestCase
             'institusi' => 'USU',
             'prodi' => 'Informatika',
             'penempatan' => 'Dinas Kominfo Provinsi Sumut',
-            'bidang' => 'Pengembangan Aplikasi',
+            'bidang' => 'Aplikasi Informatika',
             'mulai' => '2026-10-01',
             'selesai' => '2026-12-19',
         ], $extra);

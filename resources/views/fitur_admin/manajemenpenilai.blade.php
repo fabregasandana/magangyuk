@@ -82,7 +82,6 @@
                             <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">Pembimbing</th>
                             <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">NIP / Unit</th>
                             <th class="text-center px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">Peserta</th>
-                            <th class="text-center px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">Rata-rata Skor</th>
                             <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">Status</th>
                             <th class="text-right px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">Aksi</th>
                         </tr>
@@ -140,7 +139,6 @@
                             <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">Penguji</th>
                             <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">NIP / Unit</th>
                             <th class="text-center px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">Peserta Ujian</th>
-                            <th class="text-center px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">Rata-rata Nilai Akhir</th>
                             <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">Status</th>
                             <th class="text-right px-4 py-3.5 text-[11px] font-bold text-muted uppercase tracking-wider">Aksi</th>
                         </tr>
@@ -176,7 +174,7 @@
                         <div class="sm:col-span-2">
                             <label class="block text-xs font-semibold text-muted mb-1.5" for="penilaiRole">Peran Penilai</label>
                             <select id="penilaiRole" name="role" class="form-input" required>
-                                <option value="pembimbing" @selected(old('role', 'pembimbing') === 'pembimbing')>Pembimbing — membimbing &amp; approve logbook</option>
+                                <option value="pembimbing" @selected(old('role', 'pembimbing') === 'pembimbing')>Pembimbing — membimbing &amp; memantau aktivitas peserta</option>
                                 <option value="penguji" @selected(old('role') === 'penguji')>Penguji — memberi nilai akhir magang</option>
                             </select>
                         </div>

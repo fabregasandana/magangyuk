@@ -25,19 +25,6 @@
         <td class="px-4 py-3.5 text-center">
             <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg {{ $p['jumlah_peserta'] > 0 ? 'bg-komdigi-blue/20 text-komdigi-cerulean' : 'bg-elevated text-muted' }} text-sm font-bold">{{ $p['jumlah_peserta'] }}</span>
         </td>
-        <td class="px-4 py-3.5 text-center">
-            @if ($p['jumlah_peserta'] > 0)
-                <div class="flex items-center justify-center gap-1.5">
-                    <span class="text-amber-400 font-bold">{{ $p['skor'] }}</span>
-                    <div class="w-16 h-1.5 bg-elevated rounded-full overflow-hidden">
-                        <div class="h-full bg-gradient-to-r from-amber-500 to-amber-400 rounded-full"
-                            style="width: {{ $p['skor_persen'] }}%"></div>
-                    </div>
-                </div>
-            @else
-                <span class="text-muted text-sm">—</span>
-            @endif
-        </td>
         <td class="px-4 py-3.5">
             <span class="inline-flex items-center gap-1 px-2.5 py-1 {{ $badge['class'] }} text-[11px] font-bold rounded-full border">
                 @if ($badge['dot'])
@@ -69,6 +56,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="6" class="px-4 py-8 text-center text-sm text-muted">{{ $kosong }}</td>
+        <td colspan="5" class="px-4 py-8 text-center text-sm text-muted">{{ $kosong }}</td>
     </tr>
 @endforelse

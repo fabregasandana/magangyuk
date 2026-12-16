@@ -16,6 +16,8 @@
         $penilaiUnik = array_values(array_unique(array_column($penilaian, 'penilai')));
         // Daftar periode unik untuk filter (label periode dari data controller).
         $periodeUnik = array_values(array_unique(array_column($penilaian, 'periode_label')));
+        // Peta kode -> bobot kriteria aktif, untuk peringatan live di modal.
+        $petaBobot = collect($kriteria)->where('aktif', true)->pluck('bobot', 'id');
     @endphp
 
     <x-page-header eyebrow="Panel administrasi" title="Kelola Penilaian" description="Atur kriteria, bobot, dan pantau penilaian peserta" />
@@ -293,7 +295,9 @@
                         <div>
                             <label class="block text-xs font-semibold text-muted mb-1.5" for="kriteriaBobot">Bobot (%)</label>
                             <input type="number" id="kriteriaBobot" name="bobot" class="form-input" min="1" max="100"
-                                placeholder="25" value="{{ old('bobot') }}" required>
+                                placeholder="25" value="{{ old('bobot') }}" required
+                                data-bobot-peringatan="bobotPeringatan"
+                                data-bobot-peta='@json($petaBobot)'>
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-muted mb-1.5" for="kriteriaUrutan">Urutan</label>
@@ -301,6 +305,7 @@
                                 placeholder="Otomatis" value="{{ old('urutan') }}">
                         </div>
                     </div>
+                    <p id="bobotPeringatan" class="hidden text-xs font-semibold text-amber-400" role="alert"></p>
                     <div>
                         <label class="block text-xs font-semibold text-muted mb-1.5" for="kriteriaAuto">Sumber Nilai</label>
                         <select id="kriteriaAuto" name="auto_absensi" class="form-input">

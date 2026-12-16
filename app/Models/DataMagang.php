@@ -17,6 +17,25 @@ class DataMagang extends Model
 {
     public const STATUSES = ['aktif', 'nonaktif', 'selesai', 'menunggu'];
 
+    /**
+     * Empat bidang resmi Dinas Kominfo yang menjadi penempatan peserta;
+     * unit kerja pembimbing/penguji memakai prefiks "Bidang <nama>".
+     */
+    public const BIDANG = [
+        'Informasi dan Komunikasi Publik',
+        'Aplikasi Informatika',
+        'Statistik Sektoral',
+        'Persandian dan Keamanan',
+    ];
+
+    /** Unit kerja penilai (pembimbing/penguji): prefiks "Bidang" + nama bidang. */
+    public const UNIT_KERJA = [
+        'Bidang Informasi dan Komunikasi Publik',
+        'Bidang Aplikasi Informatika',
+        'Bidang Statistik Sektoral',
+        'Bidang Persandian dan Keamanan',
+    ];
+
     protected function casts(): array
     {
         return [

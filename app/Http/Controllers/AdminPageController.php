@@ -8,10 +8,7 @@ use App\Models\CmsKonten;
 use App\Models\DataDiri;
 use App\Models\DataMagang;
 use App\Models\Institusi;
-use App\Models\Izin;
 use App\Models\KriteriaPenilaian;
-use App\Models\Laporan;
-use App\Models\Logbook;
 use App\Models\Pengaturan;
 use App\Models\Penilaian;
 use App\Models\PenilaianDetail;
@@ -162,17 +159,6 @@ class AdminPageController extends Controller
         'absen' => 'CREATE',
         'absen_masuk' => 'CREATE',
         'absen_pulang' => 'UPDATE',
-        'izin' => 'CREATE',
-        'approve' => 'APPROVE',
-        'approve_izin' => 'APPROVE',
-        'approve_logbook' => 'APPROVE',
-        'approve_laporan' => 'APPROVE',
-        'reject' => 'REJECT',
-        'tolak_izin' => 'REJECT',
-        'tolak_logbook' => 'REJECT',
-        'tolak_laporan' => 'REJECT',
-        'logbook' => 'CREATE',
-        'laporan' => 'CREATE',
         'sertifikat' => 'SYSTEM',
         'seed' => 'SYSTEM',
     ];
@@ -190,36 +176,15 @@ class AdminPageController extends Controller
         'SYSTEM' => 'bg-slate-500/15 text-slate-400',
     ];
 
-    /** kelas baris tabel monitoring (statis, sesuai admin.css). */
-    private const KELAS_BARIS = [
-        'baik' => '',
-        'perhatian' => 'row-warning',
-        'bermasalah' => 'row-alert',
-    ];
-
-    private const KELAS_STATUS_KINERJA = [
-        'baik' => 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30',
-        'perhatian' => 'bg-amber-500/20 text-amber-400 border border-amber-500/30',
-        'bermasalah' => 'bg-rose-500/20 text-rose-400 border border-rose-500/30',
-    ];
-
-    /** warna kartu "perlu perhatian" di dashboard. */
-    private const WARNA_LOW = [
-        'from-amber-500 to-orange-400',
-        'from-orange-500 to-red-400',
-        'from-rose-500 to-pink-400',
-        'from-violet-500 to-purple-400',
-    ];
-
     /** Matriks permission default (grup => daftar item). */
     private const PERMISSION_DEFAULT = [
         ['grup' => 'Dashboard', 'items' => [
             ['label' => 'Lihat Dashboard Admin', 'admin' => true, 'pembimbing' => false, 'penguji' => false, 'peserta' => false],
             ['label' => 'Lihat Dashboard Pembimbing', 'admin' => true, 'pembimbing' => true, 'penguji' => true, 'peserta' => false],
         ]],
-        ['grup' => 'Logbook', 'items' => [
-            ['label' => 'Isi logbook sendiri', 'admin' => false, 'pembimbing' => false, 'penguji' => false, 'peserta' => true],
-            ['label' => 'Approve / Reject logbook', 'admin' => true, 'pembimbing' => true, 'penguji' => false, 'peserta' => false],
+        ['grup' => 'Aktivitas peserta', 'items' => [
+            ['label' => 'Lihat rekap absensi (sinkron dari aplikasi absensi)', 'admin' => true, 'pembimbing' => true, 'penguji' => true, 'peserta' => true],
+            ['label' => 'Lihat laporan harian (sinkron dari aplikasi laporan)', 'admin' => false, 'pembimbing' => true, 'penguji' => true, 'peserta' => true],
         ]],
         ['grup' => 'Penilaian', 'items' => [
             ['label' => 'Memberi penilaian akhir', 'admin' => true, 'pembimbing' => false, 'penguji' => true, 'peserta' => false],
@@ -239,7 +204,7 @@ class AdminPageController extends Controller
         ],
         'pembimbing' => [
             'nama' => 'Pembimbing', 'initial' => 'P', 'gradient' => 'from-komdigi-blue to-komdigi-cerulean',
-            'deskripsi' => 'Membimbing dan menyetujui logbook peserta',
+            'deskripsi' => 'Membimbing peserta dan memantau absensi serta laporan harian',
         ],
         'penguji' => [
             'nama' => 'Penguji', 'initial' => 'U', 'gradient' => 'from-violet-500 to-purple-400',
@@ -247,15 +212,8 @@ class AdminPageController extends Controller
         ],
         'peserta' => [
             'nama' => 'Peserta', 'initial' => 'S', 'gradient' => 'from-emerald-500 to-teal-400',
-            'deskripsi' => 'Absensi, isi logbook, lihat penilaian',
+            'deskripsi' => 'Absensi & laporan harian (sinkron otomatis), lihat penilaian',
         ],
-    ];
-
-    private const NOTIF_KEY = [
-        'notif_logbook' => ['label' => 'Logbook Pending', 'deskripsi' => 'Pengingat jika logbook menunggu > 3 hari'],
-        'notif_penilaian' => ['label' => 'Penilaian Baru', 'deskripsi' => 'Notifikasi saat penguji memberi nilai akhir'],
-        'notif_izin' => ['label' => 'Pengajuan Izin', 'deskripsi' => 'Notifikasi pengajuan izin / sakit peserta'],
-        'notif_ringkasan' => ['label' => 'Email Ringkasan Mingguan', 'deskripsi' => 'Dikirim setiap Senin pagi'],
     ];
 
     private const KEAMANAN_KEY = [
@@ -266,15 +224,10 @@ class AdminPageController extends Controller
     /** Label session_timeout (view) => menit (database). */
     private const TIMEOUT = ['30 menit' => 30, '1 jam' => 60, '2 jam' => 120];
 
-    private const JENIS_INSTITUSI = ['Universitas', 'Institut', 'Politeknik', 'Sekolah Tinggi', 'Akademi', 'SMK'];
-
     private const PASSWORD_AWAL = 'magangyuk123';
 
     /** Cache rekap peserta per-request agar halaman tidak query berulang. */
     private ?array $rekapCache = null;
-
-    /** @var array{0: array, 1: array}|null hasil periodeMaster() per request */
-    private ?array $periodeMasterCache = null;
 
     /** Cache periode aktif per-request (periodeAktif() dipanggil berkali-kali). */
     private ?Periode $periodeCache = null;
@@ -287,29 +240,38 @@ class AdminPageController extends Controller
 
     public function dashboard()
     {
-        $rekap = $this->rekapPeserta();
-        $aktif = array_values(array_filter($rekap, fn (array $r) => $r['status'] === 'aktif'));
-        $totalAktif = count($aktif);
-        $logbookPending = Logbook::menunggu()->count();
-        $periode = $this->periodeAktif();
+        $perRole = User::selectRaw('role, COUNT(*) as total')->groupBy('role')->pluck('total', 'role');
+
+        $masuk = ActivityLog::where('aksi', 'login')
+            ->where('created_at', '>=', now()->subDays(13)->startOfDay())
+            ->get(['created_at'])
+            ->groupBy(fn (ActivityLog $l) => $l->created_at?->toDateString() ?? '');
+
+        $labelsLogin = [];
+        $dataLogin = [];
+        for ($d = 13; $d >= 0; $d--) {
+            $hari = now()->subDays($d);
+            $labelsLogin[] = $hari->translatedFormat('j/n');
+            $dataLogin[] = $masuk->get($hari->toDateString(), collect())->count();
+        }
+
+        $ringkasRole = [];
+        foreach (self::ROLE_DEFAULT as $slug => $r) {
+            $ringkasRole[] = $r['nama'].' '.(int) ($perRole[$slug] ?? 0);
+        }
 
         return view('dashboard/admin', [
             'stats' => [
-                'total_peserta_aktif' => $totalAktif,
-                'rata_kehadiran' => $totalAktif > 0
-                    ? number_format(array_sum(array_column($aktif, 'hadir')) / $totalAktif, 1)
-                    : '0.0',
-                'rata_skor' => Kinerja::rataSkor(array_column($aktif, 'skor')),
-                'logbook_pending' => $logbookPending,
+                'total_user' => (int) $perRole->sum(),
+                'log_total' => ActivityLog::count(),
+                'login_hari_ini' => $dataLogin[count($dataLogin) - 1],
+                'konten_aktif' => CmsKonten::aktif()->count(),
             ],
-            'lowPerformers' => $this->lowPerformers($rekap),
-            'notifications' => $this->notifikasiSistem($rekap, $logbookPending, $periode),
-            'recentLogbook' => $this->aktivitasLogbook(),
-            'recentPenilaian' => $this->aktivitasPenilaian(),
-            'recentPendaftaran' => $this->aktivitasPendaftaran(),
-            'trendChart' => $this->trendChartConfig($periode),
-            'institusiChart' => $this->institusiChartConfig($rekap),
-            'periodeProgress' => $periode?->progress ?? 0,
+            'ringkasRole' => implode(' · ', $ringkasRole),
+            'loginTrend' => $this->loginTrendConfig($labelsLogin, $dataLogin),
+            'roleChart' => $this->roleChartConfig($perRole),
+            'aktivitasSistem' => $this->barisLog(ActivityLog::with('user')->terbaru()->limit(10)->get()),
+            'infoSistem' => $this->infoSistem(),
         ]);
     }
 
@@ -328,7 +290,6 @@ class AdminPageController extends Controller
             'institusiOptions' => $this->opsiInstitusi(),
             'pembimbingOptions' => $this->opsiPembimbing(),
             'bidangOptions' => $this->opsiBidang(),
-            'periodeOptions' => $this->periodeMaster()[0],
             'pagination' => $this->paginationMeta(count($rekap), count($rekap)),
             'periodeProgress' => $this->periodeAktif()?->progress ?? 0,
         ]);
@@ -337,7 +298,7 @@ class AdminPageController extends Controller
     /**
      * Manajemen Penilai: satu halaman dua tab (Pembimbing & Penguji).
      * Penguji adalah role yang memberikan penilaian akhir; pembimbing
-     * tetap membimbing (logbook/izin/laporan).
+     * tetap membimbing (absensi/laporan harian).
      */
     public function manajemenPenilai()
     {
@@ -479,88 +440,6 @@ class AdminPageController extends Controller
         return $this->manajemenPenilai();
     }
 
-    public function monitoring()
-    {
-        $rekap = $this->rekapPeserta();
-
-        // Komposisi nilai akhir per kriteria (penilaian kini satu kali, jenis "akhir")
-        // untuk sparkline modal detail.
-        $akhir = Penilaian::whereIn('peserta_id', array_column($rekap, 'uid'))
-            ->where('jenis', 'akhir')
-            ->with('detail.kriteria')
-            ->orderBy('tanggal')
-            ->orderBy('id')
-            ->get()
-            ->keyBy('peserta_id');
-
-        $kinerja = [];
-        foreach ($rekap as $r) {
-            $kelas = Kinerja::kelasKinerja((float) $r['skor'], (int) $r['hadir']);
-            $bars = [];
-            $detail = $akhir[$r['uid']]?->detail ?? collect();
-            foreach ($detail as $d) {
-                $bars[] = [
-                    'label' => $d->kriteria?->kode ?: '-',
-                    'nilai' => (int) round((float) $d->nilai * 20),
-                ];
-            }
-            if ($bars === []) {
-                $bars[] = ['label' => '—', 'nilai' => (int) round($r['skor'])];
-            }
-
-            $kinerja[] = [
-                'id' => $r['id'],
-                'uid' => $r['uid'],
-                'nama' => $r['nama'],
-                'skor' => (int) round($r['skor']),
-                'pembimbing' => $this->namaPendek($r['pembimbing']),
-                'pembimbing_full' => $r['pembimbing'],
-                'hadir' => (int) $r['hadir'],
-                'penilaian' => $r['penilaian'],
-                'kinerja' => $kelas,
-                'kinerja_label' => Kinerja::labelKinerja($kelas),
-                'status' => $r['status'],
-                'periode' => $r['periode'],
-                'periode_key' => $r['periode_key'],
-                'initial' => $r['initial'],
-                'gradient' => $r['gradient'],
-                'row_class' => self::KELAS_BARIS[$kelas] ?? '',
-                'status_class' => self::KELAS_STATUS_KINERJA[$kelas] ?? self::KELAS_STATUS_KINERJA['baik'],
-                'hadir_hari' => $r['hadir_hari'],
-                'terlambat' => $r['terlambat'],
-                'alpha' => $r['alpha'],
-                'laporan' => $r['laporan'],
-                'kriteria_bars' => $bars,
-                'penilaian_label' => match ($kelas) {
-                    'baik' => 'Performa Baik',
-                    'perhatian' => 'Performa Cukup',
-                    default => 'Perlu Tindakan',
-                },
-            ];
-        }
-
-        // Urutkan: bermasalah lebih dulu agar yang perlu tindakan tampil di atas.
-        usort($kinerja, function (array $a, array $b) {
-            $urutan = ['bermasalah' => 0, 'perhatian' => 1, 'baik' => 2];
-
-            return [$urutan[$a['kinerja']] ?? 3, -$a['skor']] <=> [$urutan[$b['kinerja']] ?? 3, -$b['skor']];
-        });
-
-        return view('fitur_admin/monitoringkinerja', [
-            'kinerjaStats' => [
-                'total' => count($kinerja),
-                'baik' => count(array_filter($kinerja, fn (array $k) => $k['kinerja'] === 'baik')),
-                'perhatian' => count(array_filter($kinerja, fn (array $k) => $k['kinerja'] === 'perhatian')),
-                'bermasalah' => count(array_filter($kinerja, fn (array $k) => $k['kinerja'] === 'bermasalah')),
-                'rata_skor' => Kinerja::rataSkor(array_column($kinerja, 'skor')),
-            ],
-            'kinerja' => $kinerja,
-            'periodeOptions' => $this->opsiPeriode(),
-            'pagination' => $this->paginationMeta(count($kinerja), count($kinerja)),
-            'periodeProgress' => $this->periodeAktif()?->progress ?? 0,
-        ]);
-    }
-
     public function kelolaPenilaian()
     {
         $kriteriaModel = KriteriaPenilaian::terurut()->get();
@@ -698,93 +577,20 @@ class AdminPageController extends Controller
 
     public function featurePendukung()
     {
-        $periode = Periode::withCount('dataMagang')->orderByDesc('tanggal_mulai')->get();
-        $jumlahPeserta = DataMagang::count();
-        $aktif = $this->periodeAktif();
-
-        $barisPeriode = [];
-        foreach ($periode as $p) {
-            $barisPeriode[] = [
-                'id' => (string) $p->id,
-                'kode' => $p->kode,
-                'nama' => $p->nama,
-                'mulai' => $p->tanggal_mulai?->translatedFormat('j M Y') ?? '-',
-                'selesai' => $p->tanggal_selesai?->translatedFormat('j M Y') ?? '-',
-                'peserta' => $p->data_magang_count,
-                'status' => $p->status === 'aktif' ? 'Aktif' : 'Selesai',
-                'progress' => $p->progress,
-                'maks_peserta' => (int) $p->maks_peserta,
-                'form' => [
-                    'id' => (string) $p->id,
-                    'nama' => $p->nama,
-                    'tanggal_mulai' => $p->tanggal_mulai?->format('Y-m-d') ?? '',
-                    'tanggal_selesai' => $p->tanggal_selesai?->format('Y-m-d') ?? '',
-                    'maks_peserta' => (string) (int) $p->maks_peserta,
-                ],
-            ];
-        }
-
-        $barisInstitusi = [];
-        foreach (Institusi::withCount('dataMagang')->orderBy('nama')->get() as $i => $ins) {
-            $barisInstitusi[] = [
-                'id' => (string) $ins->id,
-                'kode' => $ins->kode,
-                'nama' => $ins->nama,
-                'singkat' => $ins->singkat ?: Str::upper(Str::substr($ins->nama, 0, 4)),
-                'jenis' => $ins->jenis ?: '-',
-                'kota' => $ins->kota ?: '-',
-                'peserta' => $ins->data_magang_count,
-                'status' => $ins->status,
-                'gradient' => $this->gradientUntuk($i, $ins->status),
-                'form' => [
-                    'id' => (string) $ins->id,
-                    'nama' => $ins->nama,
-                    'singkat' => $ins->singkat ?? '',
-                    'jenis_institusi' => $ins->jenis ?? '',
-                    'kota' => $ins->kota ?? '',
-                    'status' => $ins->status,
-                ],
-            ];
-        }
-
         $totalLog = ActivityLog::count();
-        $logs = [];
-        foreach (ActivityLog::with('user')->terbaru()->limit(25)->get() as $log) {
-            $label = self::LABEL_AKSI[$log->aksi] ?? 'SYSTEM';
-            $logs[] = [
-                'waktu' => $log->waktu,
-                'user' => $log->user_nama,
-                'role' => ucfirst($log->role ?: 'sistem'),
-                'aksi' => $label,
-                'aksi_class' => self::KELAS_AKSI[$label] ?? self::KELAS_AKSI['SYSTEM'],
-                'deskripsi' => $log->deskripsi ?: '-',
-                'ip' => $log->ip ?: '-',
-            ];
-        }
+        $logs = $this->barisLog(ActivityLog::with('user')->terbaru()->limit(25)->get());
 
         return view('fitur_admin/featurependukung', [
             'sectionTitles' => [
-                'periode' => 'Manajemen Periode Magang',
-                'institusi' => 'Manajemen Institusi / Kampus',
                 'log' => 'Log Aktivitas Sistem',
                 'role' => 'Role & Permission',
                 'pengaturan' => 'Pengaturan Sistem',
             ],
-            'periodeStats' => [
-                'total' => $periode->count(),
-                'aktif' => $periode->where('status', 'aktif')->count(),
-                'peserta' => $jumlahPeserta,
-                'progress' => ($aktif?->progress ?? 0).'%',
-            ],
-            'periode' => $barisPeriode,
-            'institusi' => $barisInstitusi,
-            'jenisInstitusiOptions' => self::JENIS_INSTITUSI,
             'logs' => $logs,
             'logMeta' => ['ditampilkan' => count($logs), 'total' => $totalLog],
             'roles' => $this->daftarRole(),
             'permissionMatrix' => $this->matriksPermission(),
             'pengaturan' => $this->dataPengaturan(),
-            'periodeProgress' => $aktif?->progress ?? 0,
         ]);
     }
 
@@ -824,7 +630,7 @@ class AdminPageController extends Controller
             'prodi' => ['required', 'string', 'max:120'],
             'pembimbing' => ['nullable', 'string', 'max:30'],
             'penempatan' => ['required', 'string', 'max:255'],
-            'bidang' => ['required', 'string', 'max:120'],
+            'bidang' => ['required', 'string', Rule::in(DataMagang::BIDANG)],
             'password' => ['nullable', 'string', 'min:6', 'max:60'],
             'mulai' => ['required', 'date'],
             'selesai' => ['required', 'date', 'after:mulai'],
@@ -1092,7 +898,7 @@ class AdminPageController extends Controller
                 'nullable', 'string', 'max:20',
                 Rule::unique('data_diri', 'no_hp')->ignore($user?->dataDiri?->id),
             ],
-            'unit' => ['required', 'string', 'max:120'],
+            'unit' => ['required', 'string', Rule::in(DataMagang::UNIT_KERJA)],
             'jabatan' => ['nullable', 'string', 'max:120'],
             'status' => ['required', 'in:aktif,nonaktif'],
         ], [], ['nip' => 'NIP', 'hp' => 'No. HP']);
@@ -1289,26 +1095,6 @@ class AdminPageController extends Controller
     /* AKSI: MONITORING & PENILAIAN */
     /* ================================================================== */
 
-    public function exportLaporan(): StreamedResponse
-    {
-        ActivityLog::catat('export_laporan', 'Mengunduh rekap monitoring kinerja (CSV)');
-
-        $kinerja = [];
-        foreach ($this->rekapPeserta() as $r) {
-            $kelas = Kinerja::kelasKinerja((float) $r['skor'], (int) $r['hadir']);
-            $kinerja[] = [
-                $r['id'], $r['nama'], $r['pembimbing'], $r['institusi'], $r['periode'],
-                (string) round($r['skor']), $r['hadir'].'%', $r['penilaian'],
-                Kinerja::labelKinerja($kelas), ucfirst($r['status']),
-                (string) $r['hadir_hari'], (string) $r['terlambat'], (string) $r['alpha'], $r['laporan'],
-            ];
-        }
-
-        array_unshift($kinerja, ['ID', 'Nama', 'Pembimbing', 'Institusi', 'Periode', 'Skor', 'Kehadiran', 'Nilai', 'Kategori Kinerja', 'Status', 'Hadir (hari)', 'Terlambat', 'Alpha', 'Laporan']);
-
-        return $this->unduhCsv('monitoring-kinerja-'.now()->format('Ymd-His').'.csv', $kinerja);
-    }
-
     /**
      * Simpan kriteria penilaian (buat baru bila id kosong).
      * Bila total bobot ≠ 100, seluruh bobot dinormalisasi otomatis.
@@ -1328,8 +1114,9 @@ class AdminPageController extends Controller
         ], [], ['id' => 'Kode kriteria']);
 
         $baru = $kriteria === null;
+        $totalSebelumNormalisasi = 0;
 
-        DB::transaction(function () use (&$kriteria, $data, $baru) {
+        DB::transaction(function () use (&$kriteria, $data, $baru, &$totalSebelumNormalisasi) {
             $autoAbsensi = filter_var($data['auto_absensi'] ?? false, FILTER_VALIDATE_BOOL);
             $atribut = [
                 'nama' => $data['nama'],
@@ -1352,6 +1139,8 @@ class AdminPageController extends Controller
                 $kriteria->update($atribut);
             }
 
+            $totalSebelumNormalisasi = (int) KriteriaPenilaian::where('aktif', true)->sum('bobot');
+
             $this->normalisasiBobot();
         });
 
@@ -1361,7 +1150,12 @@ class AdminPageController extends Controller
                 ."{$data['nama']} (bobot {$data['bobot']}%)",
         );
 
-        return back()->with('success', "Kriteria {$data['nama']} berhasil disimpan!");
+        $redirect = back()->with('success', "Kriteria {$data['nama']} berhasil disimpan!");
+        if ($totalSebelumNormalisasi > 100) {
+            $redirect = $redirect->with('warning', "Total bobot {$totalSebelumNormalisasi}% melebihi 100%. Bobot tiap kriteria otomatis disesuaikan agar kembali menjadi 100%.");
+        }
+
+        return $redirect;
     }
 
     /**
@@ -1617,23 +1411,6 @@ class AdminPageController extends Controller
         $jenis = (string) $request->input('jenis', 'umum');
 
         $rules = match ($jenis) {
-            'periode' => [
-                'id' => ['nullable', 'integer'],
-                'nama' => ['required', 'string', 'max:80'],
-                'tanggal_mulai' => ['required', 'date'],
-                'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
-                'maks_peserta' => ['nullable', 'integer', 'min:1', 'max:10000'],
-                'set_aktif' => ['nullable', 'in:1'],
-            ],
-            'periode_status' => ['id' => ['required', 'integer']],
-            'institusi' => [
-                'id' => ['nullable', 'integer'],
-                'nama' => ['required', 'string', 'max:255'],
-                'singkat' => ['required', 'string', 'max:30'],
-                'jenis_institusi' => ['required', 'string', 'max:50'],
-                'kota' => ['nullable', 'string', 'max:80'],
-                'status' => ['required', 'in:aktif,nonaktif'],
-            ],
             'role' => [
                 'id' => ['nullable', 'string', 'max:20'],
                 'nama' => ['required', 'string', 'max:100'],
@@ -1641,8 +1418,6 @@ class AdminPageController extends Controller
                 'deskripsi' => ['nullable', 'string', 'max:255'],
             ],
             'permission' => ['permission' => ['nullable', 'array']],
-            'bobot' => ['bobot' => ['required', 'array']],
-            'notif' => ['notif' => ['nullable', 'array']],
             'keamanan' => ['keamanan' => ['nullable', 'array'], 'session_timeout' => ['required', Rule::in(array_keys(self::TIMEOUT))]],
             default => [
                 'nama_sistem' => ['required', 'string', 'max:255'],
@@ -1654,7 +1429,6 @@ class AdminPageController extends Controller
         };
 
         $request->validate($rules, [], [
-            'jenis_institusi' => 'Jenis institusi',
             'min_skor' => 'Skor minimum',
             'min_kehadiran' => 'Kehadiran minimum',
             'maks_peserta_per_pembimbing' => 'Maks. peserta per pembimbing',
@@ -1662,13 +1436,8 @@ class AdminPageController extends Controller
         ]);
 
         $hasil = match ($jenis) {
-            'periode' => $this->simpanPeriode($request),
-            'periode_status' => $this->togglePeriode($request),
-            'institusi' => $this->simpanInstitusi($request),
             'role' => $this->simpanRole($request),
             'permission' => $this->simpanPermission($request),
-            'bobot' => $this->simpanBobot($request),
-            'notif' => $this->simpanNotif($request),
             'keamanan' => $this->simpanKeamanan($request),
             default => $this->simpanUmum($request),
         };
@@ -1687,36 +1456,8 @@ class AdminPageController extends Controller
 
         $jenis = $request->input('jenis');
 
-        if ($jenis === 'institusi') {
-            $institusi = Institusi::find($request->integer('id'));
-            abort_if($institusi === null, 404, 'Institusi tidak ditemukan.');
-
-            $dipakai = DataMagang::where('institusi_id', $institusi->id)->count();
-            if ($dipakai > 0) {
-                return back()->with('error', "{$institusi->nama} masih dipakai {$dipakai} peserta. Nonaktifkan saja alih-alih menghapus.");
-            }
-
-            $nama = $institusi->nama;
-            $institusi->delete();
-            ActivityLog::catat('hapus_institusi', "Menghapus institusi {$nama}");
-
-            return back()->with('success', "Institusi {$nama} berhasil dihapus.");
-        }
-
         if ($jenis === 'periode') {
-            $periode = Periode::find($request->integer('id'));
-            abort_if($periode === null, 404, 'Periode tidak ditemukan.');
-
-            $dipakai = DataMagang::where('periode_id', $periode->id)->count();
-            if ($dipakai > 0) {
-                return back()->with('error', "Periode {$periode->nama} masih dipakai {$dipakai} peserta dan tidak bisa dihapus.");
-            }
-
-            $nama = $periode->nama;
-            $periode->delete();
-            ActivityLog::catat('hapus_periode', "Menghapus periode {$nama}");
-
-            return back()->with('success', "Periode {$nama} berhasil dihapus.");
+            return back()->with('error', 'Manajemen periode batch sudah dihapus; periode tiap peserta mengikuti tanggal magangnya sendiri.');
         }
 
         return back()->with('error', 'Jenis data tidak dikenali.');
@@ -1774,7 +1515,7 @@ class AdminPageController extends Controller
 
     /**
      * Rekap seluruh peserta (identitas + kehadiran + skor) dengan query
-     * terbatch: 1 query data_magang, 1 penilaian, 1 absensi, 1 laporan.
+     * terbatch: 1 query data_magang, 1 penilaian, 1 absensi.
      * Hasil di-cache per-request karena dipakai banyak halaman/aksi.
      */
     private function rekapPeserta(): array
@@ -1802,11 +1543,6 @@ class AdminPageController extends Controller
 
         $absensi = Absensi::whereIn('user_id', $userIds)
             ->get(['user_id', 'tanggal', 'status'])
-            ->groupBy('user_id');
-
-        $laporan = Laporan::whereIn('user_id', $userIds)
-            ->where('tipe', Laporan::TIPE_MINGGUAN)
-            ->get(['user_id', 'status'])
             ->groupBy('user_id');
 
         $hasil = [];
@@ -1839,9 +1575,6 @@ class AdminPageController extends Controller
             $terakhir = $daftarNilai->last();
             $skor = (float) ($terakhir->total_skor ?? 0);
 
-            $laporanUser = $laporan[$user->id] ?? collect();
-            $totalMinggu = $periode?->total_minggu ?? 0;
-
             $institusi = $m->institusiRel;
             $kodeInstitusi = $institusi?->kode ?: ($m->institusi_singkat ?: '-');
 
@@ -1854,6 +1587,7 @@ class AdminPageController extends Controller
                 'hp' => $user->dataDiri?->no_hp ?: '-',
                 'institusi' => $institusi?->nama ?: $m->institusi,
                 'institusi_key' => $kodeInstitusi,
+                'bidang' => (string) $m->bidang,
                 'prodi' => $m->prodi,
                 'pembimbing' => $m->pembimbing?->name ?: 'Belum ditugaskan',
                 'penguji' => $m->penguji?->name ?: 'Belum ditugaskan',
@@ -1871,7 +1605,6 @@ class AdminPageController extends Controller
                 'terlambat' => $ringkas['terlambat'],
                 'izin_hari' => $ringkas['izin'] + $ringkas['sakit'] + $ringkas['cuti'],
                 'alpha' => $ringkas['alpha'],
-                'laporan' => $laporanUser->where('status', 'disetujui')->count().'/'.max($totalMinggu, $laporanUser->count()),
                 'jumlah_penilaian' => $daftarNilai->count(),
                 'form' => [
                     'id' => $m->id_kode ?: '',
@@ -1902,293 +1635,94 @@ class AdminPageController extends Controller
     /* HELPER: DASHBOARD */
     /* ================================================================== */
 
-    /** Empat peserta dengan kinerja terendah (skor naik, lalu kehadiran naik). */
-    private function lowPerformers(array $rekap): array
-    {
-        $aktif = array_values(array_filter($rekap, fn (array $r) => $r['status'] === 'aktif'));
-
-        usort($aktif, fn (array $a, array $b) => [$a['skor'], $a['hadir']] <=> [$b['skor'], $b['hadir']]);
-
-        $ambil = array_slice($aktif, 0, 4);
-
-        return array_map(
-            fn (array $r, int $i) => [
-                'nama' => $r['nama'],
-                'id' => $r['id'],
-                'skor' => (int) round($r['skor']),
-                'hadir' => (int) $r['hadir'],
-                'pembimbing' => $this->namaPendek($r['pembimbing']),
-                'initial' => $r['initial'],
-                'color' => self::WARNA_LOW[$i % count(self::WARNA_LOW)],
-            ],
-            $ambil,
-            array_keys($ambil),
-        );
-    }
-
-    /** Notifikasi sistem yang diturunkan dari kondisi data nyata. */
-    private function notifikasiSistem(array $rekap, int $logbookPending, ?Periode $periode): array
-    {
-        $minSkor = (int) Pengaturan::ambil('min_skor', 75);
-        $minKehadiran = (int) Pengaturan::ambil('min_kehadiran', 80);
-
-        $rendah = array_filter(
-            $rekap,
-            fn (array $r) => $r['status'] === 'aktif' && ($r['skor'] > 0 && $r['skor'] < $minSkor || $r['hadir'] < $minKehadiran),
-        );
-
-        $izinPending = Izin::menunggu()->count();
-        $waktuIzin = Izin::menunggu()->max('created_at');
-        $waktuLogbook = Logbook::menunggu()->max('submitted_at');
-        $pesertaBaru = User::where('role', User::ROLE_PESERTA)
-            ->where('created_at', '>=', now()->subDays(7))
-            ->count();
-
-        $notifikasi = [];
-
-        if ($logbookPending > 0) {
-            $notifikasi[] = [
-                'type' => 'danger',
-                'title' => "{$logbookPending} Logbook menunggu approval",
-                'desc' => 'Beberapa pembimbing belum meninjau logbook minggu ini',
-                'time' => $this->waktuTerbaru($waktuLogbook !== null ? Carbon::parse($waktuLogbook) : null),
-            ];
-        }
-
-        if (count($rendah) > 0) {
-            $notifikasi[] = [
-                'type' => 'warning',
-                'title' => count($rendah)." peserta di bawah ambang (skor < {$minSkor} / hadir < {$minKehadiran}%)",
-                'desc' => 'Perlu monitoring dan tindakan pembimbing',
-                'time' => 'Hari ini',
-            ];
-        }
-
-        if ($izinPending > 0) {
-            $notifikasi[] = [
-                'type' => 'warning',
-                'title' => "{$izinPending} pengajuan izin menunggu",
-                'desc' => 'Menunggu persetujuan pembimbing',
-                'time' => $this->waktuTerbaru($waktuIzin !== null ? Carbon::parse($waktuIzin) : null),
-            ];
-        }
-
-        if ($periode !== null) {
-            $notifikasi[] = [
-                'type' => 'info',
-                'title' => "Periode {$periode->nama} {$periode->progress}% berjalan",
-                'desc' => $periode->sisa_hari > 0
-                    ? "Sisa {$periode->sisa_hari} hari hingga akhir periode"
-                    : 'Periode telah berakhir',
-                'time' => '1 hari lalu',
-            ];
-        }
-
-        $notifikasi[] = [
-            'type' => 'success',
-            'title' => $pesertaBaru > 0 ? "{$pesertaBaru} peserta baru minggu ini" : 'Belum ada peserta baru minggu ini',
-            'desc' => 'Total '.count($rekap).' peserta terdaftar di sistem',
-            'time' => '2 hari lalu',
-        ];
-
-        return array_slice($notifikasi, 0, 5);
-    }
-
-    private function aktivitasLogbook(): array
-    {
-        $aksi = [
-            Logbook::STATUS_MENUNGGU => 'mengirim logbook minggu ke-',
-            Logbook::STATUS_DISETUJUI => 'logbook minggu ke-%d disetujui pembimbing',
-            Logbook::STATUS_DITOLAK => 'logbook minggu ke-%d ditolak — perlu revisi',
-        ];
-
-        $hasil = [];
-        $logbook = Logbook::with('user')
-            ->orderByDesc('submitted_at')
-            ->orderByDesc('id')
-            ->limit(3)
-            ->get();
-
-        foreach ($logbook as $l) {
-            $hasil[] = [
-                'user' => $l->user?->name ?: 'Peserta',
-                'action' => match ($l->status) {
-                    Logbook::STATUS_DISETUJUI => "logbook minggu ke-{$l->minggu_ke} disetujui pembimbing",
-                    Logbook::STATUS_DITOLAK => "logbook minggu ke-{$l->minggu_ke} ditolak — perlu revisi",
-                    default => "mengirim logbook minggu ke-{$l->minggu_ke}",
-                },
-                'time' => $this->waktuTerbaru($l->submitted_at ?? $l->updated_at),
-            ];
-        }
-
-        unset($aksi);
-
-        return $hasil;
-    }
-
-    private function aktivitasPenilaian(): array
+    /**
+     * Format baris log aktivitas untuk daftar (dashboard & fitur pendukung).
+     *
+     * @param  Collection<int, ActivityLog>  $logs
+     * @return list<array{waktu: string, user: string, role: string, aksi: string, aksi_class: string, deskripsi: string, ip: string}>
+     */
+    private function barisLog($logs): array
     {
         $hasil = [];
-        $penilaian = Penilaian::with(['penilai', 'peserta'])
-            ->terbaru()
-            ->limit(3)
-            ->get();
-
-        foreach ($penilaian as $p) {
+        foreach ($logs as $log) {
+            $label = self::LABEL_AKSI[$log->aksi] ?? 'SYSTEM';
             $hasil[] = [
-                'user' => $p->penilai?->name ?: 'Sistem',
-                'action' => 'menilai '.($p->peserta?->name ?: 'peserta').' (skor '.(int) round($p->total_skor).')',
-                'time' => $this->waktuTerbaru($p->tanggal ?? $p->created_at),
+                'waktu' => $log->waktu,
+                'user' => $log->user_nama,
+                'role' => ucfirst($log->role ?: 'sistem'),
+                'aksi' => $label,
+                'aksi_class' => self::KELAS_AKSI[$label] ?? self::KELAS_AKSI['SYSTEM'],
+                'deskripsi' => $log->deskripsi ?: '-',
+                'ip' => $log->ip ?: '-',
             ];
         }
 
         return $hasil;
     }
 
-    private function aktivitasPendaftaran(): array
-    {
-        $hasil = [];
-        $peserta = User::with('dataMagang.institusiRel')
-            ->where('role', User::ROLE_PESERTA)
-            ->orderByDesc('created_at')
-            ->limit(3)
-            ->get();
-
-        foreach ($peserta as $u) {
-            $institusi = $u->dataMagang?->institusi_singkat ?: '-';
-            $hasil[] = [
-                'user' => $u->name,
-                'action' => 'terdaftar — '.$institusi.', '.ucfirst($u->status),
-                'time' => $this->waktuTerbaru($u->created_at),
-            ];
-        }
-
-        return $hasil;
-    }
-
-    /** "2 jam yang lalu" — fallback "Baru saja" bila waktu null. */
-    private function waktuTerbaru(?Carbon $waktu): string
-    {
-        return $waktu !== null ? $waktu->diffForHumans() : 'Baru saja';
-    }
-
-    private function trendChartConfig(?Periode $periode): array
+    /**
+     * Konfigurasi bar chart aktivitas login harian (14 hari terakhir).
+     *
+     * @param  list<string>  $labels
+     * @param  list<int>  $data
+     */
+    private function loginTrendConfig(array $labels, array $data): array
     {
         $ticks = ['color' => '#94a3b8', 'font' => ['size' => 11]];
-        $grid = ['color' => 'rgba(255,255,255,0.05)'];
-
-        $jumlahMinggu = $periode !== null ? min($periode->total_minggu, 12) : 6;
-        $jumlahMinggu = max(1, $jumlahMinggu);
-
-        $labels = [];
-        $dataPeserta = [];
-        $dataSkor = [];
-
-        // Jumlah peserta kumulatif berdasar tanggal pembuatan akun.
-        $pesertaBaru = User::where('role', User::ROLE_PESERTA)
-            ->orderBy('created_at')
-            ->pluck('created_at');
-
-        // Nilai akhir disimpan sekali; tren skor dibaca kumulatif dari tanggal
-        // penilaian yang sudah ada (bukan penilaian mingguan lagi).
-        $nilaiAkhir = Penilaian::where('jenis', 'akhir')
-            ->whereNotNull('total_skor')
-            ->orderBy('tanggal')
-            ->get(['total_skor', 'tanggal']);
-
-        $totalPeserta = $pesertaBaru->count();
-
-        for ($m = 1; $m <= $jumlahMinggu; $m++) {
-            $labels[] = 'Minggu '.$m;
-
-            $batas = $periode !== null
-                ? ($periode->selesaiMinggu($m)?->endOfDay() ?? now())
-                : now()->subWeeks($jumlahMinggu - $m)->endOfWeek();
-
-            $kumulatif = $pesertaBaru->filter(fn ($t) => $t !== null && $t->lessThanOrEqualTo($batas))->count();
-            $dataPeserta[] = $kumulatif > 0 ? $kumulatif : $totalPeserta;
-
-            $sudahDinilai = $nilaiAkhir->filter(fn (Penilaian $p) => $p->tanggal !== null && $p->tanggal->lessThanOrEqualTo($batas));
-            $dataSkor[] = $sudahDinilai->isEmpty() ? null : round((float) $sudahDinilai->avg('total_skor'), 1);
-        }
-
-        // Isi celah minggu tanpa penilaian agar garis chart tidak putus.
-        $isi = null;
-        foreach ($dataSkor as $k => $v) {
-            if ($v === null) {
-                $dataSkor[$k] = $isi;
-            } else {
-                $isi = $v;
-            }
-        }
-        $dataSkor = array_map(fn ($v) => $v ?? 0, $dataSkor);
 
         return [
-            'type' => 'line',
+            'type' => 'bar',
             'data' => [
                 'labels' => $labels,
-                'datasets' => [
-                    [
-                        'label' => 'Peserta Aktif',
-                        'data' => $dataPeserta,
-                        'borderColor' => '#38bdf8',
-                        'backgroundColor' => 'rgba(56, 189, 248, 0.1)',
-                        'fill' => true,
-                        'tension' => 0.35,
-                        'pointRadius' => 4,
-                        'pointBackgroundColor' => '#38bdf8',
-                    ],
-                    [
-                        'label' => 'Rata-rata Skor',
-                        'data' => $dataSkor,
-                        'borderColor' => '#f59e0b',
-                        'backgroundColor' => 'transparent',
-                        'tension' => 0.35,
-                        'pointRadius' => 4,
-                        'pointBackgroundColor' => '#f59e0b',
-                        'yAxisID' => 'y1',
-                    ],
-                ],
+                'datasets' => [[
+                    'label' => 'Login',
+                    'data' => $data,
+                    'backgroundColor' => 'rgba(0, 85, 255, 0.55)',
+                    'hoverBackgroundColor' => '#0093DD',
+                    'borderRadius' => 6,
+                    'borderSkipped' => false,
+                    'maxBarThickness' => 26,
+                ]],
             ],
             'options' => [
                 'responsive' => true,
                 'maintainAspectRatio' => false,
-                'interaction' => ['mode' => 'index', 'intersect' => false],
-                'plugins' => ['legend' => ['labels' => ['color' => '#94a3b8', 'font' => ['size' => 11]]]],
+                'plugins' => ['legend' => ['display' => false]],
                 'scales' => [
-                    'x' => ['ticks' => $ticks, 'grid' => $grid],
-                    'y' => ['ticks' => $ticks, 'grid' => $grid],
-                    'y1' => ['position' => 'right', 'min' => 0, 'max' => 100, 'ticks' => $ticks, 'grid' => ['drawOnChartArea' => false]],
+                    'x' => ['ticks' => $ticks, 'grid' => ['display' => false]],
+                    'y' => ['beginAtZero' => true, 'ticks' => ['color' => '#94a3b8', 'font' => ['size' => 11], 'precision' => 0], 'grid' => ['color' => 'rgba(255,255,255,0.05)']],
                 ],
             ],
         ];
     }
 
-    private function institusiChartConfig(array $rekap): array
+    /**
+     * Doughnut distribusi akun per role; role di luar bawaan masuk "Lainnya".
+     *
+     * @param  \Illuminate\Support\Collection<array-key, int>  $perRole
+     */
+    private function roleChartConfig($perRole): array
     {
-        $hitung = [];
-        foreach ($rekap as $r) {
-            $kunci = $r['institusi_key'] ?: 'Lainnya';
-            $hitung[$kunci] = ($hitung[$kunci] ?? 0) + 1;
+        $palet = ['admin' => '#f59e0b', 'pembimbing' => '#0093DD', 'penguji' => '#8b5cf6', 'peserta' => '#10b981'];
+
+        $labels = [];
+        $data = [];
+        $warna = [];
+        foreach (self::ROLE_DEFAULT as $slug => $r) {
+            $labels[] = $r['nama'];
+            $data[] = (int) ($perRole[$slug] ?? 0);
+            $warna[] = $palet[$slug] ?? '#a78bfa';
         }
 
-        arsort($hitung);
-
-        $atas = array_slice($hitung, 0, 5, true);
-        $sisa = array_sum(array_slice($hitung, 5));
-
-        $labels = array_keys($atas);
-        $data = array_values($atas);
-        $warna = ['#0055FF', '#0093DD', '#38bdf8', '#10b981', '#f59e0b'];
-
-        if ($sisa > 0) {
+        $lain = (int) $perRole->except(array_keys(self::ROLE_DEFAULT))->sum();
+        if ($lain > 0) {
             $labels[] = 'Lainnya';
-            $data[] = $sisa;
+            $data[] = $lain;
             $warna[] = '#a78bfa';
         }
 
-        if ($data === []) {
-            $labels = ['Belum ada data'];
+        if (array_sum($data) === 0) {
+            $labels = ['Belum ada akun'];
             $data = [1];
             $warna = ['#475569'];
         }
@@ -2213,6 +1747,28 @@ class AdminPageController extends Controller
         ];
     }
 
+    /** Ringkasan statis kondisi platform untuk kartu "Info Platform". */
+    private function infoSistem(): array
+    {
+        $driver = (string) config('database.connections.'.config('database.default', '').'.driver');
+        $namaDb = match ($driver) {
+            'pgsql' => 'PostgreSQL',
+            'mysql', 'mariadb' => 'MySQL',
+            'sqlite' => 'SQLite',
+            default => ucfirst($driver),
+        };
+
+        return [
+            ['icon' => 'badge-check', 'label' => 'Versi Laravel', 'nilai' => app()->version()],
+            ['icon' => 'file-code', 'label' => 'Versi PHP', 'nilai' => PHP_VERSION],
+            ['icon' => 'server', 'label' => 'Environment', 'nilai' => (string) config('app.env')],
+            ['icon' => 'bug', 'label' => 'Mode Debug', 'nilai' => config('app.debug') ? 'Aktif' : 'Nonaktif'],
+            ['icon' => 'database', 'label' => 'Basis Data', 'nilai' => $namaDb],
+            ['icon' => 'zap', 'label' => 'Cache Driver', 'nilai' => (string) config('cache.default')],
+            ['icon' => 'globe', 'label' => 'Zona Waktu', 'nilai' => (string) config('app.timezone')],
+            ['icon' => 'wrench', 'label' => 'Maintenance Mode', 'nilai' => app()->isDownForMaintenance() ? 'Aktif' : 'Nonaktif'],
+        ];
+    }
     /* ================================================================== */
     /* HELPER: BARIS CMS */
     /* ================================================================== */
@@ -2697,37 +2253,6 @@ class AdminPageController extends Controller
         return sprintf('KRT-%d', $maks + 1);
     }
 
-    private function kodeInstitusiBaru(string $singkat, string $nama): string
-    {
-        $bersih = preg_replace('/[^A-Za-z0-9]/', '', $singkat) ?: preg_replace('/[^A-Za-z0-9]/', '', $nama);
-        $dasar = Str::limit(Str::upper($bersih !== '' ? $bersih : 'INS'), 14, '');
-
-        $kode = $dasar;
-        $i = 2;
-        while (Institusi::where('kode', $kode)->exists()) {
-            $kode = Str::limit($dasar, 12, '').$i++;
-        }
-
-        return $kode;
-    }
-
-    private function kodePeriodeBaru(string $nama, ?Carbon $mulai): string
-    {
-        $dasar = Str::upper(Str::slug($nama, '-'));
-        if ($dasar === '' || Str::length($dasar) > 20) {
-            $dasar = 'PRD-'.($mulai?->format('Y') ?? now()->format('Y'));
-        }
-        $dasar = Str::limit($dasar, 20, '');
-
-        $kode = $dasar;
-        $i = 2;
-        while (Periode::where('kode', $kode)->exists()) {
-            $kode = Str::limit($dasar, 16, '').'-'.$i++;
-        }
-
-        return $kode;
-    }
-
     /**
      * Tolak penugasan bila pembimbing sudah penuh. Dilempar sebagai
      * ValidationException agar kembali ke form dengan pesan, bukan halaman error.
@@ -2830,28 +2355,17 @@ class AdminPageController extends Controller
         return $hasil;
     }
 
-    /** kode periode => nama. */
-    private function opsiPeriode(): array
-    {
-        return Periode::orderByDesc('tanggal_mulai')->pluck('nama', 'kode')->all();
-    }
-
-    /** daftar bidang yang pernah dipakai peserta, untuk datalist form. */
+    /** Empat bidang resmi dinas (sumber: DataMagang::BIDANG), untuk filter & form. */
     private function opsiBidang(): array
     {
-        return DataMagang::whereNotNull('bidang')
-            ->where('bidang', '!=', '')
-            ->distinct()
-            ->orderBy('bidang')
-            ->pluck('bidang')
-            ->all();
+        return DataMagang::BIDANG;
     }
 
     /**
      * Penguji (kabid) yang mengampu bidang peserta. Pencocokan memakai
      * `data_diri.unit_kerja` penguji aktif: kata "bidang" dinormalisasi, lalu
-     * salah satu teks harus memuat yang lain (mis. "Pengembangan Aplikasi" ↔
-     * "Bidang Pengembangan Aplikasi").
+     * salah satu teks harus memuat yang lain (mis. "Aplikasi Informatika" ↔
+     * "Bidang Aplikasi Informatika").
      */
     private function pengujiUntukBidang(string $bidang): ?User
     {
@@ -2881,44 +2395,11 @@ class AdminPageController extends Controller
             && ($unit === $target || str_contains($unit, $target) || str_contains($target, $unit));
     }
 
-    /**
-     * Master periode dalam SATU query: label untuk select + tanggal untuk
-     * prefill form peserta. Dipanggil dua kali di manajemenPeserta, tapi
-     * hasil collection di-cache per request agar tidak dobel query.
-     *
-     * @return array{0: array<string,string>, 1: array<string, array{mulai:string,selesai:string}>}
-     */
-    private function periodeMaster(): array
-    {
-        if ($this->periodeMasterCache !== null) {
-            return $this->periodeMasterCache;
-        }
-        $opsi = [];
-        $tanggal = [];
-
-        foreach (Periode::orderByDesc('tanggal_mulai')->get(['kode', 'nama', 'tanggal_mulai', 'tanggal_selesai']) as $p) {
-            $opsi[$p->kode] = $p->nama;
-            $tanggal[$p->kode] = [
-                'mulai' => $p->tanggal_mulai?->format('Y-m-d') ?? '',
-                'selesai' => $p->tanggal_selesai?->format('Y-m-d') ?? '',
-            ];
-        }
-        $this->periodeMasterCache = [$opsi, $tanggal];
-
-        return $this->periodeMasterCache;
-    }
-
-    /** slug unit kerja => nama unit (dipakai select pembimbing & filter). */
+    /** slug unit kerja => nama unit; hanya empat bidang resmi dinas. */
     private function opsiUnit(): array
     {
         $hasil = [];
-        $unit = DataDiri::whereNotNull('unit_kerja')
-            ->whereNotIn('unit_kerja', ['', '-'])
-            ->distinct()
-            ->orderBy('unit_kerja')
-            ->pluck('unit_kerja');
-
-        foreach ($unit as $u) {
+        foreach (DataMagang::UNIT_KERJA as $u) {
             $hasil[Str::slug($u)] = $u;
         }
 
@@ -2956,97 +2437,6 @@ class AdminPageController extends Controller
     /* ================================================================== */
     /* HELPER: PENYIMPAN FITUR PENDUKUNG (return [aksi_log, pesan]) */
     /* ================================================================== */
-
-    private function simpanPeriode(Request $request): array
-    {
-        $id = (int) $request->input('id', 0);
-        $periode = $id > 0 ? Periode::find($id) : null;
-        $baru = $periode === null;
-
-        $nama = trim((string) $request->input('nama'));
-        $mulai = $request->date('tanggal_mulai');
-        $selesai = $request->date('tanggal_selesai');
-        $maks = (int) $request->input('maks_peserta', 0) ?: 50;
-        $setAktif = $request->boolean('set_aktif');
-
-        DB::transaction(function () use (&$periode, $baru, $nama, $mulai, $selesai, $maks, $setAktif) {
-            // Hanya satu periode aktif pada satu waktu.
-            if ($setAktif) {
-                Periode::where('status', 'aktif')->update(['status' => 'selesai']);
-            }
-
-            $atribut = [
-                'nama' => $nama,
-                'tanggal_mulai' => $mulai,
-                'tanggal_selesai' => $selesai,
-                'maks_peserta' => $maks,
-            ];
-
-            if ($setAktif) {
-                $atribut['status'] = 'aktif';
-            }
-
-            if ($baru) {
-                $periode = Periode::create([
-                    'kode' => $this->kodePeriodeBaru($nama, $mulai),
-                    'status' => $setAktif ? 'aktif' : 'selesai',
-                ] + $atribut);
-            } else {
-                $periode->update($atribut);
-            }
-        });
-
-        return [
-            $baru ? 'tambah_periode' : 'ubah_periode',
-            "Periode {$nama} berhasil disimpan.",
-        ];
-    }
-
-    private function togglePeriode(Request $request): array
-    {
-        $periode = Periode::find((int) $request->input('id'));
-        abort_if($periode === null, 404, 'Periode tidak ditemukan.');
-
-        if ($periode->status === 'aktif') {
-            $periode->update(['status' => 'selesai']);
-
-            return ['toggle_periode', "Periode {$periode->nama} dihentikan."];
-        }
-
-        Periode::where('status', 'aktif')->update(['status' => 'selesai']);
-        $periode->update(['status' => 'aktif']);
-
-        return ['toggle_periode', "Periode {$periode->nama} diaktifkan."];
-    }
-
-    private function simpanInstitusi(Request $request): array
-    {
-        $id = (int) $request->input('id', 0);
-        $institusi = $id > 0 ? Institusi::find($id) : null;
-        $baru = $institusi === null;
-
-        $nama = trim((string) $request->input('nama'));
-        $singkat = trim((string) $request->input('singkat')) ?: Str::upper(Str::substr($nama, 0, 4));
-
-        $atribut = [
-            'nama' => $nama,
-            'singkat' => $singkat,
-            'jenis' => (string) $request->input('jenis_institusi', ''),
-            'kota' => $request->filled('kota') ? trim((string) $request->input('kota')) : null,
-            'status' => (string) $request->input('status', 'aktif'),
-        ];
-
-        if ($baru) {
-            Institusi::create(['kode' => $this->kodeInstitusiBaru($singkat, $nama)] + $atribut);
-        } else {
-            $institusi->update($atribut);
-        }
-
-        return [
-            $baru ? 'tambah_institusi' : 'ubah_institusi',
-            "Institusi {$nama} berhasil disimpan.",
-        ];
-    }
 
     /**
      * Role sistem (admin/pembimbing/peserta) adalah enum tetap di users.role,
@@ -3114,44 +2504,6 @@ class AdminPageController extends Controller
         Pengaturan::simpan('permission_matrix', $matriks, 'sistem', 'Matriks permission');
 
         return ['ubah_permission', 'Matriks permission berhasil diperbarui.'];
-    }
-
-    /** `bobot[i]` dipetakan posisional ke kriteria ke-i pada urutan tampilan. */
-    private function simpanBobot(Request $request): array
-    {
-        $kriteria = KriteriaPenilaian::terurut()->get();
-        $kiriman = $request->input('bobot', []);
-        $kiriman = is_array($kiriman) ? $kiriman : [];
-
-        DB::transaction(function () use ($kriteria, $kiriman) {
-            foreach ($kriteria->values() as $i => $k) {
-                if (! array_key_exists($i, $kiriman)) {
-                    continue;
-                }
-                $k->update(['bobot' => max(0, min(100, (int) $kiriman[$i]))]);
-            }
-
-            $this->normalisasiBobot();
-        });
-
-        return ['ubah_bobot', 'Bobot penilaian berhasil disimpan dan dinormalisasi ke 100%.'];
-    }
-
-    private function simpanNotif(Request $request): array
-    {
-        $kiriman = $request->input('notif', []);
-        $kiriman = is_array($kiriman) ? $kiriman : [];
-        $aktif = 0;
-
-        foreach (self::NOTIF_KEY as $key => $meta) {
-            $nyala = (bool) ($kiriman[$key] ?? false);
-            Pengaturan::simpan($key, $nyala, 'notifikasi', $meta['label']);
-            if ($nyala) {
-                $aktif++;
-            }
-        }
-
-        return ['ubah_pengaturan', "Pengaturan notifikasi disimpan ({$aktif} aktif)."];
     }
 
     private function simpanKeamanan(Request $request): array
@@ -3279,19 +2631,6 @@ class AdminPageController extends Controller
      */
     private function dataPengaturan(): array
     {
-        $bobot = [];
-        foreach (KriteriaPenilaian::terurut()->get() as $k) {
-            $bobot[] = ['label' => $k->nama, 'nilai' => (int) $k->bobot];
-        }
-        if ($bobot === []) {
-            $bobot[] = ['label' => 'Belum ada kriteria penilaian', 'nilai' => 100];
-        }
-
-        $notif = [];
-        foreach (self::NOTIF_KEY as $key => $meta) {
-            $notif[] = ['key' => $key, 'label' => $meta['label'], 'deskripsi' => $meta['deskripsi'], 'aktif' => (bool) Pengaturan::ambil($key, true)];
-        }
-
         $keamanan = [];
         foreach (self::KEAMANAN_KEY as $key => $meta) {
             $keamanan[] = ['key' => $key, 'label' => $meta['label'], 'deskripsi' => $meta['deskripsi'], 'aktif' => (bool) Pengaturan::ambil($key, false)];
@@ -3303,8 +2642,6 @@ class AdminPageController extends Controller
         }
 
         return [
-            'bobot' => $bobot,
-            'notif' => $notif,
             'keamanan' => $keamanan,
             'nama_sistem' => (string) Pengaturan::ambil('nama_sistem', 'Magang Komdigi Sumut'),
             'email_admin' => (string) Pengaturan::ambil('email_admin', 'admin@magangyuk.test'),
@@ -3928,7 +3265,7 @@ class AdminPageController extends Controller
                     'institusi_id' => $institusi->id,
                     'prodi' => $ambil('prodi') ?: '-',
                     'penempatan' => $magang->penempatan ?: 'Dinas Kominfo Sumut',
-                    'bidang' => $magang->bidang ?: 'Teknologi Informasi',
+                    'bidang' => $magang->bidang ?: DataMagang::BIDANG[1],
                     'periode' => $periode->nama,
                     'periode_id' => $periode->id,
                     'status' => $status,
