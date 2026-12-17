@@ -4,32 +4,6 @@
     @php
         $namaPeserta = auth()->check() ? auth()->user()->nama_lengkap : $peserta['nama'];
         $idPeserta = auth()->check() ? auth()->user()->id : $peserta['id_peserta'];
-        $targetHarian = [
-            [
-                'id' => 'absen',
-                'label' => 'Catat kehadiran hari ini',
-                'caption' => $absenHariIni['masuk'] ? 'Masuk pukul ' . $absenHariIni['masuk'] : 'Belum ada absensi masuk',
-                'done' => (bool) $absenHariIni['masuk'],
-            ],
-            [
-                'id' => 'laporan',
-                'label' => 'Laporan harian hari ini',
-                'caption' => $laporan['hari_ini'] ? 'Sudah terkirim ke aplikasi laporan' : ($laporan['total'] > 0 ? $laporan['total'].' entri sudah tersinkron, hari ini belum' : 'Belum ada laporan tersinkron'),
-                'done' => $laporan['hari_ini'],
-            ],
-            [
-                'id' => 'feedback',
-                'label' => 'Baca feedback pembimbing',
-                'caption' => 'Skor ' . $penilaian['total'] . ' / 5.0 dari pembimbing',
-                'done' => $penilaian['total'] > 0,
-            ],
-            [
-                'id' => 'sertifikat',
-                'label' => 'Cek kelengkapan sertifikat',
-                'caption' => $sertifikat['progress'] . '% syarat terpenuhi',
-                'done' => $sertifikat['progress'] >= 100,
-            ],
-        ];
     @endphp
 
     <div class="space-y-6 text-foreground">
@@ -45,92 +19,11 @@
             ],
             'mini' => [
                 ['label' => 'Hadir', 'value' => $kehadiran['hadir']],
-                ['label' => 'Skor kinerja', 'value' => $skor['nilai']],
+                ['label' => 'Nilai', 'value' => $skor['nilai'] > 0 ? $skor['nilai'] : '—'],
                 ['label' => 'Laporan harian', 'value' => $laporan['total']],
                 ['label' => 'Progress periode', 'value' => $peserta['periode_progress'] . '%'],
             ],
         ])
-
-        {{-- Daily action comes before the overview. --}}
-        <div class="grid gap-5 xl:grid-cols-5" data-reveal>
-            <section class="glass-card min-w-0 rounded-2xl p-5 sm:p-6 xl:col-span-3" aria-labelledby="attendance-heading">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <p class="ui-eyebrow">Prioritas hari ini</p>
-                        <h2 id="attendance-heading" class="mt-2 text-lg font-semibold">Absensi Hari Ini</h2>
-                    </div>
-                    <span class="inline-flex items-center gap-2 rounded-lg border border-subtle bg-elevated px-3 py-1.5 text-xs font-medium">
-                        <i data-lucide="clock" class="w-4 h-4 text-primary" aria-hidden="true"></i>
-                        {{ $absenHariIni['status'] }}
-                    </span>
-                </div>
-                <dl class="my-6 grid grid-cols-3 gap-3">
-                    <div class="rounded-xl border border-subtle bg-elevated p-3 sm:p-4">
-                        <dt class="text-xs text-muted">Masuk</dt>
-                        <dd class="mt-2 text-lg font-semibold tabular-nums">{{ $absenHariIni['masuk'] ?? '—' }}</dd>
-                    </div>
-                    <div class="rounded-xl border border-subtle bg-elevated p-3 sm:p-4">
-                        <dt class="text-xs text-muted">Pulang</dt>
-                        <dd class="mt-2 text-lg font-semibold tabular-nums">{{ $absenHariIni['pulang'] ?? '—' }}</dd>
-                    </div>
-                    <div class="rounded-xl border border-subtle bg-elevated p-3 sm:p-4">
-                        <dt class="text-xs text-muted">Durasi</dt>
-                        <dd class="mt-2 text-lg font-semibold tabular-nums">{{ $absenHariIni['durasi'] ?? '—' }}</dd>
-                    </div>
-                </dl>
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p class="text-sm leading-relaxed text-muted">Kehadiran tercatat otomatis dari aplikasi absensi terpisah.</p>
-                    <a href="{{ route('peserta.laporan-harian') }}" class="ui-button-secondary inline-flex shrink-0 items-center justify-center gap-2 px-4 py-3 text-sm">
-                        <i data-lucide="book-open" class="w-5 h-5" aria-hidden="true"></i>
-                        Laporan Harian
-                        <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
-                    </a>
-                </div>
-            </section>
-
-            <section
-                class="glass-card relative min-w-0 overflow-hidden rounded-2xl p-5 sm:p-6 xl:col-span-2"
-                aria-labelledby="target-heading"
-                x-data="checklist('komdigi-peserta-target', @js($targetHarian))"
-                data-reveal
-            >
-                <canvas class="pointer-events-none absolute inset-0 h-full w-full opacity-20" data-canvas-ripple aria-hidden="true"></canvas>
-                <div class="relative">
-                    <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                            <p class="ui-eyebrow">Ritme harian</p>
-                            <h2 id="target-heading" class="mt-2 text-lg font-semibold">Target Hari Ini</h2>
-                        </div>
-                        <span class="chip"><span x-text="progress"></span>% selesai</span>
-                    </div>
-
-                    <div class="checklist-progress mt-4" role="progressbar" aria-label="Progres target harian" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100">
-                        <span :style="`width: ${progress}%`"></span>
-                    </div>
-
-                    <div class="checklist mt-4">
-                        <template x-for="item in items" :key="item.id">
-                            <label class="checklist-item" :data-done="item.done ? 'true' : 'false'">
-                                <input type="checkbox" class="sr-only" :checked="item.done" @change="toggle(item.id)">
-                                <span class="checklist-box" aria-hidden="true"><span class="text-[11px] font-bold leading-none">✓</span></span>
-                                <span class="min-w-0">
-                                    <span class="checklist-label block" x-text="item.label"></span>
-                                    <span class="checklist-caption block" x-text="item.caption"></span>
-                                </span>
-                            </label>
-                        </template>
-                    </div>
-
-                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-subtle pt-4">
-                        <button type="button" class="text-xs font-semibold text-muted hover:text-foreground" @click="reset()">Reset target</button>
-                        <a href="{{ route('peserta.riwayat') }}" class="inline-flex items-center gap-2 py-1 text-xs font-semibold text-primary hover:underline">
-                            Lihat riwayat
-                            <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
-                        </a>
-                    </div>
-                </div>
-            </section>
-        </div>
 
         <div class="grid grid-cols-2 gap-4 xl:grid-cols-5" data-stagger>
             <section class="glass-card ui-stat ui-stat-featured col-span-2 rounded-2xl p-5" aria-label="Ringkasan kehadiran">
@@ -145,8 +38,8 @@
                 </dl>
             </section>
 
-            <section class="glass-card ui-stat rounded-2xl p-5" aria-label="Skor kinerja">
-                <p class="text-sm font-medium text-muted">Skor Kinerja</p>
+            <section class="glass-card ui-stat rounded-2xl p-5 {{ $skor['nilai'] >= 75 ? 'ui-stat-tone-success' : ($skor['nilai'] >= 60 ? 'ui-stat-tone-warning' : ($skor['nilai'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral')) }}" aria-label="Nilai akhir">
+                <p class="text-sm font-medium text-muted">Nilai</p>
                 <div class="mt-3 flex flex-wrap items-center gap-3">
                     <div class="relative h-16 w-16 shrink-0">
                         <svg class="h-16 w-16 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
@@ -160,14 +53,14 @@
                             </defs>
                         </svg>
                         <div class="absolute inset-0 flex items-center justify-center">
-                            <span class="ui-stat-value text-xl font-semibold tabular-nums" data-counter="{{ $skor['nilai'] }}">{{ $skor['nilai'] }}</span>
+                            <span class="ui-stat-value text-xl font-semibold tabular-nums" data-counter="{{ $skor['nilai'] }}">{{ $skor['nilai'] > 0 ? $skor['nilai'] : '—' }}</span>
                         </div>
                     </div>
-                    <p class="text-xs font-medium text-primary">{{ $skor['label'] }}</p>
+                    <p class="text-xs font-medium text-primary">{{ $skor['nilai'] > 0 ? $skor['label'] : 'Belum dinilai' }}</p>
                 </div>
             </section>
 
-            <section class="glass-card ui-stat rounded-2xl p-5" aria-label="Status magang">
+            <section class="glass-card ui-stat rounded-2xl p-5 {{ strtolower($peserta['status']) === 'aktif' ? 'ui-stat-tone-success' : (strtolower($peserta['status']) === 'nonaktif' ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral') }}" aria-label="Status magang">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-sm font-medium text-muted">Status Magang</p>
                     <i data-lucide="shield-check" class="w-5 h-5 shrink-0 text-accent" aria-hidden="true"></i>
@@ -176,7 +69,7 @@
                 <p class="mt-2 text-xs text-muted">Status kepesertaan</p>
             </section>
 
-            <section class="glass-card ui-stat col-span-2 rounded-2xl p-5 xl:col-span-1" aria-label="Ringkasan laporan harian">
+            <section class="glass-card ui-stat col-span-2 rounded-2xl p-5 xl:col-span-1 {{ $laporan['hari_ini'] ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral' }}" aria-label="Ringkasan laporan harian">
                 <p class="text-sm font-medium text-muted">Laporan Harian</p>
                 <dl class="mt-3 flex gap-6">
                     <div>
@@ -198,16 +91,16 @@
             <section class="glass-card min-w-0 rounded-2xl p-5 sm:p-6 xl:col-span-2" aria-labelledby="progress-heading">
                 <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <h2 id="progress-heading" class="text-base font-semibold">Grafik Perkembangan</h2>
-                        <p class="mt-1 text-sm text-muted">Tren kehadiran mingguan</p>
+                        <h2 id="progress-heading" class="text-base font-semibold">Riwayat Absensi</h2>
+                        <p class="mt-1 text-sm text-muted">Rekap kehadiran mingguan dari aplikasi absensi</p>
                     </div>
-                    <a href="{{ route('peserta.grafik') }}" class="ui-button-secondary inline-flex items-center gap-2 px-3 py-2 text-xs">
-                        {{ count($chartData['labels']) }} Minggu Terakhir
+                    <a href="{{ route('peserta.riwayat') }}" class="ui-button-secondary inline-flex items-center gap-2 px-3 py-2 text-xs">
+                        Lihat riwayat lengkap
                         <i data-lucide="arrow-up-right" class="w-4 h-4" aria-hidden="true"></i>
                     </a>
                 </div>
                 <div class="h-64 sm:h-72">
-                    <div id="progressChart" class="h-full w-full" data-chart='@json($chartData)' role="img" aria-label="Grafik skor kinerja mingguan"></div>
+                    <div id="progressChart" class="h-full w-full" data-chart='@json($chartData)' role="img" aria-label="Grafik persentase kehadiran mingguan"></div>
                 </div>
             </section>
 
@@ -250,7 +143,7 @@
                         <h2 id="assessment-heading" class="text-base font-semibold">Penilaian Pembimbing</h2>
                     </div>
                     <a href="{{ route('peserta.penilaian') }}" class="ui-button-secondary inline-flex items-center gap-2 px-3 py-2 text-xs">
-                        {{ $penilaian['total'] }} / 5.0
+                        {{ $penilaian['total'] }} / 100
                         <i data-lucide="arrow-up-right" class="w-4 h-4" aria-hidden="true"></i>
                     </a>
                 </div>
@@ -332,21 +225,6 @@
                     </a>
                 </div>
             </div>
-        </section>
-
-
-        <section class="glass-card flex flex-col gap-5 rounded-2xl p-5 sm:p-6 lg:flex-row lg:items-center" aria-labelledby="attendance-area-heading">
-            <div class="flex items-center gap-3 lg:mr-auto">
-                <i data-lucide="map-pin" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
-                <div>
-                    <h2 id="attendance-area-heading" class="text-sm font-semibold">Area Absensi</h2>
-                    <p class="mt-1 text-xs text-muted">{{ $areaAbsensi['hari_kerja'] }}</p>
-                </div>
-            </div>
-            <dl class="grid gap-4 text-sm sm:grid-cols-2 lg:gap-8">
-                <div><dt class="text-xs text-muted">Lokasi</dt><dd class="mt-1 font-medium">{{ $areaAbsensi['lokasi'] }}</dd></div>
-                <div><dt class="text-xs text-muted">Radius</dt><dd class="mt-1 font-medium text-accent">{{ $areaAbsensi['radius'] }}</dd></div>
-            </dl>
         </section>
     </div>
 @endsection

@@ -81,8 +81,8 @@ class BackendPerformanceTest extends TestCase
 
         $queries = $this->queriesDuring(function () use ($first, $second): void {
             $this->assertSame(94.0, Penilaian::hitungSkorBerbobot([
-                $first->id => 4,
-                $second->id => 5,
+                $first->id => 80,
+                $second->id => 100,
                 999999 => 0,
             ]));
         });
@@ -102,11 +102,13 @@ class BackendPerformanceTest extends TestCase
         $this->actingAs($peserta);
 
         $queries = $this->queriesDuring(function (): void {
+            // Kartu Area Absensi dihapus — dashboard tidak membaca tabel pengaturan lagi.
             $this->get(route('peserta.dashboard'))
                 ->assertOk()
-                ->assertViewHas('areaAbsensi', fn (array $area): bool => $area['radius'] === '500 meter');
+                ->assertViewMissing('areaAbsensi');
         });
 
+        // Kartu Area Absensi dihapus — satu-satunya query pengaturan tersisa dari cek permission (Akses).
         $this->assertCount(1, array_filter($queries, fn (array $query): bool => str_contains($query['query'], 'from "pengaturan"')));
     }
 

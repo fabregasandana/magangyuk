@@ -29,9 +29,14 @@
         <div class="glass-card rounded-2xl p-6">
             <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5">
                 <div class="relative shrink-0">
-                    <div class="w-24 h-24 bg-gradient-to-br from-komdigi-blue to-komdigi-cerulean flex items-center justify-center text-white text-3xl font-black/40">
-                        {{ $inisialProfil }}
-                    </div>
+                    @if (auth()->user()?->urlAvatar())
+                        <img src="{{ auth()->user()->urlAvatar() }}" alt="Foto profil {{ $namaProfil }}"
+                            class="w-24 h-24 rounded-2xl object-cover border border-subtle">
+                    @else
+                        <div class="w-24 h-24 bg-gradient-to-br from-komdigi-blue to-komdigi-cerulean flex items-center justify-center text-white text-3xl font-black/40">
+                            {{ $inisialProfil }}
+                        </div>
+                    @endif
                     <div class="absolute -bottom-1.5 -right-1.5 w-8 h-8 bg-emerald-500 rounded-full border-4 border-subtle flex items-center justify-center">
                         <i data-lucide="check" class="w-4 h-4 text-white" aria-hidden="true"></i>
                     </div>
@@ -49,9 +54,23 @@
                             <p class="text-sm text-muted">ID Peserta: <span class="text-komdigi-cerulean font-semibold">{{ $idProfil }}</span></p>
                             <p class="text-sm text-muted mt-0.5">Peserta Magang · {{ $peserta['unit_kerja'] }}</p>
                         </div>
-                        <button type="button" class="px-4 py-2 bg-elevated text-foreground text-sm font-semibold rounded-xl hover:bg-elevated transition border border-subtle">
-                            Ubah Foto
-                        </button>
+                        <form action="{{ route('peserta.profil.foto') }}" method="POST" enctype="multipart/form-data">
+                            @csrf
+                            <label class="px-4 py-2 bg-elevated text-foreground text-sm font-semibold rounded-xl hover:bg-elevated transition border border-subtle cursor-pointer">
+                                Ubah Foto
+                                <input type="file" name="foto" accept="image/*" class="hidden"
+                                    onchange="this.form.submit()">
+                            </label>
+                        </form>
+                        @if (auth()->user()?->urlAvatar())
+                            <form action="{{ route('peserta.profil.foto.hapus') }}" method="POST"
+                                onsubmit="return confirm('Hapus foto profil dan kembali ke inisial?')">
+                                @csrf
+                                <button type="submit" class="px-4 py-2 bg-elevated text-rose-400 text-sm font-semibold rounded-xl hover:bg-elevated transition border border-subtle">
+                                    Hapus Foto
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 </div>
             </div>

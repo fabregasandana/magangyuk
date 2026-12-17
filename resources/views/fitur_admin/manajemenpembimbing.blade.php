@@ -11,7 +11,7 @@
         ];
     @endphp
 
-    <x-page-header eyebrow="Panel administrasi" title="Manajemen Pembimbing" description="Kelola data pembimbing lapangan magang Komdigi 2026">
+    <x-page-header eyebrow="Panel administrasi" title="Manajemen Pembimbing" description="Kelola data pembimbing lapangan magang Kominfo 2026">
         <button type="button" data-action="open-modal" data-target="modalPembimbing"
             data-modal-title="Tambah Pembimbing"
             class="ui-button inline-flex items-center gap-2 px-4 py-2.5 text-sm">
@@ -22,10 +22,13 @@
 
     <!-- Stats -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <x-stat-card label="Total Pembimbing" :value="$pembimbingStats['total']" icon="users-round" />
-        <x-stat-card label="Aktif" :value="$pembimbingStats['aktif']" icon="user-check" />
-        <x-stat-card label="Peserta Dibimbing" :value="$pembimbingStats['peserta_dibimbing']" icon="user-round-check" />
-        <x-stat-card label="Rata-rata Skor" :value="$pembimbingStats['rata_skor']" icon="trending-up" />
+        <x-stat-card label="Total Pembimbing" :value="$pembimbingStats['total']" icon="users-round" tone="ui-stat-tone-primary" />
+        <x-stat-card label="Aktif" :value="$pembimbingStats['aktif']" icon="user-check"
+            :tone="$pembimbingStats['aktif'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
+        <x-stat-card label="Peserta Dibimbing" :value="$pembimbingStats['peserta_dibimbing']" icon="user-round-check"
+            :tone="$pembimbingStats['peserta_dibimbing'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral'" />
+        <x-stat-card label="Rata-rata Skor" :value="$pembimbingStats['rata_skor']" icon="trending-up"
+            :tone="$pembimbingStats['rata_skor'] >= 75 ? 'ui-stat-tone-success' : ($pembimbingStats['rata_skor'] >= 60 ? 'ui-stat-tone-warning' : ($pembimbingStats['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'))" />
     </div>
 
     <!-- Filters -->
@@ -228,11 +231,9 @@
                             </select>
                         </div>
                     </div>
-                    <div class="flex gap-3 pt-4">
-                        <button type="button" data-action="close-modal" data-target="modalPembimbing"
-                            class="flex-1 py-3 ui-button-secondary text-sm">Batal</button>
+                    <div class="pt-4">
                         <button type="submit"
-                            class="ui-button flex-1 py-3 text-sm">Simpan</button>
+                            class="ui-button w-full py-3 text-sm">Simpan</button>
                     </div>
                 </form>
             </div>
@@ -296,12 +297,8 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="flex gap-3">
-                            <button type="button" data-action="close-modal" data-target="{{ $idAssign }}"
-                                class="flex-1 py-3 ui-button-secondary text-sm">Batal</button>
-                            <button type="submit"
-                                class="ui-button flex-1 py-3 text-white text-sm">Simpan</button>
-                        </div>
+                        <button type="submit"
+                            class="ui-button w-full py-3 text-white text-sm">Simpan</button>
                     </form>
                 </div>
             </div>

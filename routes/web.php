@@ -36,11 +36,12 @@ Route::post('/logout', [AuthController::class, 'logout'])
 Route::middleware(['auth', 'role:peserta'])->name('peserta.')->group(function () {
     Route::get('/dashboard', [PesertaPageController::class, 'dashboard'])->name('dashboard');
 
+    Route::post('/profil/foto', [PesertaPageController::class, 'simpanFotoProfil'])->name('profil.foto');
+    Route::post('/profil/foto/hapus', [PesertaPageController::class, 'hapusFotoProfil'])->name('profil.foto.hapus');
     Route::post('/profil/password', [PesertaPageController::class, 'gantiPassword'])->name('password.update');
 
     Route::get('/riwayat', [PesertaPageController::class, 'riwayat'])->name('riwayat');
     Route::get('/laporan-harian', [PesertaPageController::class, 'laporanHarian'])->name('laporan-harian');
-    Route::get('/grafik', [PesertaPageController::class, 'grafik'])->name('grafik');
     Route::get('/penilaian', [PesertaPageController::class, 'penilaian'])->name('penilaian');
 
     Route::get('/sertifikat', [PesertaPageController::class, 'sertifikat'])->name('sertifikat');
@@ -65,6 +66,8 @@ Route::middleware(['auth', 'role:pembimbing,penguji'])->name('pembimbing.')->gro
     Route::get('/profile', [PembimbingPageController::class, 'profile'])->name('profile');
 
     Route::post('/profile', [PembimbingPageController::class, 'simpanProfil'])->name('profile.update');
+    Route::post('/profile/foto', [PembimbingPageController::class, 'simpanFoto'])->name('profile.foto');
+    Route::post('/profile/foto/hapus', [PembimbingPageController::class, 'hapusFoto'])->name('profile.foto.hapus');
     Route::post('/profile/password', [PembimbingPageController::class, 'gantiPassword'])->name('password.update');
 
     // Penilaian akhir hanya untuk penguji.
@@ -81,11 +84,17 @@ Route::middleware(['auth', 'role:pembimbing,penguji'])->name('pembimbing.')->gro
 */
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin', [AdminPageController::class, 'dashboard'])->name('admin.dashboard');
+    Route::get('/admin/profil', [AdminPageController::class, 'profil'])->name('admin.profil');
+    Route::post('/admin/profil/foto', [AdminPageController::class, 'simpanFotoProfil'])->name('admin.profil.foto');
+    Route::post('/admin/profil/foto/hapus', [AdminPageController::class, 'hapusFotoProfil'])->name('admin.profil.foto.hapus');
+    Route::post('/admin/profil/password', [AdminPageController::class, 'gantiPasswordProfil'])->name('admin.profil.password');
     Route::get('/manajemen', [AdminPageController::class, 'manajemenPeserta'])->name('admin.manajemen-peserta');
     Route::get('/manajemenpenilai', [AdminPageController::class, 'manajemenPenilai'])->name('admin.manajemen-penilai');
     Route::get('/kelolapenilaian', [AdminPageController::class, 'kelolaPenilaian'])->name('admin.kelola-penilaian');
     Route::get('/cms', [AdminPageController::class, 'cms'])->name('admin.cms');
     Route::get('/featurependukung', [AdminPageController::class, 'featurePendukung'])->name('admin.feature-pendukung');
+    Route::post('/featurependukung/sertifikat/template', [AdminPageController::class, 'unggahTemplateSertifikat'])->name('admin.sertifikat.template');
+    Route::post('/featurependukung/sertifikat/template/hapus', [AdminPageController::class, 'hapusTemplateSertifikat'])->name('admin.sertifikat.template.hapus');
 
     Route::name('admin.')->group(function () {
         // Peserta
@@ -120,6 +129,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 
         // Fitur pendukung
         Route::post('/admin/feature/store', [AdminPageController::class, 'storeFeature'])->name('feature.store');
+        Route::post('/admin/feature/bidang', [AdminPageController::class, 'simpanBidang'])->name('bidang.store');
         Route::post('/admin/feature/delete', [AdminPageController::class, 'destroyFeature'])->name('feature.delete');
         Route::post('/admin/feature/export-log', [AdminPageController::class, 'exportLog'])->name('feature.export-log');
         Route::post('/admin/pengaturan/store', [AdminPageController::class, 'storePengaturan'])->name('pengaturan.store');

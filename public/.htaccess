@@ -24,6 +24,12 @@
     RewriteRule ^ index.php [L]
 </IfModule>
 
+# Kompresi respons teks saat dilayani Apache/XAMPP: memangkas CSS/JS/HTML/SVG
+# menjadi ~20-30% dari ukuran aslinya. Aman diabaikan bila mod_deflate mati.
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/x-javascript application/json application/xml application/rss+xml image/svg+xml font/ttf font/otf application/vnd.ms-fontobject application/wasm
+</IfModule>
+
 # Cache aset statis: file ber-hash di /build aman di-cache 1 tahun (immutable),
 # gambar/font 7 hari. Menghemat ~1,9 MB unduhan ulang setiap navigasi.
 <IfModule mod_headers.c>

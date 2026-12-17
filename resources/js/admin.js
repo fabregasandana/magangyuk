@@ -138,6 +138,10 @@ function openModal(id, trigger) {
         const bobotInput = modal.querySelector('[data-bobot-peringatan]');
         if (bobotInput) perbaruiPeringatanBobot(bobotInput);
     }
+
+    // Nilai diisi lewat properti (tanpa event input): minta form guard
+    // menghitung ulang status tombol simpan.
+    modal.dispatchEvent(new CustomEvent('form:guard-refresh', { bubbles: true }));
 }
 
 function closeModal(id) {
@@ -240,6 +244,11 @@ document.addEventListener('click', (event) => {
     if (action === 'switch-tab') {
         event.preventDefault();
         switchTab(trigger.dataset.group, trigger.dataset.tab, trigger);
+        // Simpan tab aktif di URL agar tetap terbuka setelah pindah halaman
+        // (mis. dari pagination tabel).
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', `${trigger.dataset.group}:${trigger.dataset.tab}`);
+        history.replaceState(null, '', url);
         return;
     }
 
@@ -257,6 +266,18 @@ document.addEventListener('click', (event) => {
         }
         return;
     }
+});
+
+/* ------------------------------------------------------------------ */
+/* Override penilaian: slider kriteria (0–100) → tampil ekuivalen 0–5  */
+/* ------------------------------------------------------------------ */
+
+document.addEventListener('input', (event) => {
+    const slider = event.target.closest('input[type="range"][data-kriteria-slider]');
+    if (!slider) return;
+
+    const output = document.getElementById(slider.dataset.sliderOutput);
+    if (output) output.textContent = (slider.value / 20).toFixed(1) + '/5';
 });
 
 /* ------------------------------------------------------------------ */
@@ -329,6 +350,19 @@ function init() {
         setInterval(updateDateTime, 1000);
     }
     initCharts();
+    restoreActiveTab();
+}
+
+/** Buka kembali tab aktif dari query string ?tab=grup:tab (mis. setelah pagination). */
+function restoreActiveTab() {
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    if (!tabParam) return;
+
+    const [group, tab] = tabParam.split(':');
+    if (!group || !tab) return;
+
+    const trigger = document.querySelector(`[data-action="switch-tab"][data-group="${group}"][data-tab="${tab}"]`);
+    if (trigger) switchTab(group, tab, trigger);
 }
 
 if (document.readyState === 'loading') {

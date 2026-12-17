@@ -22,14 +22,13 @@ class CmsSeeder extends Seeder
         $admin = User::where('role', User::ROLE_ADMIN)->first();
 
         $this->hero($admin);
+        $this->tentang($admin);
+        $this->alur($admin);
         $this->kegiatan($admin);
         $this->dokumentasi($admin);
-        $this->anggota($admin);
-        $this->halaman($admin);
         $this->pengumuman($admin);
-        $this->menu($admin);
-        $this->dokumen($admin);
-        $this->faq($admin);
+        $this->cta($admin);
+        $this->footer($admin);
         $this->logAktivitas($admin);
     }
 
@@ -50,18 +49,48 @@ class CmsSeeder extends Seeder
 
     private function hero(?User $admin): void
     {
-        $this->simpan('hero', 'Magang Komdigi 2026', [
-            'isi' => 'Program magang bersertifikat dari Kementerian Komunikasi dan Digital untuk mahasiswa seluruh Indonesia.',
+        $this->simpan('hero', 'MagangYuk 2026', [
             'payload' => [
-                'judul' => 'Magang Komdigi 2026',
-                'subjudul' => 'Program magang bersertifikat dari Kementerian Komunikasi dan Digital untuk mahasiswa seluruh Indonesia.',
-                'tombol1' => 'Lihat Kegiatan',
-                'link1' => '#kegiatan',
-                'tombol2' => 'Galeri Dokumentasi',
-                'link2' => '#dokumentasi',
-                'tanggal_mulai' => '2026-10-01',
-                'tanggal_selesai' => '2026-12-31',
-                'status_periode' => 'Sedang Berjalan',
+                'badge' => 'Program MagangYuk 2026',
+                'judul' => 'Belajar hari ini. Berkontribusi untuk esok.',
+                'subjudul' => 'Ruang untuk mencatat perjalanan magang—dari absensi, laporan harian, bimbingan, hingga penilaian. Setiap proses punya tempatnya, setiap langkah terlihat.',
+                'tombol1' => 'Masuk ke ruang magang',
+                'link1' => '/login',
+                'tombol2' => 'Jelajahi kegiatan',
+                'link2' => '#kegiatan',
+            ],
+        ], $admin);
+    }
+
+    private function tentang(?User $admin): void
+    {
+        $this->simpan('tentang', 'Satu ruang. Tiga peran. Banyak cerita.', [
+            'payload' => [
+                'kicker' => 'Tentang program',
+                'judul' => 'Satu ruang. Tiga peran. Banyak cerita.',
+                'deskripsi' => 'Magang bukan hanya tentang menyelesaikan tugas. Ini ruang untuk mengenal dunia kerja, berkolaborasi, dan melihat kontribusimu tumbuh dari hari ke hari.',
+                'kartu' => [
+                    ['judul' => 'Belajar di lingkungan kerja nyata', 'deskripsi' => 'Kenali kegiatan MagangYuk 2026 melalui informasi dan cerita yang dipublikasikan di portal ini.', 'link_teks' => 'Kenali kegiatan kami', 'link' => '#kegiatan'],
+                    ['judul' => 'Berkembang bersama tim', 'deskripsi' => 'Peserta mencatat proses belajar, pembimbing memberi arahan, dan admin menjaga program tetap berjalan rapi.', 'link_teks' => 'Akses ruang anggota', 'link' => '/login'],
+                    ['judul' => 'Setiap proses layak dicatat', 'deskripsi' => 'Temukan dokumentasi kegiatan sebagai bagian dari cerita belajar dan kolaborasi selama masa magang.', 'link_teks' => 'Jelajahi dokumentasi', 'link' => '#dokumentasi'],
+                ],
+            ],
+        ], $admin);
+    }
+
+    private function alur(?User $admin): void
+    {
+        $this->simpan('alur', 'Satu alur. Empat tahap berarti.', [
+            'payload' => [
+                'kicker' => 'Alur magang',
+                'judul' => 'Satu alur. Empat tahap berarti.',
+                'deskripsi' => 'Dari pembekalan sampai sertifikat, setiap langkah punya ruangnya. Kartu-kartu ini bergerak mengikuti perjalananmu.',
+                'tahap' => [
+                    ['judul' => 'Pembekalan', 'deskripsi' => 'Orientasi program, aturan, dan target belajar sebelum terjun.'],
+                    ['judul' => 'Aktivitas harian', 'deskripsi' => 'Absensi dan laporan harian tercatat rapi setiap hari kerja.'],
+                    ['judul' => 'Bimbingan', 'deskripsi' => 'Pembimbing memberi arahan dan meninjau hasil kerjamu.'],
+                    ['judul' => 'Penilaian & sertifikat', 'deskripsi' => 'Rekam jejak lengkap, siap menjadi bekal langkah berikutnya.'],
+                ],
             ],
         ], $admin);
     }
@@ -108,130 +137,52 @@ class CmsSeeder extends Seeder
         }
     }
 
-    private function anggota(?User $admin): void
-    {
-        $data = [
-            ['Budi Santoso S.Kom', '@budisantoso', 'Koordinator', 'Komdigi RI', 'aktif', 'BS', 'from-amber-500 to-orange-500'],
-            ['Sari Dewi M.Kom', '@saridewi', 'Pembimbing', 'Komdigi RI', 'aktif', 'SD', 'from-violet-500 to-purple-500'],
-            ['Nisa Ramadani', '@nisaramadani', 'Peserta', 'Universitas Sumatera Utara', 'aktif', 'NR', 'from-komdigi-blue to-komdigi-cerulean'],
-            ['Dewi Lestari', '@dewilestari', 'Peserta', 'Institut Teknologi Medan', 'aktif', 'DL', 'from-teal-500 to-cyan-500'],
-            ['Ahmad Fauzi', '@ahmadfauzi', 'Peserta', 'Universitas Negeri Medan', 'nonaktif', 'AF', 'from-slate-500 to-slate-600'],
-        ];
-
-        foreach ($data as $i => [$nama, $username, $posisi, $instansi, $status, $inisial, $gradient]) {
-            $this->simpan('anggota', $nama, [
-                'kategori' => $posisi,
-                'status' => $status,
-                'payload' => [
-                    'username' => $username,
-                    'posisi' => $posisi,
-                    'institusi' => $instansi,
-                    'initial' => $inisial,
-                    'gradient' => $gradient,
-                ],
-            ], $admin, $i + 1);
-        }
-    }
-
-    private function halaman(?User $admin): void
-    {
-        $data = [
-            ['Tentang Kami', 'Profil program Magang Komdigi, visi, misi, dan tujuan.', 'aktif'],
-            ['Panduan Magang', 'Petunjuk lengkap alur magang dan mekanisme penilaian.', 'aktif'],
-            ['FAQ', 'Pertanyaan yang sering diajukan seputar program magang.', 'aktif'],
-            ['Kebijakan Privasi', 'Draft kebijakan privasi dan perlindungan data peserta.', 'draft'],
-        ];
-
-        foreach ($data as $i => [$judul, $deskripsi, $status]) {
-            $this->simpan('halaman', $judul, [
-                'isi' => $deskripsi,
-                'status' => $status,
-                'payload' => ['deskripsi' => $deskripsi],
-            ], $admin, $i + 1);
-        }
-    }
-
     private function pengumuman(?User $admin): void
     {
+        // Semua contoh aktif dan rentangnya lebar supaya teks berjalan
+        // langsung terlihat di landing.
         $data = [
-            ['Pendaftaran Magang Batch 2 Dibuka!', 'Hero', 'Semua', '2026-11-01', '2026-11-30', '/daftar', 'aktif', 'Daftarkan diri Anda untuk periode magang November–Desember 2026. Kuota terbatas.'],
-            ['Ingat Isi Laporan Harian', 'Popup', 'Peserta', '2026-11-05', '2026-11-10', '/laporan-harian', 'aktif', 'Mohon pastikan laporan harian di aplikasi laporan terisi setiap hari kerja sebelum 10 November 2026 pukul 23:59 WIB.'],
-            ['Workshop UI/UX Design Dasar', 'Running Text', 'Peserta', '2026-11-15', '2026-11-15', '/kegiatan', 'nonaktif', 'Kuota masih tersedia untuk workshop Design Thinking.'],
+            ['Workshop UI/UX Design Dasar — kuota tersedia', now()->subDays(7)->toDateString(), now()->addDays(7)->toDateString(), 'Kuota masih tersedia untuk workshop Design Thinking.'],
+            ['Ingat isi laporan harian sebelum pukul 23.59 WIB', now()->subDays(7)->toDateString(), now()->addDays(7)->toDateString(), 'Laporan harian diisi melalui aplikasi laporan.'],
         ];
 
-        foreach ($data as $i => [$judul, $posisi, $target, $mulai, $selesai, $link, $status, $deskripsi]) {
+        foreach ($data as $i => [$judul, $mulai, $selesai, $deskripsi]) {
             $this->simpan('pengumuman', $judul, [
                 'isi' => $deskripsi,
-                'kategori' => $posisi,
-                'status' => $status,
                 'payload' => [
-                    'posisi' => $posisi,
-                    'target' => $target,
+                    'deskripsi' => $deskripsi,
                     'tanggal_mulai' => $mulai,
                     'tanggal_selesai' => $selesai,
-                    'link' => $link,
-                    'deskripsi' => $deskripsi,
                 ],
             ], $admin, $i + 1);
         }
     }
 
-    private function menu(?User $admin): void
+    private function cta(?User $admin): void
     {
-        $data = [
-            ['Beranda', '#home', 'Default', 'aktif'],
-            ['Kegiatan', '#kegiatan', 'Default', 'aktif'],
-            ['Dokumentasi', '#dokumentasi', 'Default', 'aktif'],
-            ['Profil Tim', '#profil', 'Default', 'aktif'],
-            ['Tentang', '/tentang-kami', 'Halaman', 'aktif'],
-            ['Blog', '/blog', 'Custom', 'nonaktif'],
-        ];
-
-        foreach ($data as $i => [$label, $url, $tipe, $status]) {
-            $this->simpan('menu', $label, [
-                'kategori' => $tipe,
-                'status' => $status,
-                'payload' => ['url' => $url, 'tipe' => $tipe],
-            ], $admin, $i + 1);
-        }
+        $this->simpan('cta', 'Siap tumbuh dan berkontribusi?', [
+            'payload' => [
+                'eyebrow' => 'Mulai perjalananmu',
+                'judul' => 'Siap tumbuh dan berkontribusi?',
+                'deskripsi' => 'MagangYuk adalah ruang untuk belajar, mencoba hal baru, dan menemukan peranmu di dunia kerja. Kenali programnya dan mulai langkahmu di sini.',
+                'tombol1' => 'Masuk ke ruang magang',
+                'link1' => '/login',
+                'tombol2' => 'Kenali program',
+                'link2' => '#tentang',
+                'catatan' => 'Satu ruang untuk peserta, pembimbing, dan admin.',
+            ],
+        ], $admin);
     }
 
-    private function dokumen(?User $admin): void
+    private function footer(?User $admin): void
     {
-        $data = [
-            ['Panduan Magang Komdigi 2026', 'panduan-magang-2026.pdf', 'Panduan', 'Publik', '2.4 MB'],
-            ['Template Laporan Harian', 'template-laporan-harian.docx', 'Template', 'Login saja', '156 KB'],
-            ['Form Penilaian Pembimbing', 'form-penilaian.xlsx', 'Form', 'Login saja', '98 KB'],
-        ];
-
-        foreach ($data as $i => [$nama, $file, $kategori, $akses, $ukuran]) {
-            $this->simpan('dokumen', $nama, [
-                'kategori' => $kategori,
-                'payload' => [
-                    'file' => $file,
-                    'tipe' => strtoupper(pathinfo($file, PATHINFO_EXTENSION)),
-                    'akses' => $akses,
-                    'ukuran' => $ukuran,
-                ],
-            ], $admin, $i + 1);
-        }
-    }
-
-    private function faq(?User $admin): void
-    {
-        $data = [
-            ['Siapa yang bisa mendaftar magang?', 'Mahasiswa aktif D3/D4/S1 semua jurusan yang telah menempuh minimal semester 5.'],
-            ['Berapa lama periode magang?', 'Satu periode berlangsung sekitar 12 minggu, mengikuti kalender periode yang dibuka admin.'],
-            ['Apakah magang ini bersertifikat?', 'Ya. Sertifikat terbit otomatis ketika periode magangmu selesai. Nilai akhir dari penguji akan mengisi sertifikat secara otomatis begitu disimpan.'],
-            ['Bagaimana mekanisme penilaian?', 'Pembimbing menilai empat kriteria berbobot setiap minggu; nilai akhir adalah rata-rata terbobot seluruh periode.'],
-        ];
-
-        foreach ($data as $i => [$pertanyaan, $jawaban]) {
-            $this->simpan('faq', $pertanyaan, [
-                'isi' => $jawaban,
-                'payload' => ['jawaban' => $jawaban],
-            ], $admin, $i + 1);
-        }
+        $this->simpan('footer', 'Footer', [
+            'payload' => [
+                'deskripsi' => 'Ruang informasi dan dokumentasi perjalanan MagangYuk 2026. Belajar hari ini, berkontribusi untuk esok.',
+                'alamat' => 'Jl. HM. Said No.27, Gaharu, Medan Timur, Sumatera Utara',
+                'copyright' => '© '.now()->year.' MagangYuk',
+            ],
+        ], $admin);
     }
 
     private function logAktivitas(?User $admin): void

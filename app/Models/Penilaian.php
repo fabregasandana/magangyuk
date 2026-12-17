@@ -56,8 +56,8 @@ class Penilaian extends Model
     }
 
     /**
-     * Hitung skor berbobot (0–100) dari nilai per-kriteria (skala 0–5)
-     * dan bobot tiap kriteria.
+     * Hitung skor berbobot (0–100) dari nilai per-kriteria (skala 0–100)
+     * dan bobot tiap kriteria: rata-rata tertimbang langsung dalam skala 0–100.
      */
     public static function hitungSkorBerbobot(array $nilaiPerKriteria): float
     {
@@ -76,22 +76,22 @@ class Penilaian extends Model
             }
             $bobot = (int) $bobotKriteria->get($kriteriaId);
             $totalBobot += $bobot;
-            $totalNilai += ((float) $nilai / 5) * $bobot;
+            $totalNilai += ((float) $nilai) * $bobot;
         }
 
         if ($totalBobot === 0) {
             return 0.0;
         }
 
-        return round($totalNilai / $totalBobot * 100, 2);
+        return round($totalNilai / $totalBobot, 2);
     }
 
-    /** Rata-rata nilai per-kriteria dalam skala 0–5 (untuk tampilan "4.3"). */
+    /** Rata-rata nilai per-kriteria (skala 0–100). */
     public function getNilaiRataRataAttribute(): string
     {
         $detail = $this->detail;
         if ($detail->isEmpty()) {
-            return number_format($this->total_skor / 20, 1);
+            return number_format((float) $this->total_skor, 1);
         }
 
         return number_format($detail->avg('nilai'), 1);

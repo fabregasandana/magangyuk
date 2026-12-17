@@ -28,7 +28,7 @@
                 <select id="filterStatus" class="text-xs font-medium bg-surface border border-subtle text-foreground rounded-xl px-3 py-2.5 focus:outline-none focus:border-komdigi-cerulean">
                     <option value="all">Semua Status</option>
                     <option value="aktif">Aktif</option>
-                    <option value="perhatian">Perlu Perhatian</option>
+                    <option value="perhatian">Butuh Perhatian</option>
                     <option value="selesai">Selesai</option>
                 </select>
                 <select id="filterPeriode" class="text-xs font-medium bg-surface border border-subtle text-foreground rounded-xl px-3 py-2.5 focus:outline-none focus:border-komdigi-cerulean">
@@ -55,7 +55,7 @@
         </div>
         <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-subtle text-xs font-semibold text-foreground">
             <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-            Perlu Perhatian: <span class="text-foreground font-bold">{{ $ringkasan['perhatian'] }}</span>
+            Butuh perhatian: <span class="text-foreground font-bold">{{ $ringkasan['perhatian'] }}</span>
         </div>
         <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-subtle text-xs font-semibold text-foreground">
             <span class="w-2 h-2 rounded-full bg-slate-400"></span>
@@ -108,7 +108,7 @@
                                 <span class="text-sm font-semibold {{ $p['hadir_color'] }}">{{ $p['kehadiran'] }}%</span>
                             </td>
                             <td class="px-4 py-4 text-center">
-                                <span class="text-sm font-semibold text-slate-300">{{ $p['laporan_harian'] }} entri</span>
+                                <span class="text-sm font-semibold text-muted">{{ $p['laporan_harian'] }} entri</span>
                             </td>
                             <td class="px-4 py-4">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full {{ $p['gaya']['badge'] }} text-[11px] font-bold">

@@ -32,7 +32,6 @@ Kalau ditanya hal yang bukan wilayah frontend pas Tanya-Jawab:
 > Untuk tech-nya singkatnya: Tailwind CSS dengan gaya kustom per area, Anime.js sama GSAP buat animasi, ApexCharts buat semua grafik, dan ikon dari Lucide."
 
 `[DEMO singkat: klik toggle dark mode sekali, lalu collapse sidebar]`
-
 ---
 
 ## PRESENTER A — LANDING PAGE & LOGIN

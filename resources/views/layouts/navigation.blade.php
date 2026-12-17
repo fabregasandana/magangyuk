@@ -1,34 +1,44 @@
 @php
     $isPenguji = auth()->user()?->isPenguji() ?? false;
     $isPembimbing = auth()->user()?->isPembimbing() ?? false;
+    // Elemen ke-5 (opsional) = key permission: item disembunyikan bila izin
+    // untuk role ini dicabut admin di Feature Pendukung → Role & Permission.
     $menus = [
         'peserta' => [
             ['Beranda', 'peserta.dashboard', 'layout-dashboard'],
-            ['Riwayat kehadiran', 'peserta.riwayat', 'history'],
-            ['Laporan harian', 'peserta.laporan-harian', 'book-open'],
-            ['Grafik perkembangan', 'peserta.grafik', 'chart-no-axes-combined'],
+            ['Riwayat kehadiran', 'peserta.riwayat', 'history', null, \App\Support\Akses::ABSENSI_LIHAT],
+            ['Laporan harian', 'peserta.laporan-harian', 'book-open', null, \App\Support\Akses::LAPORAN_LIHAT],
             ['Penilaian', 'peserta.penilaian', 'star'],
             ['Sertifikat', 'peserta.sertifikat', 'award'],
             ['Profil', 'peserta.profil', 'user-round'],
         ],
         'pembimbing' => array_values(array_filter([
-            ['Beranda', 'pembimbing.dashboard', 'layout-dashboard'],
+            ['Beranda', 'pembimbing.dashboard', 'layout-dashboard', null, \App\Support\Akses::DASHBOARD_PEMBIMBING],
             ['Daftar peserta', 'pembimbing.peserta', 'users-round', 'pembimbing.detailpeserta'],
-            $isPembimbing ? ['Rekap absensi', 'pembimbing.absensi', 'calendar-check'] : null,
-            // Menu penilaian hanya tampil untuk penguji; pembimbing tidak menilal.
-            $isPenguji ? ['Penilaian peserta', 'pembimbing.penilaianpeserta', 'star'] : null,
+            $isPembimbing ? ['Rekap absensi', 'pembimbing.absensi', 'calendar-check', null, \App\Support\Akses::ABSENSI_LIHAT] : null,
+            // Menu penilaian hanya tampil untuk penguji; pembimbing tidak menilai.
+            $isPenguji ? ['Penilaian peserta', 'pembimbing.penilaianpeserta', 'star', null, \App\Support\Akses::PENILAIAN_BERI] : null,
             ['Laporan bimbingan', 'pembimbing.laporanbimbingan', 'chart-no-axes-combined'],
             ['Profil', 'pembimbing.profile', 'user-round'],
         ])),
         'admin' => [
-            ['Dashboard', 'admin.dashboard', 'layout-dashboard'],
+            ['Dashboard', 'admin.dashboard', 'layout-dashboard', null, \App\Support\Akses::DASHBOARD_ADMIN],
             ['Manajemen peserta', 'admin.manajemen-peserta', 'users-round'],
             ['Manajemen penilai', 'admin.manajemen-penilai', 'user-round-check'],
             ['Laporan & penilaian', 'admin.kelola-penilaian', 'clipboard-check'],
             ['CMS konten', 'admin.cms', 'panels-top-left'],
             ['Fitur pendukung', 'admin.feature-pendukung', 'settings-2'],
+            ['Profil', 'admin.profil', 'user-round'],
         ],
     ];
+    // Buang item yang permission-nya dicabut untuk role yang sedang login.
+    $menus = array_map(
+        fn (array $items) => array_values(array_filter(
+            $items,
+            fn (array $item) => ! isset($item[4]) || \App\Support\Akses::punya($item[4]),
+        )),
+        $menus,
+    );
     $menu = $menus[$role];
     $sidebarName = auth()->user()?->nama_lengkap ?? ucfirst($role);
     $sidebarInitials = collect(explode(' ', trim($sidebarName)))->filter()->take(2)
@@ -54,7 +64,7 @@
         @foreach (array_slice($menu, 0, 3) as [$label, $route, $icon])
             <a href="{{ route($route) }}" class="bottom-nav-link {{ request()->routeIs($route) ? 'active' : '' }}" @if(request()->routeIs($route)) aria-current="page" @endif>
                 <i data-lucide="{{ $icon }}" class="w-5 h-5" aria-hidden="true"></i>
-                <span>{{ $role === 'admin' ? str_replace('Manajemen ', '', $label) : str_replace('Riwayat kehadiran', 'Riwayat', $label) }}</span>
+                <span>{{ $role === 'admin' ? ucfirst(str_replace('Manajemen ', '', $label)) : str_replace('Riwayat kehadiran', 'Riwayat', $label) }}</span>
             </a>
         @endforeach
         <button type="button" class="bottom-nav-link" data-navigation-toggle aria-controls="app-sidebar" aria-expanded="false" aria-label="Buka semua menu">
@@ -66,10 +76,10 @@
     <div class="navigation-backdrop" data-navigation-close aria-hidden="true"></div>
     <aside class="glass-sidebar" id="app-sidebar" aria-label="Navigasi {{ $role }}" tabindex="-1">
         <div class="sidebar-brand">
-            <a href="{{ route($role . '.dashboard') }}" class="app-brand" aria-label="Magang Komdigi — beranda">
-                <span class="sidebar-brand-mark"><i data-lucide="radio-tower" class="w-5 h-5" aria-hidden="true"></i></span>
+            <a href="{{ route($role . '.dashboard') }}" class="app-brand" aria-label="MagangYuk — beranda">
+                <span class="sidebar-brand-mark"><img src="{{ asset('images/kominfo-mark.png') }}" alt="" aria-hidden="true"></span>
                 <span class="sidebar-brand-text">
-                    <span class="sidebar-brand-name">Magang Komdigi</span>
+                    <span class="sidebar-brand-name">MagangYuk</span>
                     <span class="sidebar-brand-caption">Ruang tumbuh talenta digital</span>
                 </span>
             </a>

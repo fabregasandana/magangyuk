@@ -17,8 +17,8 @@ class CmsKonten extends Model
     protected $table = 'cms_konten';
 
     public const JENIS = [
-        'kegiatan', 'dokumentasi', 'anggota', 'halaman',
-        'pengumuman', 'hero', 'menu', 'dokumen', 'faq',
+        'hero', 'tentang', 'alur', 'kegiatan',
+        'dokumentasi', 'pengumuman', 'cta', 'footer',
     ];
 
     public function penulis(): BelongsTo
@@ -49,16 +49,15 @@ class CmsKonten extends Model
             }
         });
 
-        // Landing page me-cache bagian kegiatan & dokumentasi — buang setiap
-        // kali konten CMS ditulis ulang supaya admin langsung melihat hasil.
+        // Landing page me-cache seluruh konten publik — buang setiap kali
+        // konten CMS ditulis ulang supaya admin langsung melihat hasil.
         static::saved(fn () => self::buangCacheLanding());
         static::deleted(fn () => self::buangCacheLanding());
     }
 
     private static function buangCacheLanding(): void
     {
-        Cache::forget('landing:kegiatan');
-        Cache::forget('landing:dokumentasi');
+        Cache::forget('landing:cms');
     }
 
     public function getPayloadDataAttribute(): array

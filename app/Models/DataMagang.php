@@ -18,8 +18,9 @@ class DataMagang extends Model
     public const STATUSES = ['aktif', 'nonaktif', 'selesai', 'menunggu'];
 
     /**
-     * Empat bidang resmi Dinas Kominfo yang menjadi penempatan peserta;
-     * unit kerja pembimbing/penguji memakai prefiks "Bidang <nama>".
+     * Bidang resmi bawaan (fallback awal). Daftar aktif bisa ditambah/diubah
+     * admin dari menu Feature Pendukung dan tersimpan di tabel pengaturan
+     * (kunci `daftar_bidang`) — lihat daftarBidang().
      */
     public const BIDANG = [
         'Informasi dan Komunikasi Publik',
@@ -28,13 +29,27 @@ class DataMagang extends Model
         'Persandian dan Keamanan',
     ];
 
-    /** Unit kerja penilai (pembimbing/penguji): prefiks "Bidang" + nama bidang. */
-    public const UNIT_KERJA = [
-        'Bidang Informasi dan Komunikasi Publik',
-        'Bidang Aplikasi Informatika',
-        'Bidang Statistik Sektoral',
-        'Bidang Persandian dan Keamanan',
-    ];
+    /** Kunci pengaturan penyimpan daftar bidang aktif. */
+    public const KUNCI_BIDANG = 'daftar_bidang';
+
+    /**
+     * Daftar bidang aktif untuk penempatan peserta. Tanpa baris pengaturan,
+     * kembali ke BIDANG bawaan.
+     */
+    public static function daftarBidang(): array
+    {
+        $daftar = Pengaturan::ambil(self::KUNCI_BIDANG);
+
+        return is_array($daftar) && $daftar !== []
+            ? array_values(array_map(strval(...), $daftar))
+            : self::BIDANG;
+    }
+
+    /** Unit kerja penilai (pembimbing/penguji): prefiks "Bidang" + nama bidang aktif. */
+    public static function daftarUnitKerja(): array
+    {
+        return array_map(fn (string $bidang): string => 'Bidang '.$bidang, self::daftarBidang());
+    }
 
     protected function casts(): array
     {

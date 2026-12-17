@@ -26,6 +26,11 @@
 <div id="modalDelete" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
     <div class="absolute inset-0 modal-overlay" data-action="close-modal" data-target="modalDelete"></div>
     <div class="relative glass-strong rounded-3xl shadow-2xl w-full max-w-md border border-subtle">
+        <button type="button" data-action="close-modal" data-target="modalDelete"
+            class="absolute top-4 right-4 w-8 h-8 rounded-full bg-elevated flex items-center justify-center hover:bg-elevated transition"
+            aria-label="Tutup dialog">
+            <i data-lucide="x" class="w-4 h-4 text-foreground" aria-hidden="true"></i>
+        </button>
         <div class="p-6">
             <div class="flex items-start gap-4 mb-6">
                 <div class="w-11 h-11 rounded-2xl bg-rose-500/15 flex items-center justify-center shrink-0">
@@ -44,10 +49,7 @@
                 @foreach ($extraHapus as $namaExtra => $nilaiExtra)
                     <input type="hidden" name="{{ $namaExtra }}" value="{{ $nilaiExtra }}">
                 @endforeach
-                <div class="flex gap-3">
-                    <button type="button" data-action="close-modal" data-target="modalDelete" class="ui-button-secondary flex-1">Batal</button>
-                    <button type="submit" class="ui-button ui-button-danger flex-1">Hapus</button>
-                </div>
+                <button type="submit" class="ui-button ui-button-danger w-full">Hapus</button>
             </form>
         </div>
     </div>

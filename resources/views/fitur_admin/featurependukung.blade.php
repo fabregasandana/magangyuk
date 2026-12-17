@@ -6,7 +6,7 @@
     @php
         $aksiOptions = array_values(array_unique(array_column($logs, 'aksi')));
         sort($aksiOptions);
-        $jumlahHalamanLog = max(1, (int) ceil($logMeta['total'] / $logMeta['ditampilkan']));
+        $jumlahHalamanLog = max(1, (int) ceil($logMeta['total'] / max(1, (int) $logMeta['ditampilkan'])));
         $timeoutOptions = ['30 menit', '1 jam', '2 jam'];
         $keamanan = $pengaturan['keamanan'];
     @endphp
@@ -29,6 +29,8 @@
         <button type="button" data-action="switch-tab" data-group="fp" data-tab="role"
             data-title="{{ $sectionTitles['role'] }}"
             class="nav-tab px-4 py-2 text-xs font-semibold rounded-xl border border-subtle text-foreground"><i data-lucide="key-round" class="w-4 h-4 inline-block align-middle" aria-hidden="true"></i> Role &amp; Permission</button>
+        <button type="button" data-action="switch-tab" data-group="fp" data-tab="bidang"
+            class="nav-tab px-4 py-2 text-xs font-semibold rounded-xl border border-subtle text-foreground"><i data-lucide="network" class="w-4 h-4 inline-block align-middle" aria-hidden="true"></i> Bidang</button>
         <button type="button" data-action="switch-tab" data-group="fp" data-tab="pengaturan"
             data-title="{{ $sectionTitles['pengaturan'] }}"
             class="nav-tab px-4 py-2 text-xs font-semibold rounded-xl border border-subtle text-foreground"><i data-lucide="settings" class="w-4 h-4 inline-block align-middle" aria-hidden="true"></i> Pengaturan</button>
@@ -208,6 +210,70 @@
         </form>
     </div>
 
+    <!-- ==================== SECTION: BIDANG ==================== -->
+    <div id="sec-bidang" data-panel="bidang" data-group="fp" class="tab-panel space-y-5">
+        <form method="POST" action="{{ route('admin.bidang.store') }}"
+            class="glass-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end gap-4">
+            @csrf
+            <input type="hidden" name="mode" value="tambah">
+            <div class="flex-1">
+                <label class="block text-xs text-muted mb-1.5" for="bidangBaru">Nama Bidang Baru</label>
+                <input type="text" id="bidangBaru" name="nama"
+                    value="{{ old('nama') }}" required maxlength="120"
+                    placeholder="cth. Teknologi Informasi"
+                    class="w-full bg-surface border border-subtle text-foreground rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-komdigi-cerulean">
+                <p class="mt-1.5 text-[11px] text-muted">Nama tanpa prefiks “Bidang” — unit kerja penilai otomatis memakai prefiks tersebut.</p>
+            </div>
+            <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 text-sm ui-button">
+                <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
+                Tambah Bidang
+            </button>
+        </form>
+
+        <div class="glass-card rounded-2xl p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-bold text-foreground">Daftar Bidang</h3>
+                <span class="px-2.5 py-1 bg-blue-50 text-komdigi-blue text-[11px] font-bold rounded-full border border-blue-100">{{ count($bidang) }} bidang</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left" id="bidangTable">
+                    <thead>
+                        <tr class="border-b border-subtle text-[11px] uppercase tracking-wider text-muted">
+                            <th class="px-4 py-3 font-bold">Bidang</th>
+                            <th class="px-4 py-3 font-bold">Unit Kerja Penilai</th>
+                            <th class="px-4 py-3 font-bold text-center">Peserta</th>
+                            <th class="px-4 py-3 font-bold">Ubah Nama</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($bidang as $b)
+                            <tr class="table-row {{ $loop->last ? '' : 'border-b border-subtle' }}">
+                                <td class="px-4 py-3 text-sm font-semibold text-foreground">{{ $b['nama'] }}</td>
+                                <td class="px-4 py-3 text-sm text-muted">{{ $b['unit'] }}</td>
+                                <td class="px-4 py-3 text-sm text-foreground text-center tabular-nums">{{ $b['jumlah_peserta'] }}</td>
+                                <td class="px-4 py-3">
+                                    <form method="POST" action="{{ route('admin.bidang.store') }}" class="flex items-center gap-2">
+                                        @csrf
+                                        <input type="hidden" name="mode" value="ubah">
+                                        <input type="hidden" name="lama" value="{{ $b['nama'] }}">
+                                        <input type="text" name="nama" value="{{ old('nama', $b['nama']) }}" required maxlength="120"
+                                            aria-label="Nama baru untuk bidang {{ $b['nama'] }}"
+                                            class="w-full min-w-0 bg-surface border border-subtle text-foreground rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-komdigi-cerulean">
+                                        <button type="submit" title="Simpan nama baru"
+                                            class="shrink-0 w-8 h-8 rounded-lg bg-surface hover:bg-komdigi-blue/20 flex items-center justify-center text-muted hover:text-komdigi-blue transition">
+                                            <i data-lucide="check" class="w-4 h-4" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="mt-4 text-[11px] text-muted leading-relaxed">Perubahan nama bidang otomatis memperbarui penempatan seluruh peserta dan unit kerja penilai yang memakai nama lama. Daftar ini dipakai pada form Manajemen Peserta, form penilai, dan pencocokan penguji–peserta.</p>
+        </div>
+    </div>
+
     <!-- ==================== SECTION: PENGATURAN ==================== -->
     <div id="sec-pengaturan" data-panel="pengaturan" data-group="fp" class="tab-panel space-y-5">
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -218,6 +284,9 @@
                 <button type="button" data-action="switch-tab" data-group="set" data-tab="keamanan" id="stab-keamanan"
                     class="set-tab w-full text-left px-4 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-elevated flex items-center gap-3"><i data-lucide="lock-keyhole" class="w-4 h-4" aria-hidden="true"></i>
                     Keamanan</button>
+                <button type="button" data-action="switch-tab" data-group="set" data-tab="sertifikat" id="stab-sertifikat"
+                    class="set-tab w-full text-left px-4 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-elevated flex items-center gap-3"><i data-lucide="award" class="w-4 h-4" aria-hidden="true"></i>
+                    Sertifikat</button>
             </div>
             <div class="xl:col-span-2">
                 <div id="set-umum" data-panel="umum" data-group="set" class="set-panel">
@@ -318,6 +387,42 @@
                             class="px-5 py-2.5 text-sm ui-button">Simpan</button>
                     </form>
                 </div>
+                <div id="set-sertifikat" data-panel="sertifikat" data-group="set" class="set-panel hidden">
+                    <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+                        <div>
+                            <h3 class="text-base font-bold text-foreground">Template Sertifikat</h3>
+                            <p class="mt-1 text-xs text-muted leading-relaxed">Unggah gambar template sertifikat (A4 landscape, disarankan 2970×2100 px, maks. 4 MB).
+                                Gambar dipakai sebagai latar halaman cetak sertifikat. Bila kosong, sertifikat memakai desain bawaan sistem.</p>
+                        </div>
+
+                        @if ($templateSertifikat)
+                            <div class="flex flex-col sm:flex-row items-start gap-4 p-4 rounded-xl bg-surface border border-subtle">
+                                <img src="{{ Storage::disk('public')->url($templateSertifikat) }}" alt="Template sertifikat saat ini"
+                                    class="w-full sm:w-64 rounded-lg border border-subtle object-contain bg-white">
+                                <div class="flex-1 space-y-3">
+                                    <p class="text-xs text-muted">Template aktif — dipakai pada cetak sertifikat peserta.</p>
+                                    <form method="POST" action="{{ route('admin.sertifikat.template.hapus') }}"
+                                        onsubmit="return confirm('Hapus template sertifikat dan kembali ke desain bawaan?')">
+                                        @csrf
+                                        <button type="submit" class="px-4 py-2 text-sm font-semibold text-rose-400 bg-surface border border-subtle rounded-xl hover:bg-elevated transition">
+                                            Hapus Template
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        @endif
+
+                        <form method="POST" action="{{ route('admin.sertifikat.template') }}" enctype="multipart/form-data" class="space-y-3">
+                            @csrf
+                            <div>
+                                <label class="block text-xs text-muted mb-1.5" for="templateSertifikat">Gambar Template</label>
+                                <input type="file" id="templateSertifikat" name="template" accept="image/*" required
+                                    class="w-full bg-surface border border-subtle text-foreground rounded-xl px-4 py-2.5 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-elevated file:px-3 file:py-1.5 file:text-foreground file:text-xs file:font-semibold">
+                            </div>
+                            <button type="submit" class="px-5 py-2.5 text-sm ui-button">{{ $templateSertifikat ? 'Ganti Template' : 'Unggah Template' }}</button>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -356,9 +461,7 @@
                     <textarea rows="2" id="roleDeskripsi" name="deskripsi"
                         class="w-full bg-surface border border-subtle text-foreground rounded-xl px-4 py-2.5 text-sm resize-none">{{ old('deskripsi') }}</textarea>
                 </div>
-                <div class="flex justify-end gap-3">
-                    <button type="button" data-action="close-modal" data-target="modalRole"
-                        class="px-4 py-2.5 text-sm font-semibold text-foreground bg-surface border border-subtle rounded-xl">Batal</button>
+                <div class="flex justify-end">
                     <button type="submit"
                         class="px-5 py-2.5 text-sm ui-button">Simpan</button>
                 </div>

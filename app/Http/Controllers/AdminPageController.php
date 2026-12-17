@@ -15,6 +15,7 @@ use App\Models\PenilaianDetail;
 use App\Models\Periode;
 use App\Models\Sertifikat;
 use App\Models\User;
+use App\Support\Akses;
 use App\Support\Kinerja;
 use App\Support\Sanitizer;
 use Illuminate\Database\Eloquent\Collection;
@@ -22,6 +23,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -38,7 +40,7 @@ use ZipArchive;
  * Konvensi penting:
  *  - Semua class Tailwind berasal dari konstanta statis di bawah; dilarang
  *    merakit class secara dinamis (Tailwind JIT akan memangkasnya).
- *  - Skala nilai: penilaian_detail.nilai = 0–5, penilaian.total_skor = 0–100.
+ *  - Skala nilai: penilaian_detail.nilai = 0–100, penilaian.total_skor = 0–100.
  *  - Kode tampilan (MKD-…, PMB-…, PNL-…) dipakai view sebagai identitas baris.
  *    Controller menerjemahkannya kembali ke id numerik lewat helper cari*().
  *  - Setiap aksi menulis ActivityLog::catat().
@@ -72,29 +74,19 @@ class AdminPageController extends Controller
         ['icon' => 'bg-pink-500/20 text-pink-400', 'nomor' => 'bg-pink-500 text-white', 'bar' => 'from-pink-500 to-rose-500'],
     ];
 
-    private const GAYA_HALAMAN = [
-        'bg-sky-500/20 text-sky-400',
-        'bg-emerald-500/20 text-emerald-400',
-        'bg-amber-500/20 text-amber-400',
-        'bg-violet-500/20 text-violet-400',
-        'bg-pink-500/20 text-pink-400',
-        'bg-slate-500/20 text-slate-400',
+    /** Isi bawaan tiga kartu section "Tentang" (dipakai bila belum diisi CMS). */
+    private const TENTANG_BAWAAN = [
+        ['judul' => 'Belajar di lingkungan kerja nyata', 'deskripsi' => 'Kenali kegiatan MagangYuk 2026 melalui informasi dan cerita yang dipublikasikan di portal ini.', 'link_teks' => 'Kenali kegiatan kami', 'link' => '#kegiatan'],
+        ['judul' => 'Berkembang bersama tim', 'deskripsi' => 'Peserta mencatat proses belajar, pembimbing memberi arahan, dan admin menjaga program tetap berjalan rapi.', 'link_teks' => 'Akses ruang anggota', 'link' => '/login'],
+        ['judul' => 'Setiap proses layak dicatat', 'deskripsi' => 'Temukan dokumentasi kegiatan sebagai bagian dari cerita belajar dan kolaborasi selama masa magang.', 'link_teks' => 'Jelajahi dokumentasi', 'link' => '#dokumentasi'],
     ];
 
-    /** posisi pengumuman (lowercase) => [class badge, class ikon]. */
-    private const GAYA_PENGUMUMAN = [
-        'hero' => ['kat-hero', 'bg-pink-500/20 text-pink-400'],
-        'popup' => ['kat-popup', 'bg-amber-500/20 text-amber-400'],
-        'running text' => ['kat-running', 'bg-sky-500/20 text-sky-400'],
-    ];
-
-    /** label tipe dokumen => class badge. */
-    private const GAYA_DOKUMEN = [
-        'PDF' => 'bg-rose-500/20 text-rose-400',
-        'DOC' => 'bg-emerald-500/20 text-emerald-400',
-        'XLS' => 'bg-violet-500/20 text-violet-400',
-        'PPT' => 'bg-amber-500/20 text-amber-400',
-        'LAIN' => 'bg-sky-500/20 text-sky-400',
+    /** Isi bawaan empat tahap section "Alur" (dipakai bila belum diisi CMS). */
+    private const ALUR_BAWAAN = [
+        ['judul' => 'Pembekalan', 'deskripsi' => 'Orientasi program, aturan, dan target belajar sebelum terjun.'],
+        ['judul' => 'Aktivitas harian', 'deskripsi' => 'Absensi dan laporan harian tercatat rapi setiap hari kerja.'],
+        ['judul' => 'Bimbingan', 'deskripsi' => 'Pembimbing memberi arahan dan meninjau hasil kerjamu.'],
+        ['judul' => 'Penilaian & sertifikat', 'deskripsi' => 'Nilai akhir dirangkum dan sertifikat terbit di akhir periode.'],
     ];
 
     /** kategori CMS (lowercase) => class badge (.kat-*). */
@@ -156,6 +148,8 @@ class AdminPageController extends Controller
         'ubah_role' => 'UPDATE',
         'tambah_role' => 'CREATE',
         'ubah_bobot' => 'UPDATE',
+        'tambah_bidang' => 'CREATE',
+        'ubah_bidang' => 'UPDATE',
         'absen' => 'CREATE',
         'absen_masuk' => 'CREATE',
         'absen_pulang' => 'UPDATE',
@@ -174,26 +168,6 @@ class AdminPageController extends Controller
         'IMPORT' => 'bg-teal-500/15 text-teal-400',
         'DELETE' => 'bg-rose-500/15 text-rose-400',
         'SYSTEM' => 'bg-slate-500/15 text-slate-400',
-    ];
-
-    /** Matriks permission default (grup => daftar item). */
-    private const PERMISSION_DEFAULT = [
-        ['grup' => 'Dashboard', 'items' => [
-            ['label' => 'Lihat Dashboard Admin', 'admin' => true, 'pembimbing' => false, 'penguji' => false, 'peserta' => false],
-            ['label' => 'Lihat Dashboard Pembimbing', 'admin' => true, 'pembimbing' => true, 'penguji' => true, 'peserta' => false],
-        ]],
-        ['grup' => 'Aktivitas peserta', 'items' => [
-            ['label' => 'Lihat rekap absensi (sinkron dari aplikasi absensi)', 'admin' => true, 'pembimbing' => true, 'penguji' => true, 'peserta' => true],
-            ['label' => 'Lihat laporan harian (sinkron dari aplikasi laporan)', 'admin' => false, 'pembimbing' => true, 'penguji' => true, 'peserta' => true],
-        ]],
-        ['grup' => 'Penilaian', 'items' => [
-            ['label' => 'Memberi penilaian akhir', 'admin' => true, 'pembimbing' => false, 'penguji' => true, 'peserta' => false],
-            ['label' => 'Atur bobot penilaian', 'admin' => true, 'pembimbing' => false, 'penguji' => false, 'peserta' => false],
-        ]],
-        ['grup' => 'Sistem', 'items' => [
-            ['label' => 'Manajemen periode & institusi', 'admin' => true, 'pembimbing' => false, 'penguji' => false, 'peserta' => false],
-            ['label' => 'Pengaturan sistem & role', 'admin' => true, 'pembimbing' => false, 'penguji' => false, 'peserta' => false],
-        ]],
     ];
 
     /** Definisi role bawaan sistem. */
@@ -229,6 +203,9 @@ class AdminPageController extends Controller
     /** Cache rekap peserta per-request agar halaman tidak query berulang. */
     private ?array $rekapCache = null;
 
+    /** Jumlah baris per halaman untuk tabel manajemen. */
+    private const PER_HALAMAN = 8;
+
     /** Cache periode aktif per-request (periodeAktif() dipanggil berkali-kali). */
     private ?Periode $periodeCache = null;
 
@@ -240,6 +217,7 @@ class AdminPageController extends Controller
 
     public function dashboard()
     {
+        Akses::pastikanBoleh(Akses::DASHBOARD_ADMIN);
         $perRole = User::selectRaw('role, COUNT(*) as total')->groupBy('role')->pluck('total', 'role');
 
         $masuk = ActivityLog::where('aksi', 'login')
@@ -278,6 +256,7 @@ class AdminPageController extends Controller
     public function manajemenPeserta()
     {
         $rekap = $this->rekapPeserta();
+        [$pesertaHalaman, $pagination] = $this->halamankan($rekap);
 
         return view('fitur_admin/manajemenpeserta', [
             'pesertaStats' => [
@@ -286,11 +265,11 @@ class AdminPageController extends Controller
                 'nonaktif' => count(array_filter($rekap, fn (array $r) => $r['status'] === 'nonaktif')),
                 'selesai' => count(array_filter($rekap, fn (array $r) => $r['status'] === 'selesai')),
             ],
-            'peserta' => $rekap,
+            'peserta' => $pesertaHalaman,
             'institusiOptions' => $this->opsiInstitusi(),
             'pembimbingOptions' => $this->opsiPembimbing(),
             'bidangOptions' => $this->opsiBidang(),
-            'pagination' => $this->paginationMeta(count($rekap), count($rekap)),
+            'pagination' => $pagination,
             'periodeProgress' => $this->periodeAktif()?->progress ?? 0,
         ]);
     }
@@ -421,15 +400,19 @@ class AdminPageController extends Controller
             'rata_skor' => Kinerja::rataSkor(array_column($baris, 'skor_persen')),
         ];
 
+        [$pembimbingHalaman, $paginationPembimbing] = $this->halamankan($barisPembimbing, 'pmb_page');
+        [$pengujiHalaman, $paginationPenguji] = $this->halamankan($barisPenguji, 'pgj_page');
+
         return view('fitur_admin/manajemenpenilai', [
             'pembimbingStats' => $stats($barisPembimbing, $semuaPeserta->whereNotNull('pembimbing_id')->count()),
             'pengujiStats' => $stats($barisPenguji, $semuaPeserta->whereNotNull('penguji_id')->count()),
-            'pembimbing' => $barisPembimbing,
-            'penguji' => $barisPenguji,
+            'pembimbing' => $pembimbingHalaman,
+            'penguji' => $pengujiHalaman,
             'unitOptions' => $this->opsiUnit(),
             'pesertaTerassign' => array_slice($ringkasPeserta, 0, 2),
             'pesertaTersedia' => $ringkasPeserta,
-            'pagination' => $this->paginationMeta(count($barisPembimbing) + count($barisPenguji), count($penilai)),
+            'paginationPembimbing' => $paginationPembimbing,
+            'paginationPenguji' => $paginationPenguji,
             'periodeProgress' => $this->periodeAktif()?->progress ?? 0,
         ]);
     }
@@ -484,9 +467,9 @@ class AdminPageController extends Controller
                 'initial' => $p->peserta?->inisial ?: '??',
                 'gradient' => $this->gradientUntuk($i, $p->peserta?->status ?? 'aktif'),
                 'nilai' => number_format($nilai, 1),
-                'nilai_class' => $nilai >= 4.0
+                'nilai_class' => $nilai >= 80
                     ? 'text-komdigi-cerulean'
-                    : ($nilai >= 3.5 ? 'text-amber-400' : 'text-rose-400'),
+                    : ($nilai >= 70 ? 'text-amber-400' : 'text-rose-400'),
                 'penilai' => $p->penilai?->name ?: '-',
                 'penilai_role' => $p->penilai?->role === User::ROLE_PENGUJI ? 'Penguji' : 'Penilai',
                 'tanggal' => $p->tanggal_format ?: ($p->created_at?->translatedFormat('j M Y') ?? '-'),
@@ -495,8 +478,10 @@ class AdminPageController extends Controller
                 'skor' => (int) round($p->total_skor),
                 'di_override' => (bool) $p->di_override_admin,
                 'rincian' => $p->detail->map(fn (PenilaianDetail $d) => [
+                    'id' => (int) $d->kriteria_penilaian_id,
                     'kriteria' => $d->kriteria?->nama ?: 'Kriteria',
                     'nilai' => round((float) $d->nilai, 1),
+                    'auto' => (bool) $d->kriteria?->auto_absensi,
                 ])->all(),
                 'catatan' => $p->komentar ?: 'Tidak ada catatan dari pembimbing.',
             ];
@@ -530,7 +515,7 @@ class AdminPageController extends Controller
             'totalBobot' => (int) $kriteriaModel->where('aktif', true)->sum('bobot'),
             'penilaian' => $penilaian,
             'auditLog' => $auditLog,
-            'pagination' => $this->paginationMeta(count($penilaian), Penilaian::count()),
+            'pagination' => $this->metaDaftarTerakhir(count($penilaian), Penilaian::count()),
             'periodeProgress' => $this->periodeAktif()?->progress ?? 0,
         ]);
     }
@@ -541,7 +526,6 @@ class AdminPageController extends Controller
 
         $kegiatan = $grup->get('kegiatan', collect());
         $dokumentasi = $grup->get('dokumentasi', collect());
-        $anggota = $grup->get('anggota', collect());
 
         return view('fitur_admin/cms', [
             'kegiatanStats' => [
@@ -556,23 +540,94 @@ class AdminPageController extends Controller
                 'unpublished' => $dokumentasi->where('status', '!=', 'aktif')->count(),
                 'kategori' => $dokumentasi->pluck('kategori')->filter()->unique()->count(),
             ],
-            'anggotaStats' => [
-                'total' => $anggota->count(),
-                'peserta' => $anggota->filter(fn (CmsKonten $c) => str_contains(strtolower((string) ($c->payload['posisi'] ?? $c->kategori)), 'peserta'))->count(),
-                'pembimbing' => $anggota->filter(fn (CmsKonten $c) => str_contains(strtolower((string) ($c->payload['posisi'] ?? $c->kategori)), 'pembimbing'))->count(),
-                'aktif' => $anggota->where('status', 'aktif')->count(),
-            ],
             'kegiatan' => $this->barisKegiatan($kegiatan),
             'dokumentasi' => $this->barisDokumentasi($dokumentasi),
-            'anggota' => $this->barisAnggota($anggota),
-            'halaman' => $this->barisHalaman($grup->get('halaman', collect())),
             'pengumuman' => $this->barisPengumuman($grup->get('pengumuman', collect())),
             'hero' => $this->dataHero($grup->get('hero', collect())->first()),
-            'menu' => $this->barisMenu($grup->get('menu', collect())),
-            'dokumen' => $this->barisDokumen($grup->get('dokumen', collect())),
-            'faq' => $this->barisFaq($grup->get('faq', collect())),
-            'periodeProgress' => $this->periodeAktif()?->progress ?? 0,
+            'tentang' => $this->dataTentang($grup->get('tentang', collect())->first()),
+            'alur' => $this->dataAlur($grup->get('alur', collect())->first()),
+            'cta' => $this->dataCta($grup->get('cta', collect())->first()),
+            'footer' => $this->dataFooter($grup->get('footer', collect())->first()),
         ]);
+    }
+
+    /** Halaman profil admin: identitas akun + foto + ganti password. */
+    public function profil()
+    {
+        $user = auth()->user();
+
+        return view('fitur_admin.profil', [
+            'akun' => [
+                'nama' => $user->nama_lengkap,
+                'email' => $user->email,
+                'inisial' => $user->inisial,
+                'avatar' => $user->urlAvatar(),
+                'role' => 'Administrator',
+            ],
+        ]);
+    }
+
+    /** Simpan foto profil admin. */
+    public function simpanFotoProfil(Request $request)
+    {
+        $request->validate([
+            'foto' => ['required', 'image', 'max:2048'],
+        ], [
+            'foto.required' => 'Mohon pilih foto terlebih dahulu.',
+            'foto.image' => 'Berkas harus berupa gambar (JPG, PNG, WebP).',
+            'foto.max' => 'Ukuran foto maksimal 2 MB.',
+        ]);
+
+        $user = auth()->user();
+        $user->simpanAvatar($request->file('foto'));
+
+        ActivityLog::catat('profil', 'Memperbarui foto profil admin.', $user);
+
+        return back()->with('success', 'Foto profil berhasil diperbarui!');
+    }
+
+    /** Hapus foto profil admin (kembali ke inisial). */
+    public function hapusFotoProfil()
+    {
+        $user = auth()->user();
+
+        if (empty($user->avatar_path)) {
+            return redirect()->route('admin.profil')->with('error', 'Belum ada foto profil untuk dihapus.');
+        }
+
+        $user->buangAvatar();
+
+        ActivityLog::catat('profil', 'Menghapus foto profil admin.', $user);
+
+        return redirect()->route('admin.profil')->with('success', 'Foto profil berhasil dihapus.');
+    }
+
+    /** Ganti password akun admin. */
+    public function gantiPasswordProfil(Request $request)
+    {
+        $request->validate([
+            'password_lama' => ['required', 'string'],
+            'password_baru' => ['required', 'string', 'min:8', 'confirmed', 'different:password_lama'],
+        ], [
+            'password_lama.required' => 'Mohon isi password saat ini.',
+            'password_baru.required' => 'Mohon isi password baru.',
+            'password_baru.min' => 'Password baru minimal 8 karakter.',
+            'password_baru.confirmed' => 'Konfirmasi password tidak cocok.',
+            'password_baru.different' => 'Password baru tidak boleh sama dengan password lama.',
+        ]);
+
+        $user = auth()->user();
+
+        if (! Hash::check($request->input('password_lama'), $user->password)) {
+            return back()->withErrors(['password_lama' => 'Password saat ini tidak sesuai.'])->withInput();
+        }
+
+        // Kolom password memakai cast "hashed", jadi cukup isi nilai mentahnya.
+        $user->update(['password' => $request->input('password_baru')]);
+
+        ActivityLog::catat('keamanan', 'Mengubah password akun admin.', $user);
+
+        return back()->with('success', 'Password berhasil diubah!');
     }
 
     public function featurePendukung()
@@ -591,7 +646,51 @@ class AdminPageController extends Controller
             'roles' => $this->daftarRole(),
             'permissionMatrix' => $this->matriksPermission(),
             'pengaturan' => $this->dataPengaturan(),
+            'bidang' => $this->dataBidang(),
+            'templateSertifikat' => Pengaturan::ambil('sertifikat_template'),
         ]);
+    }
+
+    /** Unggah/replace gambar template sertifikat (latar cetak sertifikat). */
+    public function unggahTemplateSertifikat(Request $request)
+    {
+        $request->validate([
+            'template' => ['required', 'image', 'max:4096'],
+        ], [
+            'template.required' => 'Mohon pilih gambar template terlebih dahulu.',
+            'template.image' => 'Berkas harus berupa gambar (JPG, PNG, WebP).',
+            'template.max' => 'Ukuran gambar maksimal 4 MB.',
+        ]);
+
+        $lama = Pengaturan::ambil('sertifikat_template');
+        if ($lama && Storage::disk('public')->exists($lama)) {
+            Storage::disk('public')->delete($lama);
+        }
+
+        Pengaturan::simpan('sertifikat_template', $request->file('template')->store('sertifikat', 'public'));
+
+        ActivityLog::catat('pengaturan', 'Memperbarui template gambar sertifikat.', auth()->user());
+
+        return back()->with('success', 'Template sertifikat berhasil diperbarui.');
+    }
+
+    /** Hapus gambar template sertifikat — kembali ke desain bawaan. */
+    public function hapusTemplateSertifikat()
+    {
+        $lama = Pengaturan::ambil('sertifikat_template');
+        if (! $lama) {
+            return redirect()->route('admin.feature-pendukung')->with('error', 'Belum ada template sertifikat yang diunggah.');
+        }
+
+        if (Storage::disk('public')->exists($lama)) {
+            Storage::disk('public')->delete($lama);
+        }
+
+        Pengaturan::simpan('sertifikat_template', null);
+
+        ActivityLog::catat('pengaturan', 'Menghapus template gambar sertifikat (kembali ke desain bawaan).', auth()->user());
+
+        return redirect()->route('admin.feature-pendukung')->with('success', 'Template sertifikat dihapus - sertifikat memakai desain bawaan.');
     }
 
     /* ================================================================== */
@@ -630,7 +729,7 @@ class AdminPageController extends Controller
             'prodi' => ['required', 'string', 'max:120'],
             'pembimbing' => ['nullable', 'string', 'max:30'],
             'penempatan' => ['required', 'string', 'max:255'],
-            'bidang' => ['required', 'string', Rule::in(DataMagang::BIDANG)],
+            'bidang' => ['required', 'string', Rule::in(DataMagang::daftarBidang())],
             'password' => ['nullable', 'string', 'min:6', 'max:60'],
             'mulai' => ['required', 'date'],
             'selesai' => ['required', 'date', 'after:mulai'],
@@ -780,7 +879,7 @@ class AdminPageController extends Controller
 
         ActivityLog::catat('hapus_peserta', "Menghapus peserta {$nama} ({$kode}) beserta seluruh datanya");
 
-        return back()->with('success', "Peserta {$nama} berhasil dihapus.");
+        return redirect()->route('admin.manajemen-peserta')->with('success', "Peserta {$nama} berhasil dihapus.");
     }
 
     public function assignPeserta(Request $request)
@@ -898,7 +997,7 @@ class AdminPageController extends Controller
                 'nullable', 'string', 'max:20',
                 Rule::unique('data_diri', 'no_hp')->ignore($user?->dataDiri?->id),
             ],
-            'unit' => ['required', 'string', Rule::in(DataMagang::UNIT_KERJA)],
+            'unit' => ['required', 'string', Rule::in(DataMagang::daftarUnitKerja())],
             'jabatan' => ['nullable', 'string', 'max:120'],
             'status' => ['required', 'in:aktif,nonaktif'],
         ], [], ['nip' => 'NIP', 'hp' => 'No. HP']);
@@ -988,7 +1087,7 @@ class AdminPageController extends Controller
         $kolom = $user->isPenguji() ? 'penguji_id' : 'pembimbing_id';
         $jumlah = DataMagang::where($kolom, $user->id)->count();
         if ($jumlah > 0) {
-            return back()->with('error', "{$user->name} masih ditugaskan pada {$jumlah} peserta. Pindahkan lebih dulu sebelum menghapus.");
+            return redirect()->route('admin.manajemen-penilai')->with('error', "{$user->name} masih ditugaskan pada {$jumlah} peserta. Pindahkan lebih dulu sebelum menghapus.");
         }
 
         $nama = $user->name;
@@ -997,7 +1096,7 @@ class AdminPageController extends Controller
 
         ActivityLog::catat('hapus_pembimbing', "Menghapus {$user->role} {$nama}");
 
-        return back()->with('success', "{$nama} berhasil dihapus.");
+        return redirect()->route('admin.manajemen-penilai')->with('success', "{$nama} berhasil dihapus.");
     }
 
     /**
@@ -1101,6 +1200,7 @@ class AdminPageController extends Controller
      */
     public function storeKriteria(Request $request)
     {
+        Akses::pastikanBoleh(Akses::PENILAIAN_BOBOT);
         $kode = trim((string) $request->input('id', ''));
         $kriteria = $kode !== '' ? KriteriaPenilaian::where('kode', $kode)->first() : null;
 
@@ -1164,6 +1264,7 @@ class AdminPageController extends Controller
      */
     public function destroyKriteria(Request $request)
     {
+        Akses::pastikanBoleh(Akses::PENILAIAN_BOBOT);
         $request->validate(['id' => ['required', 'string', 'max:20']]);
 
         $kriteria = KriteriaPenilaian::where('kode', $request->input('id'))->first();
@@ -1174,7 +1275,7 @@ class AdminPageController extends Controller
             $this->normalisasiBobot();
             ActivityLog::catat('hapus_kriteria', "Menonaktifkan kriteria {$kriteria->nama} (sudah dipakai penilaian)");
 
-            return back()->with('warning', "Kriteria {$kriteria->nama} dinonaktifkan karena sudah dipakai pada riwayat penilaian.");
+            return redirect()->route('admin.kelola-penilaian')->with('warning', "Kriteria {$kriteria->nama} dinonaktifkan karena sudah dipakai pada riwayat penilaian.");
         }
 
         $nama = $kriteria->nama;
@@ -1183,42 +1284,58 @@ class AdminPageController extends Controller
 
         ActivityLog::catat('hapus_kriteria', "Menghapus kriteria penilaian {$nama}");
 
-        return back()->with('success', "Kriteria {$nama} berhasil dihapus.");
+        return redirect()->route('admin.kelola-penilaian')->with('success', "Kriteria {$nama} berhasil dihapus.");
     }
 
     /**
-     * Koreksi nilai oleh admin: nilai_baru berskala 0–5 (rata-rata target).
-     * Detail per-kriteria diskalakan proporsional, total_skor dihitung ulang
+     * Koreksi nilai oleh admin: nilai per-kriteria berskala 0–100.
+     * Detail per-kriteria diubah langsung, total_skor dihitung ulang
      * di server memakai bobot kriteria — bukan dari input klien.
      */
     public function overridePenilaian(Request $request)
     {
         $data = $request->validate([
             'penilaian_id' => ['required', 'string', 'max:30'],
-            'nilai_baru' => ['required', 'numeric', 'min:0', 'max:5'],
+            'kriteria' => ['required', 'array'],
+            'kriteria.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'alasan' => ['required', 'string', 'min:10', 'max:500'],
-        ], [], ['penilaian_id' => 'Penilaian', 'nilai_baru' => 'Nilai baru']);
+        ], [], ['penilaian_id' => 'Penilaian', 'alasan' => 'Alasan koreksi']);
 
-        $id = (int) substr($data['penilaian_id'], 4);
+        $id = (int) substr((string) $data['penilaian_id'], 4);
         $penilaian = Penilaian::with('detail.kriteria')->find($id);
         abort_if($penilaian === null, 404, 'Penilaian tidak ditemukan.');
 
-        $target = round((float) $data['nilai_baru'], 1);
+        // Koreksi per kriteria, sama seperti alur penguji: skala 0–100.
+        // Kriteria auto-absensi tetap mengikuti rekap absensi.
+        $perubahan = [];
+        foreach ($penilaian->detail as $detail) {
+            if ($detail->kriteria?->auto_absensi) {
+                continue;
+            }
+
+            $skalaSeratus = $data['kriteria'][$detail->kriteria_penilaian_id] ?? null;
+            if ($skalaSeratus === null || $skalaSeratus === '') {
+                continue;
+            }
+
+            $nilai = round(max(0, min(100, (float) $skalaSeratus)), 2);
+            if (abs($nilai - (float) $detail->nilai) >= 0.005) {
+                $perubahan[$detail->kriteria_penilaian_id] = [
+                    'detail' => $detail,
+                    'baru' => $nilai,
+                    'lama' => round((float) $detail->nilai, 2),
+                ];
+            }
+        }
+
+        if ($perubahan === []) {
+            return back()->with('error', 'Tidak ada nilai kriteria yang berubah — koreksi tidak disimpan.');
+        }
+
         $lama = (float) $penilaian->nilai_rata_rata;
 
-        DB::transaction(function () use ($penilaian, $target, $lama) {
-            $faktor = $lama > 0 ? $target / $lama : 0;
-
-            foreach ($penilaian->detail as $detail) {
-                // Kriteria auto-absensi tidak boleh dikoreksi manual: nilainya
-                // mengikuti data absensi, jadi biarkan apa adanya.
-                if ($detail->kriteria?->auto_absensi) {
-                    continue;
-                }
-
-                $nilai = $faktor > 0
-                    ? round(min(5, max(0, (float) $detail->nilai * $faktor)), 2)
-                    : round($target, 2);
+        DB::transaction(function () use ($penilaian, $perubahan): void {
+            foreach ($perubahan as ['detail' => $detail, 'baru' => $nilai]) {
                 $detail->update(['nilai' => $nilai]);
             }
 
@@ -1229,7 +1346,8 @@ class AdminPageController extends Controller
             );
 
             $catatan = trim((string) $penilaian->komentar);
-            $tambahan = '[Koreksi admin '.now()->translatedFormat('j M Y').': '.$this->teksBersih(request('alasan')).']';
+            $tambahan = '[Koreksi admin '.now()->translatedFormat('j M Y').': '.count($perubahan)
+                .' kriteria — '.$this->teksBersih(request('alasan')).']';
 
             $penilaian->update([
                 'total_skor' => $skor,
@@ -1239,9 +1357,13 @@ class AdminPageController extends Controller
             ]);
         });
 
+        $rincian = implode(', ', array_map(
+            fn (array $p): string => ($p['detail']->kriteria?->nama ?: 'Kriteria').' '.number_format($p['lama'], 1).'→'.number_format($p['baru'], 1),
+            $perubahan,
+        ));
         ActivityLog::catat(
             'koreksi_penilaian',
-            sprintf('Koreksi nilai %s: %s → %s', $penilaian->peserta?->name ?? 'peserta', number_format($lama, 1), number_format($target, 1)),
+            sprintf('Koreksi nilai %s: %s → %s (%s)', $penilaian->peserta?->name ?? 'peserta', number_format($lama, 1), $penilaian->refresh()->nilai_rata_rata, $rincian),
         );
 
         return back()->with('success', 'Koreksi penilaian berhasil disimpan.');
@@ -1263,10 +1385,39 @@ class AdminPageController extends Controller
                 'link1' => ['nullable', 'string', 'max:255'],
                 'tombol2' => ['nullable', 'string', 'max:60'],
                 'link2' => ['nullable', 'string', 'max:255'],
-                'tanggal_mulai' => ['nullable', 'date'],
-                'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
-                'status_periode' => ['nullable', 'string', 'max:60'],
-                'gambar' => ['nullable', 'image', 'max:4096'],
+            ],
+            'tentang' => [
+                'kicker' => ['nullable', 'string', 'max:60'],
+                'judul' => ['required', 'string', 'max:255'],
+                'deskripsi' => ['nullable', 'string', 'max:1000'],
+                'kartu' => ['nullable', 'array', 'max:3'],
+                'kartu.*.judul' => ['nullable', 'string', 'max:255'],
+                'kartu.*.deskripsi' => ['nullable', 'string', 'max:500'],
+                'kartu.*.link_teks' => ['nullable', 'string', 'max:60'],
+                'kartu.*.link' => ['nullable', 'string', 'max:255'],
+            ],
+            'alur' => [
+                'kicker' => ['nullable', 'string', 'max:60'],
+                'judul' => ['required', 'string', 'max:255'],
+                'deskripsi' => ['nullable', 'string', 'max:1000'],
+                'tahap' => ['nullable', 'array', 'max:4'],
+                'tahap.*.judul' => ['nullable', 'string', 'max:255'],
+                'tahap.*.deskripsi' => ['nullable', 'string', 'max:500'],
+            ],
+            'cta' => [
+                'eyebrow' => ['nullable', 'string', 'max:60'],
+                'judul' => ['required', 'string', 'max:255'],
+                'deskripsi' => ['nullable', 'string', 'max:500'],
+                'tombol1' => ['nullable', 'string', 'max:60'],
+                'link1' => ['nullable', 'string', 'max:255'],
+                'tombol2' => ['nullable', 'string', 'max:60'],
+                'link2' => ['nullable', 'string', 'max:255'],
+                'catatan' => ['nullable', 'string', 'max:255'],
+            ],
+            'footer' => [
+                'deskripsi' => ['nullable', 'string', 'max:500'],
+                'alamat' => ['nullable', 'string', 'max:255'],
+                'copyright' => ['nullable', 'string', 'max:120'],
             ],
             'kegiatan' => [
                 'id' => ['nullable', 'integer'],
@@ -1285,59 +1436,13 @@ class AdminPageController extends Controller
                 'foto' => ['required', 'array', 'min:1'],
                 'foto.*' => ['image', 'max:4096'],
             ],
-            'anggota' => [
-                'id' => ['nullable', 'integer'],
-                'nama' => ['required', 'string', 'max:255'],
-                'posisi' => ['required', 'string', 'max:60'],
-                'status' => ['required', 'in:aktif,nonaktif'],
-                'institusi' => ['nullable', 'string', 'max:255'],
-                'bio' => ['nullable', 'string', 'max:1000'],
-                'instagram' => ['nullable', 'string', 'max:100'],
-                'linkedin' => ['nullable', 'string', 'max:100'],
-                'urutan' => ['nullable', 'integer', 'min:0', 'max:999'],
-                'foto' => ['nullable', 'image', 'max:4096'],
-            ],
-            'halaman' => [
-                'id' => ['nullable', 'integer'],
-                'judul' => ['required', 'string', 'max:255'],
-                'slug' => ['nullable', 'string', 'max:255'],
-                'konten' => ['nullable', 'string'],
-                'gambar' => ['nullable', 'image', 'max:4096'],
-                'status' => ['required', 'in:publish,draft'],
-                'seo_title' => ['nullable', 'string', 'max:255'],
-                'seo_description' => ['nullable', 'string', 'max:500'],
-            ],
             'pengumuman' => [
                 'id' => ['nullable', 'integer'],
                 'judul' => ['required', 'string', 'max:255'],
-                'deskripsi' => ['nullable', 'string', 'max:1000'],
-                'link' => ['nullable', 'string', 'max:255'],
+                'deskripsi' => ['required', 'string', 'max:200'],
                 'tanggal_mulai' => ['nullable', 'date'],
                 'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
-                'target' => ['required', 'string', 'max:60'],
-                'posisi' => ['required', 'string', 'max:60'],
                 'status' => ['required', 'in:aktif,nonaktif'],
-            ],
-            'menu' => [
-                'id' => ['nullable', 'integer'],
-                'label' => ['required', 'string', 'max:100'],
-                'url' => ['nullable', 'string', 'max:255'],
-                'status' => ['required', 'in:aktif,nonaktif'],
-                'urutan' => ['nullable', 'integer', 'min:0', 'max:999'],
-            ],
-            'dokumen' => [
-                'id' => ['nullable', 'integer'],
-                'nama' => ['required', 'string', 'max:255'],
-                'file' => ['nullable', 'file', 'max:20480'],
-                'kategori' => ['required', 'string', 'max:60'],
-                'akses' => ['required', 'string', 'max:60'],
-            ],
-            'faq' => [
-                'id' => ['nullable', 'integer'],
-                'pertanyaan' => ['required', 'string', 'max:255'],
-                'jawaban' => ['required', 'string', 'max:2000'],
-                'kategori' => ['required', 'string', 'max:60'],
-                'urutan' => ['nullable', 'integer', 'min:0', 'max:999'],
             ],
             default => [],
         };
@@ -1349,28 +1454,26 @@ class AdminPageController extends Controller
         $request->validate($rules);
 
         $label = match ($jenis) {
-            'hero' => 'Pengaturan Hero & Countdown',
+            'hero' => 'Hero landing page',
+            'tentang' => 'Section Tentang',
+            'alur' => 'Section Alur magang',
             'kegiatan' => 'Kegiatan',
             'dokumentasi' => 'Foto dokumentasi',
-            'anggota' => 'Anggota',
-            'halaman' => 'Halaman',
-            'pengumuman' => 'Pengumuman',
-            'menu' => 'Menu',
-            'dokumen' => 'Dokumen',
-            'faq' => 'FAQ',
+            'pengumuman' => 'Teks berjalan',
+            'cta' => 'Section CTA',
+            'footer' => 'Footer',
             default => 'Konten',
         };
 
         $hasil = DB::transaction(fn () => match ($jenis) {
             'hero' => $this->simpanHero($request),
+            'tentang' => $this->simpanSatuBaris($request, 'tentang'),
+            'alur' => $this->simpanSatuBaris($request, 'alur'),
             'kegiatan' => $this->simpanKegiatan($request),
             'dokumentasi' => $this->simpanDokumentasi($request),
-            'anggota' => $this->simpanAnggota($request),
-            'halaman' => $this->simpanHalaman($request),
             'pengumuman' => $this->simpanPengumuman($request),
-            'menu' => $this->simpanMenu($request),
-            'dokumen' => $this->simpanDokumen($request),
-            'faq' => $this->simpanFaq($request),
+            'cta' => $this->simpanSatuBaris($request, 'cta'),
+            'footer' => $this->simpanSatuBaris($request, 'footer'),
         });
 
         ActivityLog::catat(
@@ -1399,15 +1502,85 @@ class AdminPageController extends Controller
 
         ActivityLog::catat('hapus_cms', "Menghapus konten {$request->input('jenis')}: {$judul}");
 
-        return back()->with('success', 'Item berhasil dihapus.');
+        return redirect()->route('admin.cms')->with('success', 'Item berhasil dihapus.');
     }
 
     /* ================================================================== */
     /* AKSI: FITUR PENDUKUNG & PENGATURAN */
     /* ================================================================== */
 
+    /**
+     * Tambah bidang baru atau ubah nama bidang aktif. Perubahan nama langsung
+     * diterapkan (cascade) ke penempatan peserta (data_magang.bidang) dan unit
+     * kerja penilai (data_diri.unit_kerja/instansi) yang memakai nama lama.
+     */
+    public function simpanBidang(Request $request)
+    {
+        $data = $request->validate([
+            'mode' => ['required', 'in:tambah,ubah'],
+            'lama' => ['nullable', 'string', 'max:120'],
+            'nama' => ['required', 'string', 'max:120'],
+        ], [], ['nama' => 'Nama bidang']);
+
+        $nama = trim((string) $data['nama']);
+        $daftar = DataMagang::daftarBidang();
+        $sudahAda = fn (string $n): bool => in_array(mb_strtolower($n), array_map(mb_strtolower(...), $daftar), true);
+
+        if ($data['mode'] === 'tambah') {
+            if ($sudahAda($nama)) {
+                return back()->with('error', 'Bidang "'.$nama.'" sudah ada dalam daftar.');
+            }
+
+            $daftar[] = $nama;
+            Pengaturan::simpan(DataMagang::KUNCI_BIDANG, $daftar, 'umum', 'Daftar bidang penempatan');
+            ActivityLog::catat('tambah_bidang', 'Menambahkan bidang penempatan: '.$nama);
+
+            return back()->with('success', 'Bidang "'.$nama.'" berhasil ditambahkan.');
+        }
+
+        $lama = trim((string) ($data['lama'] ?? ''));
+        if (! in_array($lama, $daftar, true)) {
+            return back()->with('error', 'Bidang yang akan diubah tidak ditemukan.');
+        }
+        if (strcasecmp($nama, $lama) !== 0 && $sudahAda($nama)) {
+            return back()->with('error', 'Bidang "'.$nama.'" sudah ada dalam daftar.');
+        }
+
+        $daftar = array_map(fn (string $b): string => $b === $lama ? $nama : $b, $daftar);
+        Pengaturan::simpan(DataMagang::KUNCI_BIDANG, $daftar, 'umum', 'Daftar bidang penempatan');
+
+        $unitLama = 'Bidang '.$lama;
+        $unitBaru = 'Bidang '.$nama;
+        DataMagang::where('bidang', $lama)->update(['bidang' => $nama]);
+        DataDiri::where('unit_kerja', $unitLama)->update(['unit_kerja' => $unitBaru]);
+        DataDiri::where('instansi', $unitLama)->update(['instansi' => $unitBaru]);
+
+        ActivityLog::catat('ubah_bidang', 'Mengubah nama bidang "'.$lama.'" menjadi "'.$nama.'"');
+
+        return back()->with('success', 'Nama bidang berhasil diubah menjadi "'.$nama.'". Seluruh data terkait ikut diperbarui.');
+    }
+
+    /** Rekap bidang aktif: nama + jumlah peserta yang menempati bidang itu. */
+    private function dataBidang(): array
+    {
+        $hitung = DataMagang::query()
+            ->selectRaw('bidang, count(*) as total')
+            ->groupBy('bidang')
+            ->pluck('total', 'bidang');
+
+        return array_map(
+            fn (string $nama): array => [
+                'nama' => $nama,
+                'unit' => 'Bidang '.$nama,
+                'jumlah_peserta' => (int) ($hitung[$nama] ?? 0),
+            ],
+            DataMagang::daftarBidang(),
+        );
+    }
+
     public function storeFeature(Request $request)
     {
+        Akses::pastikanBoleh(Akses::SISTEM_PENGATURAN);
         $jenis = (string) $request->input('jenis', 'umum');
 
         $rules = match ($jenis) {
@@ -1457,10 +1630,10 @@ class AdminPageController extends Controller
         $jenis = $request->input('jenis');
 
         if ($jenis === 'periode') {
-            return back()->with('error', 'Manajemen periode batch sudah dihapus; periode tiap peserta mengikuti tanggal magangnya sendiri.');
+            return redirect()->route('admin.feature-pendukung')->with('error', 'Manajemen periode batch sudah dihapus; periode tiap peserta mengikuti tanggal magangnya sendiri.');
         }
 
-        return back()->with('error', 'Jenis data tidak dikenali.');
+        return redirect()->route('admin.feature-pendukung')->with('error', 'Jenis data tidak dikenali.');
     }
 
     public function exportLog(): StreamedResponse
@@ -1490,6 +1663,7 @@ class AdminPageController extends Controller
      */
     public function storePengaturan(Request $request)
     {
+        Akses::pastikanBoleh(Akses::SISTEM_PENGATURAN);
         $data = $request->validate([
             'key' => ['required', 'string', 'max:100', 'alpha_dash'],
             'value' => ['nullable'],
@@ -1776,32 +1950,85 @@ class AdminPageController extends Controller
     private function dataHero(?CmsKonten $hero): array
     {
         $payload = $hero?->payload ?? [];
-        $periode = $this->periodeAktif();
-
-        $selesai = $payload['tanggal_selesai'] ?? $periode?->tanggal_selesai?->format('Y-m-d');
-        $mulai = $payload['tanggal_mulai'] ?? $periode?->tanggal_mulai?->format('Y-m-d');
-
-        $target = $selesai !== null ? Carbon::parse($selesai)->endOfDay() : null;
-        $diff = $target !== null ? now()->diff($target, false) : null;
 
         return [
             'id' => (string) ($hero?->id ?? ''),
-            'judul' => $payload['judul'] ?? $hero?->judul ?? ($periode?->nama ?? 'Magang Komdigi'),
+            'badge' => $payload['badge'] ?? $hero?->judul ?? 'Program MagangYuk 2026',
+            'judul' => $payload['judul'] ?? $hero?->judul ?? 'MagangYuk',
             'subjudul' => $payload['subjudul'] ?? 'Program magang bersertifikat untuk mahasiswa seluruh Indonesia.',
-            'tombol1' => $payload['tombol1'] ?? 'Lihat Kegiatan',
-            'link1' => $payload['link1'] ?? '#kegiatan',
-            'tombol2' => $payload['tombol2'] ?? 'Galeri Dokumentasi',
-            'link2' => $payload['link2'] ?? '#dokumentasi',
-            'tanggal_mulai' => (string) ($mulai ?? ''),
-            'tanggal_selesai' => (string) ($selesai ?? ''),
-            'status_periode' => $payload['status_periode'] ?? ($periode !== null && $periode->progress < 100 ? 'Sedang Berjalan' : 'Selesai'),
-            'countdown' => [
-                'hari' => max(0, (int) ($diff->days ?? 0)),
-                'jam' => max(0, (int) ($diff->h ?? 0)),
-                'menit' => max(0, (int) ($diff->i ?? 0)),
-                'detik' => max(0, (int) ($diff->s ?? 0)),
-            ],
-            'progress' => $periode?->progress ?? 0,
+            'tombol1' => $payload['tombol1'] ?? 'Masuk ke ruang magang',
+            'link1' => $payload['link1'] ?? '/login',
+            'tombol2' => $payload['tombol2'] ?? 'Jelajahi kegiatan',
+            'link2' => $payload['link2'] ?? '#kegiatan',
+        ];
+    }
+
+    /** Data section "Tentang" (satu baris): heading + tiga kartu peran. */
+    private function dataTentang(?CmsKonten $t): array
+    {
+        $payload = $t?->payload ?? [];
+        $kartu = collect($payload['kartu'] ?? [])->pad(3, [])->take(3);
+
+        return [
+            'id' => (string) ($t?->id ?? ''),
+            'kicker' => $payload['kicker'] ?? 'Tentang program',
+            'judul' => $payload['judul'] ?? $t?->judul ?? 'Satu ruang. Tiga peran. Banyak cerita.',
+            'deskripsi' => $payload['deskripsi'] ?? 'Magang bukan hanya tentang menyelesaikan tugas. Ini ruang untuk mengenal dunia kerja, berkolaborasi, dan melihat kontribusimu tumbuh dari hari ke hari.',
+            'kartu' => $kartu->map(fn (array $k, int $i): array => [
+                'judul' => $k['judul'] ?? self::TENTANG_BAWAAN[$i]['judul'],
+                'deskripsi' => $k['deskripsi'] ?? self::TENTANG_BAWAAN[$i]['deskripsi'],
+                'link_teks' => $k['link_teks'] ?? self::TENTANG_BAWAAN[$i]['link_teks'],
+                'link' => $k['link'] ?? self::TENTANG_BAWAAN[$i]['link'],
+            ])->all(),
+        ];
+    }
+
+    /** Data section "Alur" (satu baris): heading + empat tahap. */
+    private function dataAlur(?CmsKonten $a): array
+    {
+        $payload = $a?->payload ?? [];
+        $tahap = collect($payload['tahap'] ?? [])->pad(4, [])->take(4);
+
+        return [
+            'id' => (string) ($a?->id ?? ''),
+            'kicker' => $payload['kicker'] ?? 'Alur magang',
+            'judul' => $payload['judul'] ?? $a?->judul ?? 'Satu alur. Empat tahap berarti.',
+            'deskripsi' => $payload['deskripsi'] ?? 'Dari pembekalan sampai sertifikat, setiap langkah punya ruangnya. Kartu-kartu ini bergerak mengikuti perjalananmu.',
+            'tahap' => $tahap->map(fn (array $k, int $i): array => [
+                'judul' => $k['judul'] ?? self::ALUR_BAWAAN[$i]['judul'],
+                'deskripsi' => $k['deskripsi'] ?? self::ALUR_BAWAAN[$i]['deskripsi'],
+            ])->all(),
+        ];
+    }
+
+    /** Data section CTA (satu baris). */
+    private function dataCta(?CmsKonten $c): array
+    {
+        $payload = $c?->payload ?? [];
+
+        return [
+            'id' => (string) ($c?->id ?? ''),
+            'eyebrow' => $payload['eyebrow'] ?? 'Mulai perjalananmu',
+            'judul' => $payload['judul'] ?? $c?->judul ?? 'Siap tumbuh dan berkontribusi?',
+            'deskripsi' => $payload['deskripsi'] ?? 'MagangYuk adalah ruang untuk belajar, mencoba hal baru, dan menemukan peranmu di dunia kerja. Kenali programnya dan mulai langkahmu di sini.',
+            'tombol1' => $payload['tombol1'] ?? 'Masuk ke ruang magang',
+            'link1' => $payload['link1'] ?? '/login',
+            'tombol2' => $payload['tombol2'] ?? 'Kenali program',
+            'link2' => $payload['link2'] ?? '#tentang',
+            'catatan' => $payload['catatan'] ?? 'Satu ruang untuk peserta, pembimbing, dan admin.',
+        ];
+    }
+
+    /** Data footer (satu baris). */
+    private function dataFooter(?CmsKonten $f): array
+    {
+        $payload = $f?->payload ?? [];
+
+        return [
+            'id' => (string) ($f?->id ?? ''),
+            'deskripsi' => $payload['deskripsi'] ?? 'Ruang informasi dan dokumentasi perjalanan MagangYuk 2026. Belajar hari ini, berkontribusi untuk esok.',
+            'alamat' => $payload['alamat'] ?? 'Jl. HM. Said No.27, Gaharu, Medan Timur, Sumatera Utara',
+            'copyright' => $payload['copyright'] ?? '© '.now()->year.' MagangYuk',
         ];
     }
 
@@ -1868,79 +2095,11 @@ class AdminPageController extends Controller
         return $hasil;
     }
 
-    private function barisAnggota($koleksi): array
-    {
-        $hasil = [];
-        foreach ($koleksi->values() as $i => $c) {
-            $payload = $c->payload;
-            $posisi = $payload['posisi'] ?? $c->kategori ?? 'Anggota';
-            $hasil[] = [
-                'id' => (string) $c->id,
-                'nama' => $c->judul,
-                'username' => $payload['username'] ?? '@'.Str::slug($c->judul, ''),
-                'posisi' => $posisi,
-                'posisi_key' => Str::lower($posisi),
-                'institusi' => $payload['institusi'] ?? '-',
-                'bio' => $payload['bio'] ?? '',
-                'instagram' => $payload['instagram'] ?? '',
-                'linkedin' => $payload['linkedin'] ?? '',
-                'foto' => $this->urlBerkas($c->gambar_path),
-                'status' => $c->status,
-                'urutan' => (int) $c->urutan,
-                'initial' => $payload['initial'] ?? Str::upper(Str::substr($c->judul, 0, 2)),
-                'gradient' => $payload['gradient'] ?? $this->gradientUntuk($i, $c->status),
-                'form' => [
-                    'id' => (string) $c->id,
-                    'nama' => $c->judul,
-                    'posisi' => $posisi,
-                    'status' => $c->status,
-                    'institusi' => $payload['institusi'] ?? '',
-                    'bio' => $payload['bio'] ?? '',
-                    'instagram' => $payload['instagram'] ?? '',
-                    'linkedin' => $payload['linkedin'] ?? '',
-                    'urutan' => (string) (int) $c->urutan,
-                ],
-            ];
-        }
-
-        return $hasil;
-    }
-
-    private function barisHalaman($koleksi): array
-    {
-        $hasil = [];
-        foreach ($koleksi->values() as $i => $c) {
-            $payload = $c->payload;
-            $status = in_array($c->status, ['publish', 'aktif'], true) ? 'publish' : 'draft';
-            $hasil[] = [
-                'id' => (string) $c->id,
-                'judul' => $c->judul,
-                'slug' => '/'.ltrim((string) ($c->slug ?: Str::slug($c->judul)), '/'),
-                'status' => $status,
-                'icon_class' => self::GAYA_HALAMAN[$i % count(self::GAYA_HALAMAN)],
-                'deskripsi' => $payload['deskripsi'] ?? Str::limit(Sanitizer::teks($c->isi), 90),
-                'form' => [
-                    'id' => (string) $c->id,
-                    'judul' => $c->judul,
-                    'slug' => (string) ($c->slug ?? ''),
-                    'konten' => (string) ($c->isi ?? ''),
-                    'status' => $status,
-                    'seo_title' => $payload['seo_title'] ?? '',
-                    'seo_description' => $payload['seo_description'] ?? '',
-                ],
-            ];
-        }
-
-        return $hasil;
-    }
-
     private function barisPengumuman($koleksi): array
     {
         $hasil = [];
         foreach ($koleksi->values() as $c) {
             $payload = $c->payload;
-            $posisi = $payload['posisi'] ?? $c->kategori ?? 'Popup';
-            $gaya = self::GAYA_PENGUMUMAN[Str::lower($posisi)] ?? self::GAYA_PENGUMUMAN['popup'];
 
             $mulai = $payload['tanggal_mulai'] ?? null;
             $selesai = $payload['tanggal_selesai'] ?? null;
@@ -1954,103 +2113,16 @@ class AdminPageController extends Controller
             $hasil[] = [
                 'id' => (string) $c->id,
                 'judul' => $c->judul,
-                'posisi' => $posisi,
-                'posisi_class' => $gaya[0],
-                'icon_class' => $gaya[1],
-                'target' => $payload['target'] ?? 'Semua',
                 'tanggal' => $tanggal,
-                'link' => $payload['link'] ?? '#',
                 'status' => $c->status,
                 'deskripsi' => $payload['deskripsi'] ?? (string) $c->isi,
                 'form' => [
                     'id' => (string) $c->id,
                     'judul' => $c->judul,
                     'deskripsi' => $payload['deskripsi'] ?? (string) $c->isi,
-                    'link' => $payload['link'] ?? '',
                     'tanggal_mulai' => (string) ($mulai ?? ''),
                     'tanggal_selesai' => (string) ($selesai ?? ''),
-                    'target' => $payload['target'] ?? 'Semua',
-                    'posisi' => $posisi,
                     'status' => $c->status,
-                ],
-            ];
-        }
-
-        return $hasil;
-    }
-
-    private function barisMenu($koleksi): array
-    {
-        $hasil = [];
-        foreach ($koleksi->values() as $c) {
-            $payload = $c->payload;
-            $hasil[] = [
-                'id' => (string) $c->id,
-                'label' => $c->judul,
-                'url' => $payload['url'] ?? '#',
-                'tipe' => $payload['tipe'] ?? $c->kategori ?? 'Default',
-                'status' => $c->status,
-                'form' => [
-                    'id' => (string) $c->id,
-                    'label' => $c->judul,
-                    'url' => $payload['url'] ?? '',
-                    'status' => $c->status,
-                    'urutan' => (string) (int) $c->urutan,
-                ],
-            ];
-        }
-
-        return $hasil;
-    }
-
-    private function barisDokumen($koleksi): array
-    {
-        $hasil = [];
-        foreach ($koleksi->values() as $c) {
-            $payload = $c->payload;
-            $tipe = $payload['tipe'] ?? $this->tipeDokumen($c->file_path);
-            $akses = $payload['akses'] ?? 'Login saja';
-            $hasil[] = [
-                'id' => (string) $c->id,
-                'nama' => $c->judul,
-                'file' => $payload['file'] ?? basename((string) $c->file_path),
-                'file_url' => $this->urlBerkas($c->file_path),
-                'tipe' => $tipe,
-                'tipe_class' => self::GAYA_DOKUMEN[$tipe] ?? self::GAYA_DOKUMEN['LAIN'],
-                'kategori' => $c->kategori ?: 'Umum',
-                'akses' => $akses,
-                'akses_class' => self::KELAS_KATEGORI[Str::lower($akses)] ?? 'kat-pribadi',
-                'ukuran' => $payload['ukuran'] ?? '-',
-                'form' => [
-                    'id' => (string) $c->id,
-                    'nama' => $c->judul,
-                    'kategori' => $c->kategori ?? '',
-                    'akses' => $akses,
-                ],
-            ];
-        }
-
-        return $hasil;
-    }
-
-    private function barisFaq($koleksi): array
-    {
-        $hasil = [];
-        foreach ($koleksi->values() as $c) {
-            $payload = $c->payload;
-            $kategori = $c->kategori ?: 'Umum';
-            $hasil[] = [
-                'id' => (string) $c->id,
-                'pertanyaan' => $c->judul,
-                'jawaban' => $payload['jawaban'] ?? (string) $c->isi,
-                'kategori' => $kategori,
-                'kategori_class' => self::KELAS_KATEGORI[Str::lower($kategori)] ?? 'kat-semua',
-                'form' => [
-                    'id' => (string) $c->id,
-                    'pertanyaan' => $c->judul,
-                    'jawaban' => $payload['jawaban'] ?? (string) $c->isi,
-                    'kategori' => $kategori,
-                    'urutan' => (string) (int) $c->urutan,
                 ],
             ];
         }
@@ -2355,10 +2427,10 @@ class AdminPageController extends Controller
         return $hasil;
     }
 
-    /** Empat bidang resmi dinas (sumber: DataMagang::BIDANG), untuk filter & form. */
+    /** Daftar bidang aktif dari pengaturan (bisa dikelola admin), untuk filter & form. */
     private function opsiBidang(): array
     {
-        return DataMagang::BIDANG;
+        return DataMagang::daftarBidang();
     }
 
     /**
@@ -2395,11 +2467,11 @@ class AdminPageController extends Controller
             && ($unit === $target || str_contains($unit, $target) || str_contains($target, $unit));
     }
 
-    /** slug unit kerja => nama unit; hanya empat bidang resmi dinas. */
+    /** slug unit kerja => nama unit; dari daftar bidang aktif. */
     private function opsiUnit(): array
     {
         $hasil = [];
-        foreach (DataMagang::UNIT_KERJA as $u) {
+        foreach (DataMagang::daftarUnitKerja() as $u) {
             $hasil[Str::slug($u)] = $u;
         }
 
@@ -2418,20 +2490,45 @@ class AdminPageController extends Controller
     }
 
     /**
-     * Data tampil penuh dalam satu halaman (tanpa paginator), jadi meta
-     * pagination diturunkan dari jumlah baris yang dikirim ke view.
+     * Meta pagination untuk daftar "terbaru" yang sudah dibatasi query
+     * (mis. 30 penilaian terakhir) — selalu satu halaman, tetap dipakai
+     * view untuk ringkasan jumlah baris.
      */
-    private function paginationMeta(int $ditampilkan, int $total): array
+    private function metaDaftarTerakhir(int $ditampilkan, int $total): array
     {
-        $perHalaman = max(1, $ditampilkan);
-
         return [
             'dari' => $total === 0 ? 0 : 1,
             'sampai' => $ditampilkan,
             'total' => $total,
             'halaman_aktif' => 1,
-            'jumlah_halaman' => max(1, (int) ceil($total / $perHalaman)),
+            'jumlah_halaman' => 1,
         ];
+    }
+
+    /**
+     * Potong baris untuk halaman aktif (dari query string ?…page=) dan
+     * kembalikan meta pagination-nya, sehingga tabel bisa dinavigasi
+     * antar halaman alih-alih sekadar tampilan statis.
+     *
+     * @param  array<int, array<string, mixed>>  $baris
+     * @param  string  $param  Nama query string halaman, mis. 'page' atau 'pmb_page'.
+     * @return array{0: array<int, array<string, mixed>>, 1: array<string, int>} [baris halaman aktif, meta]
+     */
+    private function halamankan(array $baris, string $param = 'page'): array
+    {
+        $jumlahHalaman = max(1, (int) ceil(count($baris) / self::PER_HALAMAN));
+        $halaman = (int) request()->query($param, 1);
+        $halaman = min($jumlahHalaman, max(1, $halaman));
+        $offset = ($halaman - 1) * self::PER_HALAMAN;
+        $potongan = array_slice($baris, $offset, self::PER_HALAMAN);
+
+        return [$potongan, [
+            'dari' => count($baris) === 0 ? 0 : $offset + 1,
+            'sampai' => $offset + count($potongan),
+            'total' => count($baris),
+            'halaman_aktif' => $halaman,
+            'jumlah_halaman' => $jumlahHalaman,
+        ]];
     }
 
     /* ================================================================== */
@@ -2603,25 +2700,7 @@ class AdminPageController extends Controller
 
     private function matriksPermission(): array
     {
-        $matriks = Pengaturan::ambil('permission_matrix', self::PERMISSION_DEFAULT);
-
-        if (! is_array($matriks) || $matriks === []) {
-            return self::PERMISSION_DEFAULT;
-        }
-
-        // Isi kunci role yang belum ada di matriks tersimpan (mis. 'penguji'
-        // yang ditambahkan setelah matriks disimpan) dari matriks default.
-        foreach ($matriks as $gi => $grup) {
-            foreach ($grup['items'] ?? [] as $ii => $item) {
-                foreach (self::PERMISSION_DEFAULT[$gi]['items'][$ii] ?? [] as $kunci => $nilai) {
-                    if (! array_key_exists($kunci, $item)) {
-                        $matriks[$gi]['items'][$ii][$kunci] = $nilai;
-                    }
-                }
-            }
-        }
-
-        return $matriks;
+        return Akses::matriks();
     }
 
     /**
@@ -2643,7 +2722,7 @@ class AdminPageController extends Controller
 
         return [
             'keamanan' => $keamanan,
-            'nama_sistem' => (string) Pengaturan::ambil('nama_sistem', 'Magang Komdigi Sumut'),
+            'nama_sistem' => (string) Pengaturan::ambil('nama_sistem', 'MagangYuk Sumut'),
             'email_admin' => (string) Pengaturan::ambil('email_admin', 'admin@magangyuk.test'),
             'min_skor' => (int) Pengaturan::ambil('min_skor', 75),
             'min_kehadiran' => (int) Pengaturan::ambil('min_kehadiran', 80),
@@ -2694,15 +2773,13 @@ class AdminPageController extends Controller
 
         $judul = trim((string) $request->input('judul'));
         $payload = [
+            'badge' => (string) $request->input('badge', ''),
             'judul' => $judul,
             'subjudul' => (string) $request->input('subjudul', ''),
             'tombol1' => (string) $request->input('tombol1', ''),
-            'link1' => (string) $request->input('link1', '#'),
+            'link1' => (string) $request->input('link1', ''),
             'tombol2' => (string) $request->input('tombol2', ''),
-            'link2' => (string) $request->input('link2', '#'),
-            'tanggal_mulai' => $request->input('tanggal_mulai'),
-            'tanggal_selesai' => $request->input('tanggal_selesai'),
-            'status_periode' => (string) $request->input('status_periode', ''),
+            'link2' => (string) $request->input('link2', ''),
         ];
 
         $hero->fill([
@@ -2714,12 +2791,66 @@ class AdminPageController extends Controller
             'published_at' => $hero->published_at ?? now(),
         ]);
 
-        if ($request->hasFile('gambar')) {
-            $this->hapusBerkas($hero->gambar_path);
-            $hero->gambar_path = $this->simpanBerkas($request->file('gambar'), 'cms/hero');
+        $hero->save();
+
+        return ['baru' => $baru, 'judul' => $judul];
+    }
+
+    /**
+     * Section satu-baris (tentang, alur, cta, footer): satu record per jenis,
+     * seluruh isi disimpan sebagai payload agar gampang dikembangkan.
+     */
+    private function simpanSatuBaris(Request $request, string $jenis): array
+    {
+        $baris = CmsKonten::where('jenis', $jenis)->orderBy('id')->first()
+            ?? new CmsKonten(['jenis' => $jenis, 'urutan' => 0]);
+        $baru = ! $baris->exists;
+
+        $judul = trim((string) $request->input('judul'));
+        $payload = ['judul' => $judul];
+
+        foreach (['kicker', 'deskripsi', 'eyebrow', 'catatan'] as $kolom) {
+            if ($request->filled($kolom)) {
+                $payload[$kolom] = (string) $request->input($kolom);
+            }
         }
 
-        $hero->save();
+        if ($jenis === 'tentang') {
+            $payload['kartu'] = collect($request->input('kartu', []))
+                ->map(fn ($k): array => [
+                    'judul' => (string) ($k['judul'] ?? ''),
+                    'deskripsi' => (string) ($k['deskripsi'] ?? ''),
+                    'link_teks' => (string) ($k['link_teks'] ?? ''),
+                    'link' => (string) ($k['link'] ?? '#'),
+                ])
+                ->all();
+        }
+
+        if ($jenis === 'alur') {
+            $payload['tahap'] = collect($request->input('tahap', []))
+                ->map(fn ($k): array => [
+                    'judul' => (string) ($k['judul'] ?? ''),
+                    'deskripsi' => (string) ($k['deskripsi'] ?? ''),
+                ])
+                ->all();
+        }
+
+        if ($jenis === 'footer') {
+            foreach (['alamat', 'copyright'] as $kolom) {
+                $payload[$kolom] = (string) $request->input($kolom, '');
+            }
+        }
+
+        $baris->fill([
+            'judul' => $judul,
+            'slug' => $this->slugUnik($jenis, $judul, $baris->id),
+            'payload' => $payload,
+            'status' => 'aktif',
+            'user_id' => $baris->user_id ?? auth()->id(),
+            'published_at' => $baris->published_at ?? now(),
+        ]);
+
+        $baris->save();
 
         return ['baru' => $baru, 'judul' => $judul];
     }
@@ -2791,84 +2922,6 @@ class AdminPageController extends Controller
         return ['baru' => true, 'judul' => $jumlah > 1 ? "{$judul} ({$jumlah} foto)" : $judul];
     }
 
-    private function simpanAnggota(Request $request): array
-    {
-        $nama = trim((string) $request->input('nama'));
-        $konten = $this->cariAtauBaru('anggota', $request->input('id'), $nama);
-        $baru = ! $konten->exists;
-
-        $lama = $konten->payload ?? [];
-        $posisi = Str::lower(trim((string) $request->input('posisi', 'peserta')));
-        $bio = $this->teksBersih($request->input('bio'));
-
-        $konten->fill([
-            'judul' => $nama,
-            'slug' => $this->slugUnik('anggota', $nama, $konten->id),
-            'isi' => $bio,
-            'kategori' => $posisi,
-            'status' => (string) $request->input('status', 'aktif'),
-            'urutan' => (int) $request->input('urutan', $konten->urutan ?: 1),
-            'user_id' => $konten->user_id ?? auth()->id(),
-            'published_at' => $konten->published_at ?? now(),
-            'payload' => [
-                'posisi' => $posisi,
-                'institusi' => (string) $request->input('institusi', ''),
-                'bio' => $bio,
-                'instagram' => (string) $request->input('instagram', ''),
-                'linkedin' => (string) $request->input('linkedin', ''),
-                'username' => $lama['username'] ?? '@'.Str::slug($nama, ''),
-                'initial' => $lama['initial'] ?? Str::upper(Str::substr($nama, 0, 2)),
-                'gradient' => $lama['gradient'] ?? $this->gradientUntuk($konten->urutan ?: 0, 'aktif'),
-            ],
-        ]);
-
-        if ($request->hasFile('foto')) {
-            $this->hapusBerkas($konten->gambar_path);
-            $konten->gambar_path = $this->simpanBerkas($request->file('foto'), 'cms/anggota');
-        }
-
-        $konten->save();
-
-        return ['baru' => $baru, 'judul' => $nama];
-    }
-
-    /**
-     * HTML dari rich editor WAJIB disanitasi di server — konten ini
-     * ditampilkan apa adanya di halaman publik (celah stored-XSS).
-     */
-    private function simpanHalaman(Request $request): array
-    {
-        $judul = trim((string) $request->input('judul'));
-        $konten = $this->cariAtauBaru('halaman', $request->input('id'), $judul);
-        $baru = ! $konten->exists;
-
-        $isi = Sanitizer::html((string) $request->input('konten', ''));
-        $slugInput = trim((string) $request->input('slug', ''));
-
-        $konten->fill([
-            'judul' => $judul,
-            'slug' => $this->slugUnik('halaman', $slugInput !== '' ? $slugInput : $judul, $konten->id),
-            'isi' => $isi,
-            'status' => $request->input('status') === 'publish' ? 'publish' : 'draft',
-            'user_id' => $konten->user_id ?? auth()->id(),
-            'published_at' => $konten->published_at ?? now(),
-            'payload' => [
-                'deskripsi' => Str::limit(Sanitizer::teks($isi), 160),
-                'seo_title' => (string) $request->input('seo_title', ''),
-                'seo_description' => (string) $request->input('seo_description', ''),
-            ],
-        ]);
-
-        if ($request->hasFile('gambar')) {
-            $this->hapusBerkas($konten->gambar_path);
-            $konten->gambar_path = $this->simpanBerkas($request->file('gambar'), 'cms/halaman');
-        }
-
-        $konten->save();
-
-        return ['baru' => $baru, 'judul' => $judul];
-    }
-
     private function simpanPengumuman(Request $request): array
     {
         $judul = trim((string) $request->input('judul'));
@@ -2876,20 +2929,15 @@ class AdminPageController extends Controller
         $baru = ! $konten->exists;
 
         $deskripsi = $this->teksBersih($request->input('deskripsi'));
-        $posisi = (string) $request->input('posisi', 'Popup');
 
         $konten->fill([
             'judul' => $judul,
             'slug' => $this->slugUnik('pengumuman', $judul, $konten->id),
             'isi' => $deskripsi,
-            'kategori' => $posisi,
             'status' => (string) $request->input('status', 'aktif'),
             'user_id' => $konten->user_id ?? auth()->id(),
             'published_at' => $request->input('tanggal_mulai') ?: ($konten->published_at ?? now()),
             'payload' => [
-                'posisi' => $posisi,
-                'target' => (string) $request->input('target', 'Semua'),
-                'link' => (string) $request->input('link', ''),
                 'deskripsi' => $deskripsi,
                 'tanggal_mulai' => $request->input('tanggal_mulai'),
                 'tanggal_selesai' => $request->input('tanggal_selesai'),
@@ -2899,94 +2947,6 @@ class AdminPageController extends Controller
         $konten->save();
 
         return ['baru' => $baru, 'judul' => $judul];
-    }
-
-    private function simpanMenu(Request $request): array
-    {
-        $label = trim((string) $request->input('label'));
-        $konten = $this->cariAtauBaru('menu', $request->input('id'), $label);
-        $baru = ! $konten->exists;
-
-        $tipe = (string) (($konten->payload['tipe'] ?? null) ?: ($konten->kategori ?: 'Default'));
-
-        $konten->fill([
-            'judul' => $label,
-            'slug' => $this->slugUnik('menu', $label, $konten->id),
-            'kategori' => $tipe,
-            'status' => (string) $request->input('status', 'aktif'),
-            'urutan' => (int) $request->input('urutan', $konten->urutan ?: 0),
-            'user_id' => $konten->user_id ?? auth()->id(),
-            'published_at' => $konten->published_at ?? now(),
-            'payload' => ['url' => (string) $request->input('url', '#'), 'tipe' => $tipe],
-        ]);
-
-        $konten->save();
-
-        return ['baru' => $baru, 'judul' => $label];
-    }
-
-    private function simpanDokumen(Request $request): array
-    {
-        $nama = trim((string) $request->input('nama'));
-        $konten = $this->cariAtauBaru('dokumen', $request->input('id'), $nama);
-        $baru = ! $konten->exists;
-
-        $lama = $konten->payload ?? [];
-        $payload = [
-            'kategori' => (string) $request->input('kategori', 'Umum'),
-            'akses' => (string) $request->input('akses', 'Login saja'),
-            'file' => $lama['file'] ?? null,
-            'tipe' => $lama['tipe'] ?? null,
-            'ukuran' => $lama['ukuran'] ?? null,
-        ];
-
-        if ($request->hasFile('file')) {
-            $file = $request->file('file');
-            $this->hapusBerkas($konten->file_path);
-            $konten->file_path = $this->simpanBerkas($file, 'cms/dokumen');
-            $payload['file'] = $file->getClientOriginalName();
-            $payload['tipe'] = $this->tipeDokumen($file->getClientOriginalName());
-            $payload['ukuran'] = $this->ukuranBerkas($file);
-        }
-
-        $konten->fill([
-            'judul' => $nama,
-            'slug' => $this->slugUnik('dokumen', $nama, $konten->id),
-            'kategori' => $payload['kategori'],
-            'status' => 'aktif',
-            'user_id' => $konten->user_id ?? auth()->id(),
-            'published_at' => $konten->published_at ?? now(),
-            'payload' => $payload,
-        ]);
-
-        $konten->save();
-
-        return ['baru' => $baru, 'judul' => $nama];
-    }
-
-    private function simpanFaq(Request $request): array
-    {
-        $pertanyaan = trim((string) $request->input('pertanyaan'));
-        $konten = $this->cariAtauBaru('faq', $request->input('id'), $pertanyaan);
-        $baru = ! $konten->exists;
-
-        $jawaban = $this->teksBersih($request->input('jawaban'));
-
-        $konten->fill([
-            'judul' => $pertanyaan,
-            'slug' => $this->slugUnik('faq', $pertanyaan, $konten->id),
-            'isi' => $jawaban,
-            'kategori' => (string) $request->input('kategori', 'Umum'),
-            'status' => 'aktif',
-            'urutan' => (int) $request->input('urutan', $konten->urutan ?: 0),
-            'user_id' => $konten->user_id ?? auth()->id(),
-            'published_at' => $konten->published_at ?? now(),
-            'payload' => ['jawaban' => $jawaban],
-        ]);
-
-        $konten->save();
-
-        return ['baru' => $baru, 'judul' => $pertanyaan];
     }
 
     /* ================================================================== */
@@ -3016,30 +2976,6 @@ class AdminPageController extends Controller
         }
 
         Storage::disk('public')->delete($path);
-    }
-
-    private function tipeDokumen(?string $path): string
-    {
-        $ext = Str::upper((string) pathinfo((string) $path, PATHINFO_EXTENSION));
-
-        return match (true) {
-            $ext === 'PDF' => 'PDF',
-            in_array($ext, ['DOC', 'DOCX', 'ODT', 'RTF'], true) => 'DOC',
-            in_array($ext, ['XLS', 'XLSX', 'CSV', 'ODS'], true) => 'XLS',
-            in_array($ext, ['PPT', 'PPTX', 'ODP'], true) => 'PPT',
-            default => 'LAIN',
-        };
-    }
-
-    private function ukuranBerkas($file): string
-    {
-        $byte = (int) $file->getSize();
-
-        return match (true) {
-            $byte >= 1048576 => number_format($byte / 1048576, 1).' MB',
-            $byte >= 1024 => number_format($byte / 1024, 0).' KB',
-            default => $byte.' B',
-        };
     }
 
     /* ================================================================== */

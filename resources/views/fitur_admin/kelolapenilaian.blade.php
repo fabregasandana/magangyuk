@@ -159,7 +159,7 @@
                                 </td>
                                 <td class="px-4 py-3.5 text-center">
                                     <span class="text-lg font-black {{ $pn['nilai_class'] }}">{{ $pn['nilai'] }}</span>
-                                    <span class="text-xs text-muted">/5.0</span>
+                                    <span class="text-xs text-muted">/100</span>
                                 </td>
                                 <td class="px-4 py-3.5 text-foreground text-xs">{{ $pn['penilai'] }}
                                     <span class="block text-[10px] text-muted">{{ $pn['penilai_role'] }}</span>
@@ -172,9 +172,7 @@
                                             title="Lihat">
                                             <i data-lucide="eye" class="w-4 h-4" aria-hidden="true"></i>
                                         </button>
-                                        <button type="button" data-action="open-modal" data-target="modalOverride"
-                                            data-modal-desc="Peserta: {{ $pn['nama'] }} · Nilai saat ini: {{ $pn['nilai'] }}"
-                                            data-form-field="penilaian_id" data-form-value="{{ $pn['id'] }}"
+                                        <button type="button" data-action="open-modal" data-target="modalOverride-{{ $pn['id'] }}"
                                             class="w-8 h-8 rounded-lg bg-surface hover:bg-amber-500/20 flex items-center justify-center text-muted hover:text-amber-400 transition"
                                             title="Override / Koreksi">
                                             <i data-lucide="square-pen" class="w-4 h-4" aria-hidden="true"></i>
@@ -226,46 +224,6 @@
 @endsection
 
 @push('modals')
-    <!-- MODAL: Override / Koreksi Penilaian -->
-    <div id="modalOverride" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
-        <div class="absolute inset-0 modal-overlay" data-action="close-modal" data-target="modalOverride"></div>
-        <div class="relative glass-strong rounded-2xl shadow-2xl w-full max-w-lg border border-subtle">
-            <div class="p-6">
-                <div class="flex items-center justify-between mb-5">
-                    <h3 class="text-lg font-black text-foreground">Override / Koreksi Penilaian</h3>
-                    <button type="button" data-action="close-modal" data-target="modalOverride"
-                        class="w-8 h-8 rounded-full bg-elevated flex items-center justify-center hover:bg-elevated transition">
-                        <i data-lucide="x" class="w-4 h-4 text-foreground" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <form method="POST" action="{{ route('admin.penilaian.override') }}" data-modal-form>
-                    @csrf
-                    <input type="hidden" name="penilaian_id" value="">
-                    <p class="text-sm text-muted mb-4" data-modal-desc-slot>Peserta: – · Nilai saat ini: –</p>
-                    <div class="space-y-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5" for="overrideNew">Nilai Baru (0–5)</label>
-                            <input type="number" id="overrideNew" name="nilai_baru" class="form-input" min="0" max="5"
-                                step="0.1" placeholder="Contoh: 4.0" value="{{ old('nilai_baru') }}" required>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5" for="overrideAlasan">Alasan Koreksi
-                                <span class="text-rose-400">*</span></label>
-                            <textarea id="overrideAlasan" name="alasan" class="form-input min-h-[80px]"
-                                placeholder="Jelaskan alasan koreksi penilaian..." required>{{ old('alasan') }}</textarea>
-                        </div>
-                    </div>
-                    <div class="flex gap-3 mt-5">
-                        <button type="button" data-action="close-modal" data-target="modalOverride"
-                            class="flex-1 py-3 ui-button-secondary text-sm">Batal</button>
-                        <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Simpan Koreksi</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
     <!-- MODAL: Tambah / Edit Kriteria -->
     <div id="modalKriteria" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
         <div class="absolute inset-0 modal-overlay" data-action="close-modal" data-target="modalKriteria"></div>
@@ -314,11 +272,9 @@
                         </select>
                         <p class="text-[10px] text-muted mt-1">Hanya boleh ada satu kriteria bersumber otomatis.</p>
                     </div>
-                    <div class="flex gap-3 mt-5">
-                        <button type="button" data-action="close-modal" data-target="modalKriteria"
-                            class="flex-1 py-3 ui-button-secondary text-sm">Batal</button>
+                    <div class="mt-5">
                         <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Simpan</button>
+                            class="ui-button w-full py-3 text-white text-sm">Simpan</button>
                     </div>
                 </form>
             </div>
@@ -341,7 +297,7 @@
                     <p class="text-sm text-muted mb-4">Peserta: <span class="text-foreground font-semibold">{{ $pn['nama'] }}</span></p>
                     <div class="text-center mb-5">
                         <p class="text-4xl font-black text-komdigi-cerulean">{{ $pn['nilai'] }}</p>
-                        <p class="text-xs text-muted">/ 5.0</p>
+                        <p class="text-xs text-muted">/ 100</p>
                     </div>
                     <div class="space-y-3">
                         @foreach ($pn['rincian'] as $i => $r)
@@ -351,7 +307,7 @@
                             </div>
                             <div class="h-2 bg-elevated rounded-full overflow-hidden">
                                 <div class="h-full {{ $barColors[$i % count($barColors)] }} rounded-full"
-                                    style="width: {{ min(100, $r['nilai'] / 5 * 100) }}%"></div>
+                                    style="width: {{ min(100, (float) $r['nilai']) }}%"></div>
                             </div>
                         @endforeach
                     </div>
@@ -361,6 +317,61 @@
                 </div>
             </div>
         </div>
+    <!-- MODAL: Override / Koreksi Penilaian -->
+    <div id="modalOverride-{{ $pn['id'] }}" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
+        <div class="absolute inset-0 modal-overlay" data-action="close-modal" data-target="modalOverride-{{ $pn['id'] }}"></div>
+        <div class="relative glass-strong rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto border border-subtle">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-5">
+                    <h3 class="text-lg font-black text-foreground">Override / Koreksi Penilaian</h3>
+                    <button type="button" data-action="close-modal" data-target="modalOverride-{{ $pn['id'] }}"
+                        class="w-8 h-8 rounded-full bg-elevated flex items-center justify-center hover:bg-elevated transition">
+                        <i data-lucide="x" class="w-4 h-4 text-foreground" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <form method="POST" action="{{ route('admin.penilaian.override') }}" data-modal-form>
+                    @csrf
+                    <input type="hidden" name="penilaian_id" value="{{ $pn['id'] }}">
+                    <p class="text-sm text-muted mb-4">Peserta: <span class="text-foreground font-semibold">{{ $pn['nama'] }}</span> · Nilai saat ini: <span class="text-foreground font-semibold">{{ $pn['nilai'] }}</span>/100</p>
+                    <div class="space-y-4">
+                        @foreach ($pn['rincian'] as $r)
+                            @if ($r['auto'])
+                                <div class="p-3 rounded-xl bg-surface border border-subtle">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <p class="text-xs font-semibold text-foreground">{{ $r['kriteria'] }}</p>
+                                        <span class="text-xs font-bold text-muted tabular-nums">{{ number_format($r['nilai'], 1) }}/5</span>
+                                    </div>
+                                    <p class="mt-1 text-[11px] text-muted">Terkunci — nilai otomatis dari rekap absensi.</p>
+                                </div>
+                            @else
+                                <div>
+                                    <div class="flex items-center justify-between gap-3 mb-1.5">
+                                        <label class="block text-xs font-semibold text-muted" for="ov-{{ $pn['id'] }}-{{ $r['id'] }}">{{ $r['kriteria'] }}</label>
+                                        <output id="ov-out-{{ $pn['id'] }}-{{ $r['id'] }}" class="text-xs font-bold text-foreground tabular-nums">{{ number_format($r['nilai'], 1) }}/100</output>
+                                    </div>
+                                    <input type="range" data-kriteria-slider data-slider-output="ov-out-{{ $pn['id'] }}-{{ $r['id'] }}"
+                                        id="ov-{{ $pn['id'] }}-{{ $r['id'] }}" name="kriteria[{{ $r['id'] }}]"
+                                        min="0" max="100" step="1" value="{{ (int) round($r['nilai']) }}"
+                                        class="score-slider w-full">
+                                </div>
+                            @endif
+                        @endforeach
+                        <div>
+                            <label class="block text-xs font-semibold text-muted mb-1.5" for="overrideAlasan-{{ $pn['id'] }}">Alasan Koreksi
+                                <span class="text-rose-400">*</span></label>
+                            <textarea id="overrideAlasan-{{ $pn['id'] }}" name="alasan" class="form-input min-h-[80px]"
+                                placeholder="Jelaskan alasan koreksi penilaian..." required>{{ old('alasan') }}</textarea>
+                        </div>
+                    </div>
+                    <div class="mt-5">
+                        <button type="submit"
+                            class="ui-button w-full py-3 text-white text-sm">Simpan Koreksi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     @endforeach
 
     @include('layouts.admin.modal-delete', [

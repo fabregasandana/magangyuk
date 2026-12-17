@@ -93,7 +93,7 @@ class DesignSystemTest extends TestCase
     public function test_mobile_navigation_does_not_hide_secondary_role_features(): void
     {
         $routes = [
-            'peserta' => ['peserta.penilaian', 'peserta.sertifikat', 'peserta.grafik', 'peserta.profil'],
+            'peserta' => ['peserta.penilaian', 'peserta.sertifikat', 'peserta.profil'],
             'pembimbing' => ['pembimbing.laporanbimbingan', 'pembimbing.profile'],
             'admin' => ['admin.cms', 'admin.kelola-penilaian', 'admin.feature-pendukung'],
         ];

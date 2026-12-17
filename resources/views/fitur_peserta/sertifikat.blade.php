@@ -99,7 +99,7 @@
                         <p class="text-[11px] text-muted mt-1">Predikat</p>
                     </div>
                     <div class="rounded-xl bg-surface border border-subtle p-4 text-center">
-                        <p class="text-2xl font-black text-amber-400">{{ $nilaiAkhir?->nilai_rata_rata ?? '0,0' }}<span class="text-xs text-muted font-medium">/5</span></p>
+                        <p class="text-2xl font-black text-amber-400">{{ $nilaiAkhir?->nilai_rata_rata ?? '0,0' }}<span class="text-xs text-muted font-medium">/100</span></p>
                         <p class="text-[11px] text-muted mt-1">Rata-rata Kriteria</p>
                     </div>
                     <div class="rounded-xl bg-surface border border-subtle p-4 text-center">

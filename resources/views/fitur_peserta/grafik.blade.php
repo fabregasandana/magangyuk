@@ -30,10 +30,19 @@
         <section class="space-y-3" aria-labelledby="ringkasan-heading">
             <h2 id="ringkasan-heading" class="text-base font-semibold">Ringkasan</h2>
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <x-stat-card label="Kehadiran awal" :value="$ringkasan['skor_awal']['nilai']" icon="target" :caption="$ringkasan['skor_awal']['ket']" />
-                <x-stat-card label="Kehadiran terkini" :value="$ringkasan['skor_sekarang']['nilai']" icon="chart-column" :caption="$ringkasan['skor_sekarang']['ket']" />
-                <x-stat-card label="Peningkatan" :value="$ringkasan['peningkatan']['nilai']" icon="trending-up" :caption="$ringkasan['peningkatan']['ket']" />
-                <x-stat-card label="Rata-rata" :value="$ringkasan['rata_rata']['nilai']" icon="activity" :caption="$ringkasan['rata_rata']['ket']" />
+                @php
+                    $toneDariNilai = fn ($nilai) => (float) $nilai >= 75
+                        ? 'ui-stat-tone-success'
+                        : ((float) $nilai > 0 ? 'ui-stat-tone-warning' : 'ui-stat-tone-neutral');
+                @endphp
+                <x-stat-card label="Kehadiran awal" :value="$ringkasan['skor_awal']['nilai']" icon="target" :caption="$ringkasan['skor_awal']['ket']"
+                    :tone="$toneDariNilai($ringkasan['skor_awal']['nilai'])" />
+                <x-stat-card label="Kehadiran terkini" :value="$ringkasan['skor_sekarang']['nilai']" icon="chart-column" :caption="$ringkasan['skor_sekarang']['ket']"
+                    :tone="$toneDariNilai($ringkasan['skor_sekarang']['nilai'])" />
+                <x-stat-card label="Peningkatan" :value="$ringkasan['peningkatan']['nilai']" icon="trending-up" :caption="$ringkasan['peningkatan']['ket']"
+                    :tone="$ringkasan['peningkatan']['nilai'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
+                <x-stat-card label="Rata-rata" :value="$ringkasan['rata_rata']['nilai']" icon="activity" :caption="$ringkasan['rata_rata']['ket']"
+                    :tone="$toneDariNilai($ringkasan['rata_rata']['nilai'])" />
             </div>
         </section>
 

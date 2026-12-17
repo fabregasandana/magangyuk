@@ -11,17 +11,17 @@ use Illuminate\Support\Carbon;
  * Perhitungan nilai kriteria "Disiplin & Kehadiran" langsung dari data
  * absensi peserta, sehingga penguji tidak menilai kriteria ini manual.
  *
- * Setiap entri absensi membawa nilai harian (skala 0–5, lihat NILAI_STATUS):
- * hadir tepat waktu 5, terlambat 4, izin/sakit/cuti berstatus 3,
- * alpha tanpa keterangan 0. Hari kerja tanpa entri apa pun dihitung 0.
+ * Setiap entri absensi membawa poin harian: hadir tepat waktu 5, terlambat 4,
+ * izin/sakit/cuti berstatus 3, alpha tanpa keterangan 0. Hari kerja tanpa
+ * entri apa pun dihitung 0.
  *
  * Rumus (skala 0–100):
- *   skor = Σ nilai harian ÷ (total hari kerja × 5) × 100
- * Nilai kriteria disimpan dalam skala 0–5 (skor / 20).
+ *   skor = Σ poin harian ÷ (total hari kerja × 5) × 100
+ * Nilai kriteria (0–100) sama dengan skor tersebut.
  */
 class KehadiranPenilaian
 {
-    /** Nilai per entri absensi sesuai status (skala 0–5). */
+    /** Poin harian per status absensi (poin, bukan skala nilai 0–100). */
     public const NILAI_STATUS = [
         'hadir' => 5.0,
         'terlambat' => 4.0,
@@ -78,12 +78,12 @@ class KehadiranPenilaian
             'persen_kehadiran' => round($persenKehadiran, 1),
             'persen_tepat_waktu' => round($persenTepatWaktu, 1),
             'skor' => round($skor, 2),
-            'nilai' => round($skor / 20, 1),
+            'nilai' => round($skor, 2),
         ];
     }
 
-    /** Nilai kriteria (skala 0–5) untuk kriteria auto-absensi. */
-    public static function nilaiSkalaLima(User $peserta, ?Periode $periode): float
+    /** Nilai kriteria (skala 0–100) untuk kriteria auto-absensi. */
+    public static function nilaiKriteria(User $peserta, ?Periode $periode): float
     {
         return self::ringkas($peserta, $periode)['nilai'];
     }

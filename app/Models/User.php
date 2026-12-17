@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 
 #[Fillable(['nama_lengkap', 'email', 'password', 'role', 'status', 'avatar_path'])]
 #[Hidden(['password', 'remember_token'])]
@@ -47,6 +49,41 @@ class User extends Authenticatable
         }
 
         return $inisial !== '' ? $inisial : '??';
+    }
+
+    /** URL foto profil bila ada, null berarti pakai inisial. */
+    public function urlAvatar(): ?string
+    {
+        if (empty($this->avatar_path)) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($this->avatar_path);
+    }
+
+    /** Simpan foto profil baru; foto lama ikut dihapus dari storage. */
+    public function simpanAvatar(UploadedFile $file): void
+    {
+        $this->hapusAvatar();
+
+        $this->update([
+            'avatar_path' => $file->store('avatar', 'public'),
+        ]);
+    }
+
+    /** Hapus foto profil dan kembali menampilkan inisial. */
+    public function buangAvatar(): void
+    {
+        $this->hapusAvatar();
+
+        $this->update(['avatar_path' => null]);
+    }
+
+    private function hapusAvatar(): void
+    {
+        if (! empty($this->avatar_path)) {
+            Storage::disk('public')->delete($this->avatar_path);
+        }
     }
 
     public function isAdmin(): bool

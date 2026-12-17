@@ -204,15 +204,16 @@ class PembimbingPerformanceTest extends TestCase
         $periode = $this->periode('2026-10-01', '2026-11-30');
         $first = $this->participant($periode);
         $second = $this->participant($periode);
-        $old = $this->harian($first, '2026-11-17');
-        $tie = $this->harian($second, '2026-11-18');
-        $newest = $this->harian($first, '2026-11-18');
+        $this->harian($first, '2026-11-17');
+        $this->harian($second, '2026-11-18');
+        $this->harian($first, '2026-11-18');
         $outsider = $this->participant($periode, mentor: $this->user('Mentor Lain', User::ROLE_PEMBIMBING));
         $this->harian($outsider, '2026-11-19');
 
         [$dashboard, $queries] = $this->capture(fn () => (new PembimbingPageController)->dashboard()->getData());
-        // Urut tanggal desc; tie pada tanggal sama urut id desc.
-        $this->assertSame([$newest->id, $tie->id, $old->id], array_column($dashboard['laporanTerbaru'], 'id'));
+        // Panel "Aktivitas peserta" (laporan harian terbaru) dihapus dari dashboard.
+        $this->assertArrayNotHasKey('laporanTerbaru', $dashboard);
+        $this->assertArrayNotHasKey('chartPerforma', $dashboard);
         $this->assertSame(3, $dashboard['ringkasan']['laporan_harian']);
         $this->assertArrayNotHasKey('logbook_terisi', $dashboard['ringkasan']);
         $this->assertArrayNotHasKey('logbook_minggu', $dashboard['ringkasan']);
@@ -277,7 +278,7 @@ class PembimbingPerformanceTest extends TestCase
         $this->assertFalse($rating->di_override_admin);
         $this->assertSame('2026-11-18', $rating->tanggal->toDateString());
         $detail = $rating->detail()->where('kriteria_penilaian_id', $first->id)->sole();
-        $this->assertSame(4.0, $detail->nilai);
+        $this->assertSame(80.0, $detail->nilai);
         $createdAt = $detail->created_at->toDateTimeString();
         $rating->update(['di_override_admin' => true]);
 

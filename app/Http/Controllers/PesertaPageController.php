@@ -11,8 +11,10 @@ use App\Models\PenilaianDetail;
 use App\Models\Periode;
 use App\Models\Sertifikat;
 use App\Models\User;
+use App\Support\Akses;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -58,15 +60,20 @@ class PesertaPageController extends Controller
     {
         $user = $this->user();
         $periode = $this->periode($user);
-        $kehadiran = $this->ringkasanKehadiran($user);
-        $skorMingguan = $this->skorMingguan($user, $periode);
+
+        // DB berjarak jauh (±200ms per query): absensi diambil SATU kali untuk
+        // ringkasan + tren mingguan, laporan digabung satu query (total + hari ini).
+        $absensi = Absensi::where('user_id', $user->id)->orderBy('tanggal')->get(['tanggal', 'status']);
+        $kehadiran = $this->ringkasanAbsensi($absensi);
+        $skorMingguan = $this->skorMingguan($absensi, $periode);
         $penilaian = $this->penilaianTerakhir($user);
         $totalHariKerja = $this->totalHariKerja($periode);
         $hadirPersen = $this->persenKehadiran($kehadiran, $totalHariKerja);
 
-        $laporanTotal = Laporan::where('user_id', $user->id)->harian()->count();
-        $laporanHariIni = Laporan::where('user_id', $user->id)->harian()
-            ->whereDate('tanggal', Carbon::today())->exists();
+        $hariIni = Carbon::today()->toDateString();
+        $laporan = Laporan::where('user_id', $user->id)->harian()
+            ->selectRaw('count(*) as total, coalesce(sum(case when tanggal = ? then 1 else 0 end), 0) as hari_ini', [$hariIni])
+            ->first();
 
         $skor = $penilaian ? (int) round($penilaian->total_skor) : 0;
 
@@ -78,11 +85,10 @@ class PesertaPageController extends Controller
                 'label' => $skor === 0 ? 'Belum ada' : Penilaian::gradeDariSkor($skor),
             ],
             'laporan' => [
-                'total' => $laporanTotal,
-                'hari_ini' => $laporanHariIni,
+                'total' => (int) ($laporan->total ?? 0),
+                'hari_ini' => (int) ($laporan->hari_ini ?? 0) > 0,
             ],
             'chartData' => $this->chartSkor($skorMingguan, 'light'),
-            'absenHariIni' => $this->absenHariIni($user),
             'penilaian' => [
                 'total' => $penilaian?->nilai_rata_rata ?? '—',
                 'aspek' => $this->aspekPenilaian($penilaian),
@@ -94,12 +100,12 @@ class PesertaPageController extends Controller
                     : 'Menunggu penilaian pertama',
             ],
             'sertifikat' => $this->dataSertifikat($user, $periode),
-            'areaAbsensi' => $this->areaAbsensi($user),
         ]);
     }
 
     public function riwayat(Request $request)
     {
+        Akses::pastikanBoleh(Akses::ABSENSI_LIHAT);
         $user = $this->user();
 
         $bulanOptions = Absensi::where('user_id', $user->id)
@@ -133,6 +139,7 @@ class PesertaPageController extends Controller
      */
     public function laporanHarian(Request $request)
     {
+        Akses::pastikanBoleh(Akses::LAPORAN_LIHAT);
         $user = $this->user();
 
         $semua = Laporan::where('user_id', $user->id)
@@ -172,40 +179,6 @@ class PesertaPageController extends Controller
             'bulanAktif' => $bulanAktif,
             'total' => $semua->count(),
             'items' => $items,
-        ]);
-    }
-
-    public function grafik()
-    {
-        $user = $this->user();
-        $periode = $this->periode($user);
-        $skorMingguan = $this->skorMingguan($user, $periode);
-        $mingguAktif = $periode?->mingguAktif() ?? 1;
-
-        $skorAwal = $skorMingguan[0]['skor'] ?? 0;
-        $skorTerakhir = end($skorMingguan)['skor'] ?? $skorAwal;
-        $rata = $skorMingguan === [] ? 0 : array_sum(array_column($skorMingguan, 'skor')) / count($skorMingguan);
-        $selisih = $skorTerakhir - $skorAwal;
-        $persenNaik = $skorAwal > 0 ? round($selisih / $skorAwal * 100, 1) : 0;
-
-        return view('fitur_peserta.grafik', [
-            'peserta' => $this->identitas($user),
-            'chartData' => $this->chartSkor($skorMingguan, 'dark'),
-            'ringkasan' => [
-                'skor_awal' => ['nilai' => (string) $skorAwal, 'ket' => 'Minggu '.($skorMingguan[0]['minggu'] ?? 1)],
-                'skor_sekarang' => ['nilai' => (string) $skorTerakhir, 'ket' => 'Minggu '.($skorMingguan[count($skorMingguan) - 1]['minggu'] ?? $mingguAktif)],
-                'peningkatan' => [
-                    'nilai' => ($selisih >= 0 ? '+' : '−').abs($selisih),
-                    'ket' => ($selisih >= 0 ? '↑ ' : '↓ ').abs($persenNaik).'%',
-                ],
-                'rata_rata' => ['nilai' => number_format($rata, 1), 'ket' => count($skorMingguan).' minggu'],
-            ],
-            'mingguan' => array_map(fn (array $s) => [
-                'minggu' => $s['minggu'],
-                'rentang' => $s['rentang'],
-                'skor' => $s['skor'],
-                'current' => $s['minggu'] === $mingguAktif,
-            ], $skorMingguan),
         ]);
     }
 
@@ -323,6 +296,7 @@ class PesertaPageController extends Controller
         return view('fitur_peserta.cetaksertifikat', [
             'nomor' => $sertifikat->nomor,
             'terbitPada' => $sertifikat->issued_at ?? now(),
+            'templateSertifikat' => Pengaturan::ambil('sertifikat_template'),
             'nama' => $user->nama_lengkap,
             'nim' => $magang?->nis_nim ?: '-',
             'prodi' => $magang?->prodi ?: '-',
@@ -337,7 +311,7 @@ class PesertaPageController extends Controller
             'grade' => $penilaian
                 ? ($penilaian->grade ?: Penilaian::gradeDariSkor((float) $penilaian->total_skor))
                 : '—',
-            'rataLima' => $penilaian?->nilai_rata_rata ?? '0,0',
+            'rataKriteria' => $penilaian?->nilai_rata_rata ?? '0,0',
             'rincian' => $penilaian
                 ? $penilaian->detail
                     ->map(fn (PenilaianDetail $d) => [
@@ -391,6 +365,41 @@ class PesertaPageController extends Controller
     /**
      * Peserta dapat mengganti passwordnya sendiri dari halaman Profil.
      */
+    /** Simpan foto profil peserta (dari halaman profil). */
+    public function simpanFotoProfil(Request $request)
+    {
+        $request->validate([
+            'foto' => ['required', 'image', 'max:2048'],
+        ], [
+            'foto.required' => 'Mohon pilih foto terlebih dahulu.',
+            'foto.image' => 'Berkas harus berupa gambar (JPG, PNG, WebP).',
+            'foto.max' => 'Ukuran foto maksimal 2 MB.',
+        ]);
+
+        $user = $this->user();
+        $user->simpanAvatar($request->file('foto'));
+
+        ActivityLog::catat('profil', 'Memperbarui foto profil.', $user);
+
+        return back()->with('success', 'Foto profil berhasil diperbarui!');
+    }
+
+    /** Hapus foto profil peserta (kembali ke inisial). */
+    public function hapusFotoProfil()
+    {
+        $user = $this->user();
+
+        if (empty($user->avatar_path)) {
+            return redirect()->route('peserta.profil')->with('error', 'Belum ada foto profil untuk dihapus.');
+        }
+
+        $user->buangAvatar();
+
+        ActivityLog::catat('profil', 'Menghapus foto profil.', $user);
+
+        return redirect()->route('peserta.profil')->with('success', 'Foto profil berhasil dihapus.');
+    }
+
     public function gantiPassword(Request $request)
     {
         $request->validate([
@@ -525,29 +534,26 @@ class PesertaPageController extends Controller
         ];
     }
 
-    private function areaAbsensi(User $user): array
-    {
-        $radius = (int) Pengaturan::ambil('radius_absensi', 2000);
-        $jamMasuk = (string) Pengaturan::ambil('jam_masuk', '08:00');
-        $jamPulang = (string) Pengaturan::ambil('jam_pulang', '16:00');
-        $hariKerja = (array) Pengaturan::ambil('hari_kerja', ['Senin', 'Selasa', 'Rabu', 'Kamis']);
-
-        return [
-            'lokasi' => $user->dataMagang?->penempatan ?? 'Dinas Kominfo Provinsi Sumatera Utara',
-            'alamat' => 'Jl. HM. Said No.27, Medan',
-            'radius' => number_format($radius).' meter',
-            'hari_kerja' => implode('–', [$hariKerja[0] ?? 'Senin', end($hariKerja) ?: 'Kamis']),
-            'jam_kerja' => $this->jamTitik($jamMasuk).' – '.$this->jamTitik($jamPulang).' WIB',
-            'status_lokasi' => 'Dalam jangkauan',
-        ];
-    }
-
     private function ringkasanKehadiran(User $user): array
     {
         $hitung = Absensi::where('user_id', $user->id)
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
+
+        return [
+            'hadir' => (int) ($hitung['hadir'] ?? 0),
+            'terlambat' => (int) ($hitung['terlambat'] ?? 0),
+            'izin' => (int) ($hitung['izin'] ?? 0),
+            'alpha' => (int) ($hitung['alpha'] ?? 0),
+        ];
+    }
+
+    /** Ringkasan kehadiran dari koleksi absensi yang sudah diambil (tanpa query tambahan). */
+    private function ringkasanAbsensi(Collection $absensi): array
+    {
+        $hitung = $absensi->groupBy(fn (Absensi $a) => $a->status)
+            ->map(fn (Collection $grup): int => $grup->count());
 
         return [
             'hadir' => (int) ($hitung['hadir'] ?? 0),
@@ -626,7 +632,7 @@ class PesertaPageController extends Controller
      *
      * @return array<int, array{minggu:int, rentang:string, skor:int}>
      */
-    private function skorMingguan(User $user, ?Periode $periode): array
+    private function skorMingguan(Collection $absensi, ?Periode $periode): array
     {
         if ($periode === null || $periode->tanggal_mulai === null) {
             return [];
@@ -637,9 +643,8 @@ class PesertaPageController extends Controller
             ? $periode->tanggal_selesai->copy()
             : Carbon::today();
 
-        $absensi = Absensi::where('user_id', $user->id)
-            ->whereBetween('tanggal', [$periode->tanggal_mulai->toDateString(), $akhir->toDateString()])
-            ->get(['tanggal', 'status']);
+        $absensi = $absensi->filter(fn (Absensi $a) => $a->tanggal !== null
+            && $a->tanggal->betweenIncluded($periode->tanggal_mulai->copy()->startOfDay(), $akhir->copy()->endOfDay()));
 
         $rows = [];
         for ($minggu = 1; $minggu <= $mingguTerakhir; $minggu++) {
@@ -702,7 +707,7 @@ class PesertaPageController extends Controller
             return [
                 'label' => $detail->kriteria?->nama ?? 'Kriteria',
                 'nilai' => number_format($nilai, 1),
-                'persen' => (int) round($nilai / 5 * 100),
+                'persen' => (int) round($nilai),
                 'bar' => self::BAR_GRADIENTS[$i % count(self::BAR_GRADIENTS)],
             ];
         })->all();
@@ -836,11 +841,5 @@ class PesertaPageController extends Controller
     private function namaHari(int $iso): string
     {
         return [1 => 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'][$iso] ?? '—';
-    }
-
-    /** "08:00" → "08.00". */
-    private function jamTitik(string $jam): string
-    {
-        return str_replace(':', '.', substr($jam, 0, 5));
     }
 }

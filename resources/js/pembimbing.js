@@ -362,27 +362,23 @@ document.addEventListener('click', (event) => {
 });
 
 /* ==========================================================================
-   9. Laporan Bimbingan — filter rekap kinerja (periode + status) client-side
+   9. Laporan Bimbingan — filter rekap kinerja per status (client-side)
    ========================================================================== */
 
 (function initFilterLaporan() {
     const tbody = document.getElementById('rekapTable');
     if (!tbody) return;
 
-    const selectPeriode = document.getElementById('filterPeriode');
     const selectStatus = document.getElementById('filterStatus');
     const barisKosong = document.getElementById('rekapEmpty');
     const baris = Array.from(tbody.querySelectorAll('tr[data-status]'));
 
     function terapkan() {
-        const periode = selectPeriode?.value || 'all';
         const status = selectStatus?.value || 'all';
         let tampil = 0;
 
         baris.forEach((row) => {
-            const cocokPeriode = periode === 'all' || row.dataset.periode === periode;
-            const cocokStatus = status === 'all' || row.dataset.status === status;
-            const cocok = cocokPeriode && cocokStatus;
+            const cocok = status === 'all' || row.dataset.status === status;
             row.classList.toggle('hidden', !cocok);
             if (cocok) tampil += 1;
         });
@@ -390,7 +386,6 @@ document.addEventListener('click', (event) => {
         if (barisKosong) barisKosong.classList.toggle('hidden', tampil > 0);
     }
 
-    selectPeriode?.addEventListener('change', terapkan);
     selectStatus?.addEventListener('change', terapkan);
     terapkan();
 })();

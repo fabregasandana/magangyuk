@@ -1,6 +1,7 @@
 @php
     $accountName = auth()->user()?->name ?? ucfirst($role);
     $accountEmail = auth()->user()?->email ?? '';
+    $accountAvatar = auth()->user()?->urlAvatar();
     $accountInitials = collect(explode(' ', trim($accountName)))->filter()->take(2)
         ->map(fn ($word) => mb_strtoupper(mb_substr($word, 0, 1)))->implode('');
     $isPenguji = auth()->user()?->isPenguji() ?? false;
@@ -44,7 +45,7 @@
 
         <div class="app-action" @keydown.escape="profileOpen = false">
             <button type="button" class="app-account" @click="toggleProfile()" :aria-expanded="profileOpen ? 'true' : 'false'" aria-haspopup="true" aria-label="Menu akun {{ $accountName }}">
-                <span class="app-avatar">{{ $accountInitials }}</span>
+                <span class="app-avatar">@if ($accountAvatar)<img src="{{ $accountAvatar }}" alt="" class="h-full w-full rounded-full object-cover">@else{{ $accountInitials }}@endif</span>
                 <span class="app-account-copy">
                     <span class="app-account-name block">{{ $accountName }}</span>
                     <span class="app-account-role block">{{ $roleLabel }}</span>
@@ -61,10 +62,6 @@
                         <span class="popover-item-icon"><i data-lucide="user-round" class="w-4 h-4" aria-hidden="true"></i></span>
                         <span><span class="popover-item-title block">Profil & pengaturan</span><span class="popover-item-desc block">Kelola data akun dan preferensi</span></span>
                     </a>
-                    <button type="button" class="popover-item" role="menuitem" @click="notify('Tema mengikuti preferensi perangkat Anda.', 'info')">
-                        <span class="popover-item-icon"><i data-lucide="sparkles" class="w-4 h-4" aria-hidden="true"></i></span>
-                        <span><span class="popover-item-title block">Pintasan cepat</span><span class="popover-item-desc block">Tekan Ctrl K untuk mencari halaman</span></span>
-                    </button>
                 </div>
                 <div class="popover-foot">
                     <form action="{{ route('logout') }}" method="POST">

@@ -17,16 +17,10 @@
     <div class="glass-card rounded-2xl p-5">
         <div class="flex flex-col lg:flex-row lg:items-center gap-4">
             <div class="flex flex-wrap items-center gap-2.5 flex-1">
-                <select id="filterPeriode" class="text-xs font-medium bg-surface border border-subtle text-foreground rounded-xl px-3 py-2.5 focus:outline-none focus:border-komdigi-cerulean">
-                    <option value="all">Semua Periode</option>
-                    <option value="okt">Oktober 2026</option>
-                    <option value="nov" selected>November 2026</option>
-                    <option value="des">Desember 2026</option>
-                </select>
                 <select id="filterStatus" class="text-xs font-medium bg-surface border border-subtle text-foreground rounded-xl px-3 py-2.5 focus:outline-none focus:border-komdigi-cerulean">
                     <option value="all">Semua Status</option>
                     <option value="aktif">Aktif</option>
-                    <option value="perhatian">Perlu Perhatian</option>
+                    <option value="perhatian">Butuh Perhatian</option>
                     <option value="selesai">Selesai</option>
                 </select>
             </div>
@@ -46,24 +40,84 @@
 
     <!-- Summary Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <x-stat-card label="Total Peserta Bimbingan" :value="$ringkasan['total']" icon="users" />
-        <x-stat-card label="Rata-rata Skor Kinerja" :value="$ringkasan['rata_skor']" icon="circle-check" />
-        <x-stat-card label="Rata-rata Kehadiran" :value="$ringkasan['rata_kehadiran'].'%'" icon="clock-3" />
-        <x-stat-card label="Perlu Perhatian" :value="$ringkasan['perhatian']" icon="triangle-alert" />
+        <x-stat-card label="Total Peserta Bimbingan" :value="$ringkasan['total']" icon="users" tone="ui-stat-tone-primary" />
+        <x-stat-card label="Rata-rata Skor Kinerja" :value="$ringkasan['rata_skor']" icon="circle-check"
+            :tone="$ringkasan['rata_skor'] >= 75 ? 'ui-stat-tone-success' : ($ringkasan['rata_skor'] >= 60 ? 'ui-stat-tone-warning' : ($ringkasan['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'))" />
+        <x-stat-card label="Rata-rata Kehadiran" :value="$ringkasan['rata_kehadiran'].'%'" icon="clock-3"
+            :tone="$ringkasan['rata_kehadiran'] >= 75 ? 'ui-stat-tone-success' : ($ringkasan['rata_kehadiran'] >= 60 ? 'ui-stat-tone-warning' : ($ringkasan['rata_kehadiran'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'))" />
+        <x-stat-card label="Butuh Perhatian" :value="$ringkasan['perhatian']" icon="triangle-alert"
+            tone="ui-stat-tone-warning" />
     </div>
 
-    <!-- Charts Row -->
+    <!-- Rekap Kumulatif: Absensi & Kelengkapan Laporan -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="glass-card rounded-2xl p-5 sm:p-6">
-            <h3 class="text-sm font-bold text-foreground mb-4">Distribusi Skor Kinerja</h3>
-            <div class="h-56">
-                <canvas id="scoreChart" data-chart='@json($chartDistribusi)'></canvas>
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <div>
+                    <h3 class="text-base font-bold text-foreground">Rekap Absensi Kumulatif</h3>
+                    <p class="text-xs text-muted mt-0.5">Total seluruh peserta bimbingan</p>
+                </div>
+                <i data-lucide="calendar-check-2" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
             </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="p-3.5 rounded-xl bg-surface border border-subtle">
+                    <p class="text-2xl font-black text-emerald-400 tabular-nums">{{ $rekapAbsensi['hadir'] }}</p>
+                    <p class="text-[11px] text-muted mt-0.5">Hadir</p>
+                </div>
+                <div class="p-3.5 rounded-xl bg-surface border border-subtle">
+                    <p class="text-2xl font-black text-amber-400 tabular-nums">{{ $rekapAbsensi['terlambat'] }}</p>
+                    <p class="text-[11px] text-muted mt-0.5">Terlambat</p>
+                </div>
+                <div class="p-3.5 rounded-xl bg-surface border border-subtle">
+                    <p class="text-2xl font-black text-sky-400 tabular-nums">{{ $rekapAbsensi['izin'] }}</p>
+                    <p class="text-[11px] text-muted mt-0.5">Izin / Sakit / Cuti</p>
+                </div>
+                <div class="p-3.5 rounded-xl bg-surface border border-subtle">
+                    <p class="text-2xl font-black text-rose-400 tabular-nums">{{ $rekapAbsensi['alpha'] }}</p>
+                    <p class="text-[11px] text-muted mt-0.5">Alpha</p>
+                </div>
+            </div>
+            <p class="mt-3 text-xs text-muted">Total {{ $rekapAbsensi['total'] }} catatan absensi tersinkron dari aplikasi absensi.</p>
         </div>
+
         <div class="glass-card rounded-2xl p-5 sm:p-6">
-            <h3 class="text-sm font-bold text-foreground mb-4">Tren Rata-rata Skor Mingguan</h3>
-            <div class="h-56">
-                <canvas id="trendChart" data-chart='@json($chartTren)'></canvas>
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <div>
+                    <h3 class="text-base font-bold text-foreground">Kelengkapan Laporan Harian</h3>
+                    <p class="text-xs text-muted mt-0.5">Minggu ini · {{ $kelengkapan['hari_kerja'] }} hari kerja berjalan</p>
+                </div>
+                <i data-lucide="file-check-2" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
+            </div>
+            <div class="flex items-end gap-2">
+                <span class="text-4xl font-black tabular-nums">{{ $kelengkapan['lengkap'] }}</span>
+                <span class="pb-1 text-sm text-muted">dari {{ $kelengkapan['total'] }} peserta laporannya lengkap</span>
+            </div>
+            <div class="mt-3 h-2 overflow-hidden rounded-full bg-surface" role="progressbar" aria-label="Kelengkapan laporan harian" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $kelengkapan['persen'] }}">
+                <span class="block h-full rounded-full bg-emerald-500 transition-all" style="width: {{ $kelengkapan['persen'] }}%"></span>
+            </div>
+            <div class="mt-4">
+                <p class="text-xs font-semibold text-muted uppercase tracking-wide mb-2">Ada hari kosong minggu ini</p>
+                @if (count($kelengkapan['gap_list']) > 0)
+                    <ul class="space-y-2">
+                        @foreach (array_slice($kelengkapan['gap_list'], 0, 4) as $g)
+                            <li class="flex items-center justify-between gap-3 rounded-xl border border-subtle bg-elevated px-3.5 py-2.5">
+                                <span class="flex items-center gap-2.5 text-sm min-w-0">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-[10px] font-semibold text-white">{{ $g['inisial'] }}</span>
+                                    <span class="truncate">{{ $g['nama'] }}</span>
+                                </span>
+                                <span class="shrink-0 text-xs font-semibold text-amber-400">{{ $g['hari_kosong'] }} hari tanpa laporan</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    @if (count($kelengkapan['gap_list']) > 4)
+                        <p class="mt-2 text-[11px] text-muted">+{{ count($kelengkapan['gap_list']) - 4 }} peserta lainnya.</p>
+                    @endif
+                @else
+                    <p class="flex items-center gap-2 rounded-xl border border-dashed border-subtle p-3 text-sm text-muted">
+                        <i data-lucide="circle-check" class="w-4 h-4 shrink-0 text-accent" aria-hidden="true"></i>
+                        Semua laporan harian peserta lengkap minggu ini.
+                    </p>
+                @endif
             </div>
         </div>
     </div>
@@ -75,7 +129,6 @@
                 <h3 class="text-base font-bold text-foreground">Rekap Kinerja Peserta Bimbingan</h3>
                 <p class="text-xs text-muted mt-0.5">Data kinerja seluruh peserta yang dibimbing</p>
             </div>
-            <p class="text-xs text-muted">Periode: <span class="text-foreground font-semibold">November 2026</span></p>
         </div>
 
         <div class="overflow-x-auto">
@@ -94,7 +147,7 @@
                 </thead>
                 <tbody id="rekapTable">
                     @foreach ($peserta as $p)
-                        <tr class="table-row {{ $loop->last ? '' : 'border-b border-subtle' }}" data-status="{{ $p['status'] }}" data-periode="nov" data-skor="{{ $p['skor'] }}">
+                        <tr class="table-row {{ $loop->last ? '' : 'border-b border-subtle' }}" data-status="{{ $p['status'] }}" data-skor="{{ $p['skor'] }}">
                             <td class="px-5 py-4">
                                 <div class="flex items-center gap-3">
                                     <div class="w-9 h-9 rounded-xl {{ $p['avatar'] }} flex items-center justify-center text-white text-xs font-bold shrink-0">{{ $p['inisial'] }}</div>
@@ -107,7 +160,7 @@
                             <td class="px-4 py-4 text-sm text-foreground font-medium">{{ $p['id_peserta'] }}</td>
                             <td class="px-4 py-4 text-center"><span class="text-sm font-black {{ $p['skor_color'] }}">{{ $p['skor'] }}</span></td>
                             <td class="px-4 py-4 text-center"><span class="text-sm font-semibold {{ $p['hadir_color'] }}">{{ $p['kehadiran'] }}%</span></td>
-                            <td class="px-4 py-4 text-center"><span class="text-sm font-semibold text-slate-300">{{ $p['laporan_harian'] }} entri</span></td>
+                            <td class="px-4 py-4 text-center"><span class="text-sm font-semibold text-muted">{{ $p['laporan_harian'] }} entri</span></td>
                             <td class="px-4 py-4 text-center"><span class="text-sm font-semibold text-foreground">{{ $p['jumlah_penilaian'] }}</span></td>
                             <td class="px-4 py-4">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full {{ $p['gaya']['badge_soft'] }} text-[11px] font-bold">
@@ -127,35 +180,4 @@
         </div>
     </div>
 
-    <!-- Ringkasan Evaluasi -->
-    <div class="glass-card rounded-2xl p-5 sm:p-6">
-        <div class="flex items-center gap-2 mb-4">
-            <div class="w-8 h-8 rounded-lg bg-komdigi-cerulean/20 flex items-center justify-center">
-                <i data-lucide="file-text" class="w-4 h-4 text-komdigi-cerulean" aria-hidden="true"></i>
-            </div>
-            <h3 class="text-base font-bold text-foreground">Ringkasan untuk Evaluasi</h3>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="p-4 rounded-2xl bg-surface border border-subtle">
-                <p class="text-xs font-semibold text-emerald-400 uppercase tracking-wide mb-2">Kekuatan</p>
-                <ul class="space-y-1.5 text-sm text-foreground">
-                    @foreach ($evaluasi['kekuatan'] as $item)
-                        <li class="flex items-start gap-2"><span class="text-emerald-400 mt-0.5">•</span> {{ $item }}</li>
-                    @endforeach
-                </ul>
-            </div>
-            <div class="p-4 rounded-2xl bg-surface border border-subtle">
-                <p class="text-xs font-semibold text-amber-400 uppercase tracking-wide mb-2">Area Perbaikan</p>
-                <ul class="space-y-1.5 text-sm text-foreground">
-                    @foreach ($evaluasi['perbaikan'] as $item)
-                        <li class="flex items-start gap-2"><span class="text-amber-400 mt-0.5">•</span> {{ $item }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        </div>
-        <div class="mt-4 p-4 rounded-2xl bg-komdigi-blue/10 border border-komdigi-cerulean/20">
-            <p class="text-xs font-semibold text-komdigi-cerulean uppercase tracking-wide mb-2">Rekomendasi Pembimbing</p>
-            <p class="text-sm text-foreground leading-relaxed">{{ $evaluasi['rekomendasi'] }}</p>
-        </div>
-    </div>
 @endsection

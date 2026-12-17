@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Pusat informasi, kegiatan, dan dokumentasi Magang Komdigi 2026. Pantau perjalanan magang melalui laporan harian dan absensi dalam satu tempat.">
+    <meta name="description" content="Pusat informasi, kegiatan, dan dokumentasi MagangYuk 2026. Pantau perjalanan magang melalui laporan harian dan absensi dalam satu tempat.">
     <title>MagangYuk | Kementerian Komunikasi dan Digital</title>
+    @include('layouts.favicon')
     @include('layouts.theme-init')
     @vite(['resources/css/landing.css', 'resources/js/landing.js'])
 </head>
@@ -15,8 +16,8 @@
         <div class="landing-shell">
             <header class="landing-header" data-landing-header>
                 <div class="landing-container landing-header-inner">
-                    <a href="{{ url('/') }}" class="landing-brand" aria-label="Magang Komdigi — Beranda">
-                        <span class="landing-brand-mark" aria-hidden="true">K<span></span></span>
+                    <a href="{{ url('/') }}" class="landing-brand" aria-label="MagangYuk — Beranda">
+                        <span class="landing-brand-mark" aria-hidden="true"><img src="{{ asset('images/kominfo-mark.png') }}" alt=""></span>
                         <span class="landing-brand-text">MagangYuk<small>Program magang 2026</small></span>
                     </a>
 
@@ -59,23 +60,30 @@
                         <div class="landing-hero-copy">
                             <a href="#tentang" class="landing-announce" data-intro>
                                 <span class="landing-announce-dot" aria-hidden="true"></span>
-                                <span>Program Magang Komdigi 2026</span>
+                                <span>{{ $hero['badge'] ?? 'Program MagangYuk 2026' }}</span>
                                 <span class="landing-announce-arrow" aria-hidden="true"><i data-lucide="arrow-down" class="w-3.5 h-3.5"></i></span>
                             </a>
 
-                            <h1 id="hero-title" data-split-text>Belajar hari ini.<br><span>Berkontribusi</span> untuk esok.</h1>
+                            <h1 id="hero-title" data-split-text>@if(!empty($hero['judul'])){{ $hero['judul'] }}@else Belajar hari ini.<br><span>Berkontribusi</span> untuk esok.@endif</h1>
 
-                            <p class="landing-hero-description" data-intro>Ruang untuk mencatat perjalanan magang—dari absensi, laporan harian, bimbingan, hingga penilaian. Setiap proses punya tempatnya, setiap langkah terlihat.</p>
+                            <p class="landing-hero-description" data-intro>{{ ($hero['subjudul'] ?? '') !== '' ? $hero['subjudul'] : 'Ruang untuk mencatat perjalanan magang—dari absensi, laporan harian, bimbingan, hingga penilaian. Setiap proses punya tempatnya, setiap langkah terlihat.' }}</p>
 
                             <div class="landing-hero-actions" data-intro>
-                                <a href="{{ route('login') }}" class="landing-pill landing-pill-primary">
-                                    Masuk ke ruang magang
+                                <a href="{{ ($hero['link1'] ?? '') ?: route('login') }}" class="landing-pill landing-pill-primary">
+                                    {{ ($hero['tombol1'] ?? '') ?: 'Masuk ke ruang magang' }}
                                     <span class="landing-pill-icon" aria-hidden="true"><i data-lucide="arrow-right" class="w-4 h-4"></i></span>
                                 </a>
-                                <a href="#kegiatan" class="landing-pill landing-pill-secondary">
-                                    <i data-lucide="sparkles" class="w-4 h-4" aria-hidden="true"></i>
-                                    Jelajahi kegiatan
-                                </a>
+                                @if(!empty($hero['tombol2']))
+                                    <a href="{{ $hero['link2'] ?: '#kegiatan' }}" class="landing-pill landing-pill-secondary">
+                                        <i data-lucide="sparkles" class="w-4 h-4" aria-hidden="true"></i>
+                                        {{ $hero['tombol2'] }}
+                                    </a>
+                                @else
+                                    <a href="#kegiatan" class="landing-pill landing-pill-secondary">
+                                        <i data-lucide="sparkles" class="w-4 h-4" aria-hidden="true"></i>
+                                        Jelajahi kegiatan
+                                    </a>
+                                @endif
                             </div>
 
                             <ul class="landing-role-chips" data-anime-stagger aria-label="Peran pengguna di ruang magang">
@@ -96,15 +104,19 @@
                             </div>
 
                             <div class="landing-device">
-                                <div class="landing-app" role="img" aria-label="Pratinjau ruang magang berisi ringkasan kehadiran, laporan, progres, dan penilaian peserta. Bukan data peserta sebenarnya.">
+                                <div class="landing-app" role="img" aria-label="Pratinjau dashboard peserta MagangYuk berisi ringkasan kehadiran, nilai, status magang, laporan harian, riwayat absensi, detail magang, penilaian, dan sertifikat. Bukan data peserta sebenarnya.">
                                     <aside class="landing-app-sidebar" aria-hidden="true">
-                                        <div class="landing-app-brand"><span>K</span> MagangYuk</div>
+                                        <div class="landing-app-brand">
+                                            <span class="landing-app-brand-mark"><img src="{{ asset('images/kominfo-mark.png') }}" alt=""></span>
+                                            <span class="landing-app-brand-text">MagangYuk<small>Ruang tumbuh talenta digital</small></span>
+                                        </div>
                                         <nav class="landing-app-nav">
-                                            <span class="is-active"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Ringkasan</span>
-                                            <span><i data-lucide="calendar-check" class="w-4 h-4"></i> Absensi</span>
-                                            <span><i data-lucide="notebook-pen" class="w-4 h-4"></i> Laporan</span>
-                                            <span><i data-lucide="file-text" class="w-4 h-4"></i> Laporan</span>
-                                            <span><i data-lucide="chart-no-axes-combined" class="w-4 h-4"></i> Penilaian</span>
+                                            <span class="is-active"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Beranda</span>
+                                            <span><i data-lucide="history" class="w-4 h-4"></i> Riwayat kehadiran</span>
+                                            <span><i data-lucide="book-open" class="w-4 h-4"></i> Laporan harian</span>
+                                            <span><i data-lucide="star" class="w-4 h-4"></i> Penilaian</span>
+                                            <span><i data-lucide="award" class="w-4 h-4"></i> Sertifikat</span>
+                                            <span><i data-lucide="user-round" class="w-4 h-4"></i> Profil</span>
                                         </nav>
                                         <div class="landing-app-user">
                                             <span class="landing-app-avatar">RP</span>
@@ -113,62 +125,138 @@
                                     </aside>
 
                                     <div class="landing-app-main" aria-hidden="true">
-                                        <div class="landing-app-topbar">
-                                            <div>
-                                                <p class="landing-app-kicker">Selasa, 18 November 2026</p>
-                                                <h2>Selamat pagi, Rani.</h2>
+                                        <div class="landing-app-header">
+                                            <div class="landing-app-header-copy">
+                                                <p class="landing-app-crumb">Workspace <i data-lucide="chevron-right" class="w-3 h-3"></i> Peserta</p>
+                                                <p class="landing-app-page-title">Dashboard</p>
                                             </div>
-                                            <span class="landing-app-button"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Isi laporan</span>
+                                            <div class="landing-app-header-actions">
+                                                <span class="landing-app-search"><i data-lucide="search" class="w-3 h-3"></i> Cari menu atau halaman… <kbd>Ctrl K</kbd></span>
+                                                <span class="landing-app-header-avatar">RP</span>
+                                            </div>
+                                        </div>
+
+                                        <div class="landing-app-hero">
+                                            <div class="landing-app-hero-copy">
+                                                <p class="landing-app-kicker">Selamat datang kembali</p>
+                                                <h2>Halo, Rani Putri</h2>
+                                                <p class="landing-app-hero-desc">Pantau kehadiran, laporan harian, dan perkembangan magangmu dalam satu ruang yang rapi.</p>
+                                                <div class="landing-app-meta">
+                                                    <span><i data-lucide="building-2" class="w-3 h-3"></i> Politeknik Negeri Medan</span>
+                                                    <span><i data-lucide="briefcase-business" class="w-3 h-3"></i> Bidang Aplikasi Informatika</span>
+                                                    <span><i data-lucide="calendar-range" class="w-3 h-3"></i> Oktober – Desember 2026</span>
+                                                </div>
+                                            </div>
+                                            <div class="landing-app-mini">
+                                                <div class="landing-app-mini-item"><small>Hadir</small><strong><b data-counter="42">42</b></strong></div>
+                                                <div class="landing-app-mini-item"><small>Nilai</small><strong><b data-counter="92">92</b></strong></div>
+                                                <div class="landing-app-mini-item"><small>Laporan harian</small><strong><b data-counter="24">24</b></strong></div>
+                                                <div class="landing-app-mini-item"><small>Progress periode</small><strong><b data-counter="78">78</b>%</strong></div>
+                                            </div>
                                         </div>
 
                                         <div class="landing-app-stats">
-                                            <div class="landing-app-stat">
-                                                <span>Kehadiran</span>
-                                                <strong><b data-counter="98">98</b>%</strong>
-                                                <small><i data-lucide="trending-up" class="w-3 h-3"></i> Tepat waktu</small>
+                                            <div class="landing-app-stat landing-app-stat-featured">
+                                                <span>Ringkasan Kehadiran</span>
+                                                <div class="landing-app-attendance">
+                                                    <div><small>Hadir</small><strong><b data-counter="42">42</b></strong></div>
+                                                    <div><small>Terlambat</small><strong><b data-counter="2">2</b></strong></div>
+                                                    <div><small>Izin</small><strong><b data-counter="1">1</b></strong></div>
+                                                    <div><small>Alpha</small><strong>0</strong></div>
+                                                </div>
                                             </div>
-                                            <div class="landing-app-stat">
-                                                <span>Laporan</span>
-                                                <strong><b data-counter="24">24</b></strong>
-                                                <small><i data-lucide="circle-check" class="w-3 h-3"></i> Semua terisi</small>
+                                            <div class="landing-app-stat landing-app-stat-tone-success landing-app-stat-score">
+                                                <span>Nilai</span>
+                                                <div class="landing-app-score-body">
+                                                    <div class="landing-score-ring">
+                                                        <svg viewBox="0 0 36 36" aria-hidden="true">
+                                                            <circle class="landing-score-track" cx="18" cy="18" r="15.5" fill="none" stroke-width="3"></circle>
+                                                            <circle class="landing-score-value" data-ring cx="18" cy="18" r="15.5" pathLength="100" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="92 100"></circle>
+                                                        </svg>
+                                                        <span><b data-counter="92">92</b></span>
+                                                    </div>
+                                                    <small>Sangat baik</small>
+                                                </div>
                                             </div>
-                                            <div class="landing-app-stat">
-                                                <span>Nilai akhir</span>
-                                                <strong><b data-counter="92">92</b></strong>
-                                                <small><i data-lucide="star" class="w-3 h-3"></i> Sangat baik</small>
+                                            <div class="landing-app-stat landing-app-stat-tone-success landing-app-stat-status">
+                                                <div class="landing-app-stat-head"><span>Status Magang</span><i data-lucide="shield-check" class="w-3.5 h-3.5"></i></div>
+                                                <strong class="landing-app-live">Aktif</strong>
+                                                <small>Status kepesertaan</small>
+                                            </div>
+                                            <div class="landing-app-stat landing-app-stat-tone-success landing-app-stat-report">
+                                                <span>Laporan Harian</span>
+                                                <div class="landing-app-report-values">
+                                                    <div><small>Total entri</small><strong><b data-counter="24">24</b></strong></div>
+                                                    <div><small>Hari ini</small><strong>Ya</strong></div>
+                                                </div>
+                                                <small class="landing-app-stat-link">Lihat riwayat <i data-lucide="arrow-right" class="w-3 h-3"></i></small>
                                             </div>
                                         </div>
 
                                         <div class="landing-app-panels">
                                             <div class="landing-app-card landing-app-chart">
-                                                <div class="landing-app-card-head"><strong>Aktivitas mingguan</strong><span>7 hari terakhir</span></div>
+                                                <div class="landing-app-card-head">
+                                                    <div><strong>Riwayat Absensi</strong><small>Rekap kehadiran mingguan dari aplikasi absensi</small></div>
+                                                    <span class="landing-app-card-tag">Lihat riwayat lengkap <i data-lucide="arrow-up-right" class="w-3 h-3"></i></span>
+                                                </div>
                                                 <div class="landing-bars" data-bars>
-                                                    <div class="landing-bar" style="--bar: 46%"><span></span><small>Sen</small></div>
-                                                    <div class="landing-bar" style="--bar: 68%"><span></span><small>Sel</small></div>
-                                                    <div class="landing-bar" style="--bar: 54%"><span></span><small>Rab</small></div>
-                                                    <div class="landing-bar" style="--bar: 88%"><span></span><small>Kam</small></div>
-                                                    <div class="landing-bar" style="--bar: 72%"><span></span><small>Jum</small></div>
-                                                    <div class="landing-bar" style="--bar: 34%"><span></span><small>Sab</small></div>
-                                                    <div class="landing-bar is-muted" style="--bar: 18%"><span></span><small>Min</small></div>
+                                                    <div class="landing-bar" style="--bar: 76%"><span></span><small>M1</small></div>
+                                                    <div class="landing-bar" style="--bar: 84%"><span></span><small>M2</small></div>
+                                                    <div class="landing-bar" style="--bar: 88%"><span></span><small>M3</small></div>
+                                                    <div class="landing-bar" style="--bar: 86%"><span></span><small>M4</small></div>
+                                                    <div class="landing-bar" style="--bar: 92%"><span></span><small>M5</small></div>
+                                                    <div class="landing-bar" style="--bar: 90%"><span></span><small>M6</small></div>
+                                                    <div class="landing-bar" style="--bar: 95%"><span></span><small>M7</small></div>
                                                 </div>
                                             </div>
 
-                                            <div class="landing-app-card landing-app-ring-card">
-                                                <div class="landing-app-card-head"><strong>Progres magang</strong></div>
-                                                <div class="landing-ring-wrap">
-                                                    <svg viewBox="0 0 120 120" aria-hidden="true">
-                                                        <circle class="landing-ring-track" cx="60" cy="60" r="48" pathLength="100"></circle>
-                                                        <circle class="landing-ring-value" data-ring cx="60" cy="60" r="48" pathLength="100" stroke-dasharray="78 100"></circle>
-                                                    </svg>
-                                                    <span><strong>78%</strong><small>periode</small></span>
+                                            <div class="landing-app-card landing-app-detail-card">
+                                                <div class="landing-app-card-head">
+                                                    <strong>Detail Magang</strong>
+                                                    <span class="landing-app-card-badge">Aktif</span>
+                                                </div>
+                                                <div class="landing-app-detail">
+                                                    <div><small>Periode</small><strong>Oktober – Desember 2026</strong></div>
+                                                    <div><small>Unit Kerja</small><strong>Bidang Aplikasi Informatika</strong></div>
+                                                    <div><small>Pembimbing</small><strong>Sarah Amelia, S.Kom.</strong></div>
+                                                </div>
+                                                <div class="landing-app-progress">
+                                                    <div class="landing-app-progress-head"><span>Progress Periode</span><strong>78%</strong></div>
+                                                    <div class="landing-app-progress-track"><span data-progress="78" style="width: 78%"></span></div>
                                                 </div>
                                             </div>
                                         </div>
 
-                                        <div class="landing-app-note">
-                                            <span class="landing-app-note-icon"><i data-lucide="message-square" class="w-4 h-4"></i></span>
-                                            <span><strong>Ulasan baru dari pembimbing</strong><small>Laporan “Riset konten dashboard” sudah ditinjau.</small></span>
-                                            <span class="landing-app-note-tag">Hari ini</span>
+                                        <div class="landing-app-panels landing-app-panels-secondary">
+                                            <div class="landing-app-card landing-app-assessment">
+                                                <div class="landing-app-card-head">
+                                                    <div class="landing-app-card-title"><i data-lucide="star" class="w-3.5 h-3.5"></i><strong>Penilaian Pembimbing</strong></div>
+                                                    <span class="landing-app-card-badge">82 / 100 <i data-lucide="arrow-up-right" class="w-3 h-3"></i></span>
+                                                </div>
+                                                <div class="landing-app-aspects">
+                                                    <div>
+                                                        <div class="landing-app-aspect-head"><span>Kedisiplinan</span><strong>88</strong></div>
+                                                        <div class="landing-app-progress-track"><span data-progress="88" style="width: 88%"></span></div>
+                                                    </div>
+                                                    <div>
+                                                        <div class="landing-app-aspect-head"><span>Kolaborasi</span><strong>84</strong></div>
+                                                        <div class="landing-app-progress-track"><span data-progress="84" style="width: 84%"></span></div>
+                                                    </div>
+                                                </div>
+                                                <p class="landing-app-quote">“Konsisten dan cepat beradaptasi.”</p>
+                                            </div>
+
+                                            <div class="landing-app-card landing-app-certificate">
+                                                <div class="landing-app-card-head">
+                                                    <div class="landing-app-card-title"><i data-lucide="award" class="w-3.5 h-3.5"></i><strong>Sertifikat Magang</strong></div>
+                                                    <span class="landing-app-card-badge">78% lengkap</span>
+                                                </div>
+                                                <ul class="landing-app-certificate-list">
+                                                    <li><i data-lucide="circle-check" class="w-3.5 h-3.5"></i> Absensi lengkap</li>
+                                                    <li><i data-lucide="circle-check" class="w-3.5 h-3.5"></i> Laporan harian lengkap</li>
+                                                    <li class="is-pending"><i data-lucide="clock" class="w-3.5 h-3.5"></i> Menunggu periode selesai</li>
+                                                </ul>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -181,54 +269,33 @@
 
                 <div class="landing-marquee" aria-hidden="true">
                     <div class="landing-marquee-track">
-                        <div class="landing-marquee-group">
-                            <span>Absensi</span><i></i><span>Laporan</span><i></i><span>Bimbingan</span><i></i><span>Penilaian</span><i></i><span>Dokumentasi</span><i></i><span>Sertifikat</span><i></i>
-                        </div>
-                        <div class="landing-marquee-group">
-                            <span>Absensi</span><i></i><span>Laporan</span><i></i><span>Bimbingan</span><i></i><span>Penilaian</span><i></i><span>Dokumentasi</span><i></i><span>Sertifikat</span><i></i>
-                        </div>
+                        @if(!empty($pengumuman))
+                            @for ($g = 0; $g < 2; $g++)
+                                <div class="landing-marquee-group">
+                                    @foreach ($pengumuman as $teks)
+                                        <span>{{ $teks }}</span><i></i>
+                                    @endforeach
+                                </div>
+                            @endfor
+                        @else
+                            <div class="landing-marquee-group">
+                                <span>Absensi</span><i></i><span>Laporan</span><i></i><span>Bimbingan</span><i></i><span>Penilaian</span><i></i><span>Dokumentasi</span><i></i><span>Sertifikat</span><i></i>
+                            </div>
+                            <div class="landing-marquee-group">
+                                <span>Absensi</span><i></i><span>Laporan</span><i></i><span>Bimbingan</span><i></i><span>Penilaian</span><i></i><span>Dokumentasi</span><i></i><span>Sertifikat</span><i></i>
+                            </div>
+                        @endif
                     </div>
                 </div>
-
-                <section class="landing-period" aria-labelledby="period-title">
-                    <div class="landing-container">
-                        <div class="landing-period-card" data-landing-reveal>
-                            <div class="landing-period-copy">
-                                <span class="landing-period-eyebrow"><i data-lucide="calendar-days" class="w-4 h-4" aria-hidden="true"></i> Periode magang</span>
-                                <h2 id="period-title">1 Oktober — 19 Desember 2026</h2>
-                                <p id="period-status" aria-live="polite">Program Magang Komdigi 2026</p>
-                                <small>Seluruh waktu menggunakan WIB.</small>
-                            </div>
-
-                            <div class="landing-period-data" data-anime-stagger>
-                                <div class="landing-countdown-block">
-                                    <p id="countdown-label">Menuju akhir periode</p>
-                                    <div class="landing-countdown" role="timer" aria-label="Waktu tersisa hingga akhir periode magang">
-                                        <div><strong id="days">—</strong><span>Hari</span></div>
-                                        <div><strong id="hours">—</strong><span>Jam</span></div>
-                                        <div><strong id="minutes">—</strong><span>Menit</span></div>
-                                        <div><strong id="seconds">—</strong><span>Detik</span></div>
-                                    </div>
-                                </div>
-
-                                <div class="landing-period-progress">
-                                    <div class="landing-period-progress-head"><span>Perjalanan periode</span><strong id="progress-text">—</strong></div>
-                                    <div class="landing-progress-track" role="progressbar" aria-label="Progres periode magang" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="period-progress"><span id="progress-bar"></span></div>
-                                    <small>Berakhir 19 Desember 2026, 23.59 WIB</small>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
 
                 <section id="tentang" class="landing-section" aria-labelledby="about-title">
                     <div class="landing-container">
                         <div class="landing-section-heading" data-landing-reveal>
                             <div>
-                                <span class="landing-kicker">Tentang program</span>
-                                <h2 id="about-title">Satu ruang.<br>Tiga peran. Banyak cerita.</h2>
+                                <span class="landing-kicker">{{ $tentang['kicker'] ?? 'Tentang program' }}</span>
+                                <h2 id="about-title">{{ $tentang['judul'] ?? 'Satu ruang. Tiga peran. Banyak cerita.' }}</h2>
                             </div>
-                            <p>Magang bukan hanya tentang menyelesaikan tugas. Ini ruang untuk mengenal dunia kerja, berkolaborasi, dan melihat kontribusimu tumbuh dari hari ke hari.</p>
+                            <p>{{ $tentang['deskripsi'] ?? 'Magang bukan hanya tentang menyelesaikan tugas. Ini ruang untuk mengenal dunia kerja, berkolaborasi, dan melihat kontribusimu tumbuh dari hari ke hari.' }}</p>
                         </div>
 
                         <div class="landing-feature-grid" data-landing-stagger>
@@ -237,9 +304,9 @@
                                     <span class="landing-feature-icon" data-anime-draw><i data-lucide="building-2" class="w-5 h-5" aria-hidden="true"></i></span>
                                     <span class="landing-feature-index">01 / Profil program</span>
                                 </div>
-                                <h3>Belajar di lingkungan kerja nyata</h3>
-                                <p>Kenali kegiatan Magang Komdigi 2026 melalui informasi dan cerita yang dipublikasikan di portal ini.</p>
-                                <a href="#kegiatan" class="landing-text-link">Kenali kegiatan kami <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
+                                <h3>{{ $tentang['kartu'][0]['judul'] ?? 'Belajar di lingkungan kerja nyata' }}</h3>
+                                <p>{{ $tentang['kartu'][0]['deskripsi'] ?? 'Kenali kegiatan MagangYuk 2026 melalui informasi dan cerita yang dipublikasikan di portal ini.' }}</p>
+                                <a href="{{ $tentang['kartu'][0]['link'] ?? '#kegiatan' }}" class="landing-text-link">{{ $tentang['kartu'][0]['link_teks'] ?? 'Kenali kegiatan kami' }} <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
 
                                 <div class="landing-feature-art" aria-hidden="true">
                                     <div class="landing-calendar" data-anime-stagger>
@@ -259,9 +326,9 @@
                                     <span class="landing-feature-icon" data-anime-draw><i data-lucide="users" class="w-5 h-5" aria-hidden="true"></i></span>
                                     <span class="landing-feature-index">02 / Anggota &amp; pembimbing</span>
                                 </div>
-                                <h3>Berkembang bersama tim</h3>
-                                <p>Peserta mencatat proses belajar, pembimbing memberi arahan, dan admin menjaga program tetap berjalan rapi.</p>
-                                <a href="{{ route('login') }}" class="landing-text-link">Akses ruang anggota <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
+                                <h3>{{ $tentang['kartu'][1]['judul'] ?? 'Berkembang bersama tim' }}</h3>
+                                <p>{{ $tentang['kartu'][1]['deskripsi'] ?? 'Peserta mencatat proses belajar, pembimbing memberi arahan, dan admin menjaga program tetap berjalan rapi.' }}</p>
+                                <a href="{{ $tentang['kartu'][1]['link'] ?? route('login') }}" class="landing-text-link">{{ $tentang['kartu'][1]['link_teks'] ?? 'Akses ruang anggota' }} <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
 
                                 <div class="landing-feature-art landing-team-art" aria-hidden="true">
                                     <div class="landing-team-avatars" data-anime-stagger>
@@ -280,9 +347,9 @@
                                     <span class="landing-feature-icon" data-anime-draw><i data-lucide="images" class="w-5 h-5" aria-hidden="true"></i></span>
                                     <span class="landing-feature-index">03 / Jejak perjalanan</span>
                                 </div>
-                                <h3>Setiap proses layak dicatat</h3>
-                                <p>Temukan dokumentasi kegiatan sebagai bagian dari cerita belajar dan kolaborasi selama masa magang.</p>
-                                <a href="#dokumentasi" class="landing-text-link">Jelajahi dokumentasi <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
+                                <h3>{{ $tentang['kartu'][2]['judul'] ?? 'Setiap proses layak dicatat' }}</h3>
+                                <p>{{ $tentang['kartu'][2]['deskripsi'] ?? 'Temukan dokumentasi kegiatan sebagai bagian dari cerita belajar dan kolaborasi selama masa magang.' }}</p>
+                                <a href="{{ $tentang['kartu'][2]['link'] ?? '#dokumentasi' }}" class="landing-text-link">{{ $tentang['kartu'][2]['link_teks'] ?? 'Jelajahi dokumentasi' }} <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
 
                                 <div class="landing-feature-art landing-timeline-art" aria-hidden="true">
                                     <ul class="landing-mini-timeline" data-anime-stagger>
@@ -301,10 +368,10 @@
                         <div class="landing-flow-panel">
                             <div class="landing-section-heading landing-flow-heading" data-landing-reveal>
                                 <div>
-                                    <span class="landing-kicker">Alur magang</span>
-                                    <h2 id="flow-title">Satu alur.<br>Empat tahap berarti.</h2>
+                                    <span class="landing-kicker">{{ $alur['kicker'] ?? 'Alur magang' }}</span>
+                                    <h2 id="flow-title">{{ $alur['judul'] ?? 'Satu alur. Empat tahap berarti.' }}</h2>
                                 </div>
-                                <p>Dari pembekalan sampai sertifikat, setiap langkah punya ruangnya. Kartu-kartu ini bergerak mengikuti perjalananmu.</p>
+                                <p>{{ $alur['deskripsi'] ?? 'Dari pembekalan sampai sertifikat, setiap langkah punya ruangnya. Kartu-kartu ini bergerak mengikuti perjalananmu.' }}</p>
                             </div>
 
                             <div class="landing-flow-stage" data-flow-stage>
@@ -312,7 +379,7 @@
                                 <span class="landing-flow-orbit landing-flow-orbit-two" aria-hidden="true"></span>
 
                                 <div class="landing-flow-center" aria-hidden="true" data-anime-stagger>
-                                    <span class="landing-flow-logo">K<span></span></span>
+                                    <span class="landing-flow-logo"><img src="{{ asset('images/kominfo-mark.png') }}" alt=""></span>
                                     <strong>Empat tahap.</strong>
                                     <small>Satu perjalanan.</small>
                                 </div>
@@ -322,8 +389,8 @@
                                         <span class="landing-flow-number">01</span>
                                         <span class="landing-flow-icon"><i data-lucide="graduation-cap" class="w-5 h-5" aria-hidden="true"></i></span>
                                     </div>
-                                    <h3>Pembekalan</h3>
-                                    <p>Orientasi program, aturan, dan target belajar sebelum terjun.</p>
+                                    <h3>{{ $alur['tahap'][0]['judul'] ?? 'Pembekalan' }}</h3>
+                                    <p>{{ $alur['tahap'][0]['deskripsi'] ?? 'Orientasi program, aturan, dan target belajar sebelum terjun.' }}</p>
                                     <div class="landing-flow-art flow-art-brief" aria-hidden="true" data-anime-stagger>
                                         <span><i></i>Orientasi</span>
                                         <span><i></i>Eksplorasi</span>
@@ -336,8 +403,8 @@
                                         <span class="landing-flow-number">02</span>
                                         <span class="landing-flow-icon"><i data-lucide="calendar-check" class="w-5 h-5" aria-hidden="true"></i></span>
                                     </div>
-                                    <h3>Aktivitas harian</h3>
-                                    <p>Absensi dan laporan harian tercatat rapi setiap hari kerja.</p>
+                                    <h3>{{ $alur['tahap'][1]['judul'] ?? 'Aktivitas harian' }}</h3>
+                                    <p>{{ $alur['tahap'][1]['deskripsi'] ?? 'Absensi dan laporan harian tercatat rapi setiap hari kerja.' }}</p>
                                     <div class="landing-flow-art flow-art-attendance" aria-hidden="true" data-anime-stagger>
                                         <span class="flow-attendance-check"><i data-lucide="check" class="w-4 h-4"></i></span>
                                         <span><strong>08.01</strong><small>Tepat waktu</small></span>
@@ -350,8 +417,8 @@
                                         <span class="landing-flow-number">03</span>
                                         <span class="landing-flow-icon"><i data-lucide="message-square" class="w-5 h-5" aria-hidden="true"></i></span>
                                     </div>
-                                    <h3>Bimbingan</h3>
-                                    <p>Pembimbing memberi arahan dan meninjau hasil kerjamu.</p>
+                                    <h3>{{ $alur['tahap'][2]['judul'] ?? 'Bimbingan' }}</h3>
+                                    <p>{{ $alur['tahap'][2]['deskripsi'] ?? 'Pembimbing memberi arahan dan meninjau hasil kerjamu.' }}</p>
                                     <div class="landing-flow-art flow-art-chat" aria-hidden="true" data-anime-stagger>
                                         <span class="flow-chat-avatar">MB</span>
                                         <span><strong>Laporan ditinjau</strong><small>“Struktur laporan sudah rapi.”</small></span>
@@ -363,8 +430,8 @@
                                         <span class="landing-flow-number">04</span>
                                         <span class="landing-flow-icon"><i data-lucide="award" class="w-5 h-5" aria-hidden="true"></i></span>
                                     </div>
-                                    <h3>Penilaian &amp; sertifikat</h3>
-                                    <p>Rekam jejak lengkap, siap menjadi bekal langkah berikutnya.</p>
+                                    <h3>{{ $alur['tahap'][3]['judul'] ?? 'Penilaian &amp; sertifikat' }}</h3>
+                                    <p>{{ $alur['tahap'][3]['deskripsi'] ?? 'Rekam jejak lengkap, siap menjadi bekal langkah berikutnya.' }}</p>
                                     <div class="landing-flow-art flow-art-score" aria-hidden="true" data-anime-stagger>
                                         <span class="flow-mini-ring">92</span>
                                         <span><strong>Sangat baik</strong><small>Rekap penilaian akhir</small></span>
@@ -491,14 +558,14 @@
                         <div class="landing-cta" data-landing-reveal>
                             <canvas data-canvas-ripple data-dot-grid aria-hidden="true"></canvas>
                             <div class="landing-cta-copy" data-anime-stagger>
-                                <p class="landing-cta-eyebrow"><span aria-hidden="true"></span> Jadikan setiap hari berarti</p>
-                                <h2 id="cta-title">Sudah mencatat<br>kegiatan hari ini?</h2>
-                                <p>Isi laporan dan absensi secara rutin.<br>Bangun rekam jejak yang bisa kamu banggakan.</p>
+                                <p class="landing-cta-eyebrow"><span aria-hidden="true"></span> {{ $cta['eyebrow'] ?? 'Mulai perjalananmu' }}</p>
+                                <h2 id="cta-title">{{ $cta['judul'] ?? 'Siap tumbuh dan berkontribusi?' }}</h2>
+                                <p>{{ $cta['deskripsi'] ?? 'MagangYuk adalah ruang untuk belajar, mencoba hal baru, dan menemukan peranmu di dunia kerja. Kenali programnya dan mulai langkahmu di sini.' }}</p>
                             </div>
                             <div class="landing-cta-actions" data-anime-stagger>
-                                <a href="{{ route('login') }}" class="landing-pill landing-pill-white">Buka laporan <span class="landing-pill-icon" aria-hidden="true"><i data-lucide="arrow-right" class="w-4 h-4"></i></span></a>
-                                <a href="{{ route('login') }}" class="landing-pill landing-pill-ghost"><i data-lucide="book-open" class="w-4 h-4" aria-hidden="true"></i> Lihat laporan harian</a>
-                                <small>Akses sesuai peran akun yang diberikan admin.</small>
+                                <a href="{{ ($cta['link1'] ?? '') ?: route('login') }}" class="landing-pill landing-pill-white">{{ $cta['tombol1'] ?? 'Masuk ke ruang magang' }} <span class="landing-pill-icon" aria-hidden="true"><i data-lucide="arrow-right" class="w-4 h-4"></i></span></a>
+                                <a href="{{ ($cta['link2'] ?? '') ?: '#tentang' }}" class="landing-pill landing-pill-ghost"><i data-lucide="compass" class="w-4 h-4" aria-hidden="true"></i> {{ $cta['tombol2'] ?? 'Kenali program' }}</a>
+                                <small>{{ $cta['catatan'] ?? 'Satu ruang untuk peserta, pembimbing, dan admin.' }}</small>
                             </div>
                         </div>
                     </div>
@@ -509,11 +576,11 @@
                 <span class="landing-footer-aura" aria-hidden="true"></span>
                 <div class="landing-container landing-footer-inner">
                     <div class="landing-footer-brand" data-footer-reveal>
-                        <a href="{{ url('/') }}" class="landing-brand" aria-label="Magang Komdigi — Beranda">
-                            <span class="landing-brand-mark" aria-hidden="true">K<span></span></span>
-                            <span class="landing-brand-text">Magang Komdigi<small>Kementerian Komunikasi dan Digital</small></span>
+                        <a href="{{ url('/') }}" class="landing-brand" aria-label="MagangYuk — Beranda">
+                            <span class="landing-brand-mark" aria-hidden="true"><img src="{{ asset('images/kominfo-mark.png') }}" alt=""></span>
+                            <span class="landing-brand-text">MagangYuk<small>Kementerian Komunikasi dan Digital</small></span>
                         </a>
-                        <p>Ruang informasi dan dokumentasi perjalanan Magang Komdigi 2026. Belajar hari ini, berkontribusi untuk esok.</p>
+                        <p>{{ $footer['deskripsi'] ?? 'Ruang informasi dan dokumentasi perjalanan MagangYuk 2026. Belajar hari ini, berkontribusi untuk esok.' }}</p>
                     </div>
 
                     <nav class="landing-footer-links" aria-label="Tautan footer" data-footer-reveal>
@@ -525,15 +592,15 @@
                     </nav>
 
                     <div class="landing-footer-socials" data-footer-reveal>
-                        <a href="https://x.com/kemkomdigi" target="_blank" rel="noopener noreferrer" class="landing-footer-social" aria-label="X Kementerian Komdigi (tab baru)"><span aria-hidden="true">X</span></a>
-                        <a href="https://www.instagram.com/kementeriankomdigi/" target="_blank" rel="noopener noreferrer" class="landing-footer-social" aria-label="Instagram Kementerian Komdigi (tab baru)"><i data-lucide="camera" class="w-4 h-4" aria-hidden="true"></i></a>
-                        <a href="https://maps.app.goo.gl/1PyiR9wqdNK6gq6b9" target="_blank" rel="noopener noreferrer" class="landing-footer-social" aria-label="Lokasi Magang Komdigi di Google Maps (tab baru)"><i data-lucide="map-pin" class="w-4 h-4" aria-hidden="true"></i></a>
+                        <a href="https://x.com/kemkomdigi" target="_blank" rel="noopener noreferrer" class="landing-footer-social" aria-label="X Kementerian Kominfo (tab baru)"><span aria-hidden="true">X</span></a>
+                        <a href="https://www.instagram.com/kementeriankomdigi/" target="_blank" rel="noopener noreferrer" class="landing-footer-social" aria-label="Instagram Kementerian Kominfo (tab baru)"><i data-lucide="camera" class="w-4 h-4" aria-hidden="true"></i></a>
+                        <a href="https://maps.app.goo.gl/1PyiR9wqdNK6gq6b9" target="_blank" rel="noopener noreferrer" class="landing-footer-social" aria-label="Lokasi MagangYuk di Google Maps (tab baru)"><i data-lucide="map-pin" class="w-4 h-4" aria-hidden="true"></i></a>
                         <a href="{{ route('login') }}" class="landing-footer-social" aria-label="Masuk ke ruang magang"><i data-lucide="log-in" class="w-4 h-4" aria-hidden="true"></i></a>
                     </div>
 
                     <div class="landing-footer-meta" data-footer-reveal>
-                        <span>Jl. HM. Said No.27, Gaharu, Medan Timur, Sumatera Utara</span>
-                        <span>&copy; 2026 Magang Komdigi</span>
+                        <span>{{ $footer['alamat'] ?? 'Jl. HM. Said No.27, Gaharu, Medan Timur, Sumatera Utara' }}</span>
+                        <span>{{ $footer['copyright'] ?? '© 2026 MagangYuk' }}</span>
                         <a href="{{ route('admin.dashboard') }}">Portal admin</a>
                         <a href="#konten-utama" class="landing-back-top">Kembali ke atas <i data-lucide="arrow-up" class="w-4 h-4" aria-hidden="true"></i></a>
                     </div>
@@ -545,5 +612,6 @@
             </footer>
         </div>
     </div>
+
 </body>
 </html>

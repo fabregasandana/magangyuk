@@ -149,7 +149,7 @@ class Kinerja
     {
         return match ($kelas) {
             'bermasalah' => 'Bermasalah',
-            'perhatian' => 'Perlu Perhatian',
+            'perhatian' => 'Butuh perhatian',
             default => 'Baik',
         };
     }

@@ -1,5 +1,10 @@
 @import "./dashboard.css";
 
+/* Slider nilai kriteria (modal override penilaian) — sama seperti form penguji. */
+.score-slider { appearance: none; width: 100%; height: 6px; background: var(--ui-border); border-radius: 999px; accent-color: #3b82f6; }
+.score-slider::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; background: #3b82f6; border-radius: 50%; cursor: pointer; border: 2px solid var(--ui-surface); }
+.score-slider::-moz-range-thumb { width: 18px; height: 18px; background: #3b82f6; border-radius: 50%; cursor: pointer; border: 2px solid var(--ui-surface); }
+
 .tab-btn, .nav-tab, .set-tab { white-space: nowrap; transition: background-color .2s, color .2s; cursor: pointer; }
 .tab-btn.active, .nav-tab.active, .set-tab.active { background: color-mix(in srgb, var(--ui-primary) 12%, transparent); color: var(--ui-primary); border-color: color-mix(in srgb, var(--ui-primary) 40%, transparent); font-weight: 600; }
 .tabs-scroll { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .25rem; scrollbar-width: thin; }

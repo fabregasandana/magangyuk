@@ -1,7 +1,7 @@
-@props(['label', 'value', 'icon' => 'activity', 'caption' => null])
+@props(['label', 'value', 'icon' => 'activity', 'caption' => null, 'tone' => null])
 
 {{-- Same structure as the dashboard stat cards: label, icon, value, optional caption. --}}
-<div {{ $attributes->merge(['class' => 'glass-card ui-stat rounded-2xl p-4']) }}>
+<div {{ $attributes->merge(['class' => 'glass-card ui-stat rounded-2xl p-4 '.($tone ?? '')]) }}>
     <div class="flex items-start justify-between gap-3">
         <p class="text-sm font-medium text-muted">{{ $label }}</p>
         @if ($icon)

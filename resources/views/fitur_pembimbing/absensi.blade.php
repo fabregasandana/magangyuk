@@ -5,11 +5,11 @@
 @section('content')
     @php
         $rekapKartu = [
-            ['label' => 'Total Hadir', 'value' => $rekap['hadir'], 'ikon' => 'check', 'warna' => 'text-emerald-400'],
-            ['label' => 'Total Terlambat', 'value' => $rekap['terlambat'], 'ikon' => 'clock-3', 'warna' => 'text-amber-400'],
-            ['label' => 'Izin / Sakit / Cuti', 'value' => $rekap['izin'], 'ikon' => 'notebook-pen', 'warna' => 'text-sky-400'],
-            ['label' => 'Alpha', 'value' => $rekap['alpha'], 'ikon' => 'x', 'warna' => 'text-rose-400'],
-            ['label' => 'Belum Absen', 'value' => $rekap['belum'], 'ikon' => 'circle-dashed', 'warna' => 'text-slate-400'],
+            ['label' => 'Total Hadir', 'value' => $rekap['hadir'], 'ikon' => 'check', 'warna' => 'text-emerald-400', 'tone' => $rekap['hadir'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'],
+            ['label' => 'Total Terlambat', 'value' => $rekap['terlambat'], 'ikon' => 'clock-3', 'warna' => 'text-amber-400', 'tone' => $rekap['terlambat'] > 0 ? 'ui-stat-tone-warning' : 'ui-stat-tone-neutral'],
+            ['label' => 'Izin / Sakit / Cuti', 'value' => $rekap['izin'], 'ikon' => 'notebook-pen', 'warna' => 'text-sky-400', 'tone' => $rekap['izin'] > 0 ? 'ui-stat-tone-warning' : 'ui-stat-tone-neutral'],
+            ['label' => 'Alpha', 'value' => $rekap['alpha'], 'ikon' => 'x', 'warna' => 'text-rose-400', 'tone' => $rekap['alpha'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'],
+            ['label' => 'Belum Absen', 'value' => $rekap['belum'], 'ikon' => 'circle-dashed', 'warna' => 'text-slate-400', 'tone' => 'ui-stat-tone-neutral'],
         ];
     @endphp
 
@@ -23,7 +23,7 @@
     {{-- Rekap total seluruh peserta --}}
     <div class="grid grid-cols-2 gap-4 xl:grid-cols-5" data-stagger>
         @foreach ($rekapKartu as $stat)
-            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5" aria-label="{{ $stat['label'] }}">
+            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5 {{ $stat['tone'] }}" aria-label="{{ $stat['label'] }}">
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <p class="text-sm font-medium text-muted">{{ $stat['label'] }}</p>
                     <i data-lucide="{{ $stat['ikon'] }}" class="w-5 h-5 shrink-0 {{ $stat['warna'] }}" aria-hidden="true"></i>

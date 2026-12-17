@@ -21,10 +21,14 @@
 
         <!-- Summary Cards -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <x-stat-card label="Hadir" :value="$ringkasan['hadir']" icon="circle-check" />
-            <x-stat-card label="Terlambat" :value="$ringkasan['terlambat']" icon="clock-3" />
-            <x-stat-card label="Izin" :value="$ringkasan['izin']" icon="calendar-days" />
-            <x-stat-card label="Alpha" :value="$ringkasan['alpha']" icon="x" />
+            <x-stat-card label="Hadir" :value="$ringkasan['hadir']" icon="circle-check"
+                :tone="$ringkasan['hadir'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Terlambat" :value="$ringkasan['terlambat']" icon="clock-3"
+                :tone="$ringkasan['terlambat'] > 0 ? 'ui-stat-tone-warning' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Izin" :value="$ringkasan['izin']" icon="calendar-days"
+                :tone="$ringkasan['izin'] > 0 ? 'ui-stat-tone-warning' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Alpha" :value="$ringkasan['alpha']" icon="x"
+                :tone="$ringkasan['alpha'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'" />
         </div>
 
         <!-- Filter Pills -->

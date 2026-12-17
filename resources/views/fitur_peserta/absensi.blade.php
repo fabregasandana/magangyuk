@@ -211,13 +211,11 @@
                     <i data-lucide="map-pin" class="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true"></i>
                     <p class="text-xs font-semibold text-emerald-700">Lokasi terverifikasi · Dalam radius {{ $areaAbsensi['radius'] }}</p>
                 </div>
-                <form method="POST" action="{{ route('peserta.absen.store') }}" class="flex gap-3">
+                <form method="POST" action="{{ route('peserta.absen.store') }}">
                     @csrf
                     <input type="hidden" name="jenis" value="masuk">
-                    <button type="button" data-action="absen-close"
-                        class="flex-1 py-3 ui-button-secondary text-sm cursor-pointer">Batal</button>
                     <button type="submit"
-                        class="ui-button flex-1 py-3 text-sm cursor-pointer">Ambil
+                        class="ui-button w-full py-3 text-sm cursor-pointer">Ambil
                         & Kirim</button>
                 </form>
             </div>

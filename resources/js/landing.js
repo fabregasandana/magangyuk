@@ -6,54 +6,6 @@ import {
     initParallax,
 } from './animations/anime';
 
-// Program dates use WIB, regardless of the visitor's device timezone.
-const PERIOD_START = new Date('2026-10-01T00:00:00+07:00').getTime();
-const PERIOD_END = new Date('2026-12-19T23:59:59+07:00').getTime();
-
-function initCountdown() {
-    const days = document.getElementById('days');
-    const hours = document.getElementById('hours');
-    const minutes = document.getElementById('minutes');
-    const seconds = document.getElementById('seconds');
-    const progressBar = document.getElementById('progress-bar');
-    const progressText = document.getElementById('progress-text');
-    const progressRegion = document.getElementById('period-progress');
-    const status = document.getElementById('period-status');
-    const label = document.getElementById('countdown-label');
-
-    if (![days, hours, minutes, seconds, progressBar, progressText, progressRegion, status, label].every(Boolean)) {
-        return;
-    }
-
-    const update = () => {
-        const now = Date.now();
-        const remaining = Math.max(0, PERIOD_END - now);
-        const progress = Math.min(100, Math.max(0, ((now - PERIOD_START) / (PERIOD_END - PERIOD_START)) * 100));
-        const finished = now >= PERIOD_END;
-
-        days.textContent = String(Math.floor(remaining / 86400000));
-        hours.textContent = String(Math.floor((remaining % 86400000) / 3600000)).padStart(2, '0');
-        minutes.textContent = String(Math.floor((remaining % 3600000) / 60000)).padStart(2, '0');
-        seconds.textContent = String(Math.floor((remaining % 60000) / 1000)).padStart(2, '0');
-        progressBar.style.width = `${progress.toFixed(1)}%`;
-        progressText.textContent = `${Math.round(progress)}%`;
-        progressRegion.setAttribute('aria-valuenow', progress.toFixed(1));
-
-        const statusText = finished ? 'Periode selesai' : now < PERIOD_START ? 'Periode akan dimulai' : 'Periode sedang berlangsung';
-        // Avoid re-announcing an unchanged live status every second.
-        if (status.textContent !== statusText) status.textContent = statusText;
-        label.textContent = finished ? 'Periode telah berakhir' : 'Menuju akhir periode';
-
-        return finished;
-    };
-
-    if (!update()) {
-        const interval = window.setInterval(() => {
-            if (update()) window.clearInterval(interval);
-        }, 1000);
-    }
-}
-
 function initMobileNavigation() {
     const menu = document.querySelector('.landing-mobile-nav');
     if (!menu) return;
@@ -358,7 +310,6 @@ function initLandingChrome() {
 }
 
 function initLanding() {
-    initCountdown();
     initMobileNavigation();
 
     const cleanups = [

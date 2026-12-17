@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Masuk ke ruang Magang Komdigi untuk mengakses laporan harian, absensi, dan perkembangan magang sesuai peran akun Anda.">
-    <title>Login | Magang Komdigi 2026</title>
+    <meta name="description" content="Masuk ke ruang MagangYuk untuk mengakses laporan harian, absensi, dan perkembangan magang sesuai peran akun Anda.">
+    <title>Login | MagangYuk</title>
+    @include('layouts.favicon')
     @include('layouts.theme-init')
     @vite(['resources/css/login.css', 'resources/js/login.js'])
 </head>
@@ -14,9 +15,9 @@
         {{-- Panel kiri: formulir masuk (gaya WeStud: bersih, field pill, CTA gradient) --}}
         <main class="login-main">
             <header class="login-main-header">
-                <a href="{{ url('/') }}" class="login-brand" aria-label="Magang Komdigi — Beranda">
-                    <span class="login-brand-mark" aria-hidden="true">K<span></span></span>
-                    <span>Magang Komdigi<small>Kementerian Komunikasi dan Digital</small></span>
+                <a href="{{ url('/') }}" class="login-brand" aria-label="MagangYuk — Beranda">
+                    <span class="login-brand-mark" aria-hidden="true"><img src="{{ asset('images/kominfo-mark.png') }}" alt="Logo Kominfo"></span>
+                    <span>MagangYuk<small>Kementerian Komunikasi dan Digital</small></span>
                 </a>
                 <div class="login-header-actions">
                     <a href="{{ url('/') }}" class="login-back-link"><i data-lucide="arrow-left" class="w-5 h-5" aria-hidden="true"></i> Beranda</a>
@@ -105,11 +106,11 @@
                         </button>
                     </form>
 
-                    <div class="login-account-note"><i data-lucide="shield-check" class="w-5 h-5" aria-hidden="true"></i><p><strong>Akses khusus anggota program</strong>Gunakan akun yang diberikan admin.</p></div>
+                    <div class="login-account-note"><i data-lucide="shield-check" class="w-5 h-5" aria-hidden="true"></i><p><strong>Akses khusus peserta magang</strong>Gunakan akun yang diberikan admin.</p></div>
                 </div>
             </div>
 
-            <footer class="login-main-footer">&copy; 2026 Magang Komdigi. All rights reserved.</footer>
+            <footer class="login-main-footer">&copy; 2026 MagangYuk. All rights reserved.</footer>
         </main>
 
         {{-- Panel kanan: story brand berilahiran + bentuk mengambang (gaya ilustrasi WeStud) --}}
@@ -125,25 +126,24 @@
             </div>
 
             <div class="login-story-content">
-                <p class="login-eyebrow">Ruang Magang Komdigi</p>
-                <h2 id="story-title" data-split-text>Tempat belajar.<br>Ruang berkarya.<br><span>Langkah bersama.</span></h2>
-                <p class="login-story-description">Setiap pengalaman membentuk perjalananmu — tetap terhubung dengan pembimbing, rekam proses, dan tumbuh bersama.</p>
+                <p class="login-eyebrow">Ruang Magang Kominfo</p>
+                <h2 id="story-title" data-split-text>Tumbuh di Kominfo.<br>Ruang berkarya.<br><span>Langkah bersama.</span></h2>
+                <p class="login-story-description">MagangYuk mendampingi perjalanan magangmu di lingkungan Kementerian Komunikasi dan Digital — tetap terhubung dengan pembimbing, rekam proses, dan tumbuh bersama.</p>
 
                 <div class="login-story-workflow" data-anime-stagger>
-                    <div><span><i data-lucide="calendar-check" class="w-5 h-5" aria-hidden="true"></i></span><p><strong>Mulai dengan kehadiran</strong><small>Catat absensi dan bangun kebiasaan baik.</small></p></div>
-                    <div><span><i data-lucide="notebook-pen" class="w-5 h-5" aria-hidden="true"></i></span><p><strong>Rekam proses belajarmu</strong><small>Dokumentasikan kegiatan melalui laporan harian.</small></p></div>
-                    <div><span><i data-lucide="message-square" class="w-5 h-5" aria-hidden="true"></i></span><p><strong>Berkembang lewat arahan</strong><small>Ikuti evaluasi dan ulasan pembimbing.</small></p></div>
+                    <div><span><i data-lucide="calendar-check" class="w-5 h-5" aria-hidden="true"></i></span><p><strong>Mulai dengan kehadiran</strong><small>Catat absensi harian dan bangun kebiasaan kerja yang disiplin.</small></p></div>
+                    <div><span><i data-lucide="notebook-pen" class="w-5 h-5" aria-hidden="true"></i></span><p><strong>Rekam proses belajarmu</strong><small>Dokumentasikan kegiatan dan capaian melalui laporan harian.</small></p></div>
+                    <div><span><i data-lucide="message-square" class="w-5 h-5" aria-hidden="true"></i></span><p><strong>Berkembang lewat arahan</strong><small>Ikuti evaluasi dan umpan balik pembimbing lapangan.</small></p></div>
                 </div>
 
                 <div class="login-story-quote">
                     <i data-lucide="quote" class="w-5 h-5" aria-hidden="true"></i>
-                    <p>Belajar hari ini. Berkontribusi untuk esok.</p>
+                    <p>Belajar hari ini. Berkontribusi untuk Indonesia digital.</p>
                 </div>
             </div>
 
             <div class="login-story-footer">
-                <span class="login-story-year">MMXXVI</span>
-                <span class="login-story-tag">Komdigi</span>
+                <span class="login-story-tag">Kominfo</span>
             </div>
         </aside>
     </div>

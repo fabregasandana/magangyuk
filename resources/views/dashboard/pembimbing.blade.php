@@ -21,7 +21,7 @@
             'mini' => [
                 ['label' => 'Peserta bimbingan', 'value' => $jumlahPeserta],
                 ['label' => 'Laporan harian', 'value' => $ringkasan['laporan_harian']],
-                ['label' => 'Perlu perhatian', 'value' => $ringkasan['perhatian']],
+                ['label' => 'Butuh perhatian', 'value' => $ringkasan['perhatian']],
                 ['label' => 'Rata-rata skor', 'value' => $ringkasan['rata_skor']],
             ],
         ])
@@ -35,7 +35,7 @@
                 <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $jumlahPeserta }}">{{ $jumlahPeserta }}</span></p>
                 <p class="mt-2 text-xs leading-relaxed text-muted">{{ $ringkasan['aktif'] }} Aktif · {{ $ringkasan['selesai'] }} Selesai</p>
             </section>
-            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5" aria-label="Laporan harian">
+            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5 {{ $ringkasan['laporan_harian'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral' }}" aria-label="Laporan harian">
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <p class="text-sm font-medium text-muted">Laporan Harian</p>
                     <i data-lucide="file-text" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
@@ -43,15 +43,15 @@
                 <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $ringkasan['laporan_harian'] }}">{{ $ringkasan['laporan_harian'] }}</span></p>
                 <p class="mt-2 text-xs leading-relaxed text-muted">entri tersinkron dari aplikasi laporan</p>
             </section>
-            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5" aria-label="Peserta perlu perhatian">
+            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5 ui-stat-tone-warning" aria-label="Peserta butuh perhatian">
                 <div class="mb-4 flex items-start justify-between gap-3">
-                    <p class="text-sm font-medium text-muted">Perlu Perhatian</p>
+                    <p class="text-sm font-medium text-muted">Butuh Perhatian</p>
                     <i data-lucide="circle-alert" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
                 </div>
                 <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $ringkasan['perhatian'] }}">{{ $ringkasan['perhatian'] }}</span></p>
                 <p class="mt-2 text-xs leading-relaxed text-muted">Kehadiran / skor rendah</p>
             </section>
-            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5" aria-label="Rata-rata skor">
+            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5 {{ $ringkasan['rata_skor'] >= 75 ? 'ui-stat-tone-success' : ($ringkasan['rata_skor'] >= 60 ? 'ui-stat-tone-warning' : ($ringkasan['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral')) }}" aria-label="Rata-rata skor">
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <p class="text-sm font-medium text-muted">Rata-rata Skor</p>
                     <i data-lucide="trending-up" class="w-5 h-5 shrink-0 text-accent" aria-hidden="true"></i>
@@ -61,60 +61,56 @@
             </section>
         </div>
 
-        {{-- Laporan harian terbaru & performa — read-only, tanpa approval. --}}
-        <div class="grid gap-5 xl:grid-cols-3">
-            <section class="glass-card min-w-0 rounded-2xl p-5 sm:p-6 xl:col-span-1" aria-labelledby="laporan-heading">
-                <div class="mb-5 flex items-start justify-between gap-3">
-                    <div>
-                        <p class="ui-eyebrow">Aktivitas peserta</p>
-                        <h2 id="laporan-heading" class="mt-2 text-lg font-semibold">Laporan Harian Terbaru</h2>
-                        <p class="mt-1 text-sm text-muted">Entri terakhir dari aplikasi laporan.</p>
+        @if($isPenguji)
+            {{-- Dashboard penguji: fokus penilaian akhir. --}}
+            <div class="grid gap-5 xl:grid-cols-3" data-stagger>
+                <section class="glass-card min-w-0 rounded-2xl p-5 sm:p-6 xl:col-span-3" aria-labelledby="penilaian-queue-heading">
+                    <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <p class="ui-eyebrow">Penilaian</p>
+                            <h2 id="penilaian-queue-heading" class="mt-2 text-lg font-semibold">Peserta Belum Dinilai</h2>
+                            <p class="mt-1 text-sm text-muted">Berikan nilai akhir per kriteria sebelum akhir periode.</p>
+                        </div>
+                        <span class="rounded-lg border border-subtle bg-elevated px-3 py-1.5 text-sm font-medium tabular-nums text-primary">{{ $penilaianPenguji['belum'] }} peserta</span>
                     </div>
-                    <span class="rounded-lg border border-subtle bg-elevated px-3 py-1.5 text-sm font-medium tabular-nums text-primary">{{ count($laporanTerbaru) }}</span>
-                </div>
-                <ul class="space-y-3">
-                    @forelse ($laporanTerbaru as $lp)
-                        <li class="flex flex-wrap items-center gap-3 rounded-xl border border-subtle bg-elevated p-3">
-                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-white">{{ $lp['peserta_inisial'] }}</div>
-                            <div class="min-w-0 flex-1">
-                                <p class="text-sm font-medium break-words">{{ $lp['peserta_nama'] }}</p>
-                                <p class="mt-1 text-xs text-muted">{{ $lp['tanggal'] }}</p>
-                            </div>
-                        </li>
-                    @empty
-                        <li class="flex items-center gap-3 rounded-xl border border-dashed border-subtle p-5 text-sm text-muted">
-                            <i data-lucide="circle-check" class="w-5 h-5 shrink-0 text-accent" aria-hidden="true"></i>
-                            Belum ada laporan harian peserta.
-                        </li>
-                    @endforelse
-                </ul>
-                <a href="{{ route('pembimbing.peserta') }}" class="ui-button-secondary mt-5 inline-flex w-full items-center justify-center gap-2 px-4 py-3 text-sm">
-                    Lihat peserta bimbingan
-                    <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
-                </a>
-            </section>
+                    <ul class="space-y-3">
+                        @forelse ($penilaianPenguji['belum_list'] as $p)
+                            <li class="flex flex-wrap items-center gap-3 rounded-xl border border-subtle bg-elevated p-3">
+                                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-white">{{ $p['inisial'] }}</div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-sm font-medium break-words">{{ $p['nama'] }}</p>
+                                    <p class="mt-1 text-xs text-muted">{{ $p['id_peserta'] }} · {{ $p['unit'] }}</p>
+                                </div>
+                                <a href="{{ route('pembimbing.penilaianpeserta', ['peserta' => $p['id']]) }}" class="ui-button inline-flex shrink-0 items-center justify-center gap-2 px-4 py-2 text-xs">
+                                    <i data-lucide="star" class="w-4 h-4" aria-hidden="true"></i>
+                                    Beri penilaian
+                                </a>
+                            </li>
+                        @empty
+                            <li class="flex items-center gap-3 rounded-xl border border-dashed border-subtle p-5 text-sm text-muted">
+                                <i data-lucide="circle-check" class="w-5 h-5 shrink-0 text-accent" aria-hidden="true"></i>
+                                Semua peserta sudah dinilai. Terima kasih!
+                            </li>
+                        @endforelse
+                    </ul>
+                    <a href="{{ route('pembimbing.penilaianpeserta') }}" class="ui-button-secondary mt-5 inline-flex w-full items-center justify-center gap-2 px-4 py-3 text-sm">
+                        Buka halaman penilaian
+                        <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+                    </a>
+                </section>
 
-            <section class="glass-card min-w-0 rounded-2xl p-5 sm:p-6 xl:col-span-2" aria-labelledby="performance-heading">
-                <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h2 id="performance-heading" class="text-base font-semibold">Ringkasan Performa</h2>
-                        <p class="mt-1 text-sm text-muted">Nilai akhir peserta</p>
-                    </div>
-                    <span class="rounded-lg border border-subtle bg-elevated px-3 py-1.5 text-xs text-muted">{{ count($chartPerforma['data']['labels']) }} Peserta</span>
-                </div>
-                <div class="h-64 sm:h-72">
-                    <div id="perfChart" class="h-full w-full" data-chart='@json($chartPerforma)' role="img" aria-label="Grafik nilai akhir peserta bimbingan"></div>
-                </div>
-            </section>
-        </div>
+            </div>
+        @else
+            {{-- Dashboard pembimbing: panel laporan harian dihapus, data tetap ada di halaman masing-masing. --}}
+        @endif
 
         <div class="grid gap-5 xl:grid-cols-3">
-        <section class="glass-card rounded-2xl p-5 sm:p-6 xl:col-span-2" aria-labelledby="attention-heading" data-reveal>
+        <section class="glass-card rounded-2xl p-5 sm:p-6 xl:col-span-3" aria-labelledby="attention-heading" data-reveal>
             <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
                 <div class="flex items-start gap-3">
                     <i data-lucide="circle-alert" class="w-5 h-5 mt-0.5 shrink-0 text-primary" aria-hidden="true"></i>
                     <div>
-                        <h2 id="attention-heading" class="text-base font-semibold">Peserta Perlu Perhatian</h2>
+                        <h2 id="attention-heading" class="text-base font-semibold">Peserta Butuh Perhatian</h2>
                         <p class="mt-1 text-sm text-muted">Kehadiran rendah atau skor di bawah ambang</p>
                     </div>
                 </div>
@@ -141,58 +137,11 @@
                 @empty
                     <div class="flex items-center gap-3 rounded-xl border border-dashed border-subtle p-5 text-sm text-muted lg:col-span-2">
                         <i data-lucide="circle-check" class="w-5 h-5 shrink-0 text-accent" aria-hidden="true"></i>
-                        Tidak ada peserta yang perlu perhatian.
+                        Tidak ada peserta yang butuh perhatian.
                     </div>
                 @endforelse
             </div>
         </section>
-
-            <section class="glass-card relative min-w-0 overflow-hidden rounded-2xl p-5 sm:p-6" aria-labelledby="focus-mentor-heading" data-reveal>
-                <canvas class="pointer-events-none absolute inset-0 h-full w-full opacity-20" data-canvas-ripple aria-hidden="true"></canvas>
-                <div class="relative">
-                    <div class="flex items-center justify-between gap-3">
-                        <div>
-                            <p class="ui-eyebrow">Sinyal bimbingan</p>
-                            <h2 id="focus-mentor-heading" class="mt-2 text-lg font-semibold">Fokus bimbingan</h2>
-                        </div>
-                        <div class="relative grid h-14 w-14 shrink-0 place-items-center rounded-full border border-subtle bg-surface">
-                            <svg class="absolute inset-0 h-14 w-14 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
-                                <circle cx="18" cy="18" r="15.5" fill="none" stroke="var(--ui-border)" stroke-width="2.5" />
-                                <circle cx="18" cy="18" r="15.5" pathLength="100" fill="none" stroke="url(#mentorGrad)" stroke-width="2.5" stroke-dasharray="{{ $ringkasan['rata_kehadiran'] }} 100" stroke-linecap="round" data-ring />
-                                <defs>
-                                    <linearGradient id="mentorGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                                        <stop offset="0%" stop-color="var(--ui-primary)" />
-                                        <stop offset="100%" stop-color="var(--ui-accent)" />
-                                    </linearGradient>
-                                </defs>
-                            </svg>
-                            <span class="text-sm font-semibold tabular-nums">{{ $ringkasan['rata_kehadiran'] }}%</span>
-                        </div>
-                    </div>
-
-                    <p class="mt-3 text-sm leading-relaxed text-muted">Rata-rata kehadiran peserta bimbingan. Pantau laporan harian peserta secara berkala.</p>
-
-                    <ul class="mt-5 space-y-2.5">
-                        <li class="flex items-center justify-between gap-3 rounded-xl border border-subtle bg-elevated px-3.5 py-3">
-                            <span class="flex items-center gap-2.5 text-sm"><i data-lucide="file-text" class="w-4 h-4 text-primary" aria-hidden="true"></i> Laporan harian</span>
-                            <span class="text-sm font-semibold tabular-nums">{{ $ringkasan['laporan_harian'] }}</span>
-                        </li>
-                        <li class="flex items-center justify-between gap-3 rounded-xl border border-subtle bg-elevated px-3.5 py-3">
-                            <span class="flex items-center gap-2.5 text-sm"><i data-lucide="circle-alert" class="w-4 h-4 text-primary" aria-hidden="true"></i> Perlu perhatian</span>
-                            <span class="text-sm font-semibold tabular-nums">{{ $ringkasan['perhatian'] }}</span>
-                        </li>
-                        <li class="flex items-center justify-between gap-3 rounded-xl border border-subtle bg-elevated px-3.5 py-3">
-                            <span class="flex items-center gap-2.5 text-sm"><i data-lucide="star" class="w-4 h-4 text-primary" aria-hidden="true"></i> Penilaian diberikan</span>
-                            <span class="text-sm font-semibold tabular-nums">{{ $ringkasan['penilaian_diberikan'] }}</span>
-                        </li>
-                    </ul>
-
-                    <a href="{{ route('pembimbing.absensi') }}" class="ui-button mt-5 inline-flex w-full items-center justify-center gap-2 px-4 py-2.5 text-xs">
-                        Lihat rekap absensi
-                        <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
-                    </a>
-                </div>
-            </section>
         </div>
 
         <section
@@ -231,7 +180,7 @@
                 <div class="chip-row" role="group" aria-label="Saring status peserta">
                     <button type="button" class="chip" @click="filter = 'semua'" :aria-pressed="filter === 'semua' ? 'true' : 'false'">Semua</button>
                     <button type="button" class="chip" @click="filter = 'aktif'" :aria-pressed="filter === 'aktif' ? 'true' : 'false'">Aktif</button>
-                    <button type="button" class="chip" @click="filter = 'perhatian'" :aria-pressed="filter === 'perhatian' ? 'true' : 'false'">Perlu perhatian</button>
+                    <button type="button" class="chip" @click="filter = 'perhatian'" :aria-pressed="filter === 'perhatian' ? 'true' : 'false'">Butuh perhatian</button>
                     <button type="button" class="chip" @click="filter = 'selesai'" :aria-pressed="filter === 'selesai' ? 'true' : 'false'">Selesai</button>
                 </div>
             </div>

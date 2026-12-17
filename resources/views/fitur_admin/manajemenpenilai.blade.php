@@ -10,9 +10,11 @@
             'nonaktif' => ['class' => 'bg-elevated text-muted border-subtle', 'dot' => '', 'label' => 'Nonaktif'],
         ];
         $semuaBaris = collect($pembimbing)->merge($penguji);
+        $totalPembimbing = $paginationPembimbing['total'];
+        $totalPenguji = $paginationPenguji['total'];
     @endphp
 
-    <x-page-header eyebrow="Panel administrasi" title="Manajemen Penilai" description="Kelola pembimbing lapangan dan penguji yang menilai akhir peserta magang Komdigi 2026">
+    <x-page-header eyebrow="Panel administrasi" title="Manajemen Penilai" description="Kelola pembimbing lapangan dan penguji yang menilai akhir peserta magang Kominfo 2026">
         <button type="button" data-action="open-modal" data-target="modalPenilai"
             data-modal-title="Tambah Penilai"
             class="ui-button inline-flex items-center gap-2 px-4 py-2.5 text-sm">
@@ -24,18 +26,21 @@
     <!-- Tab: Pembimbing / Penguji -->
     <div class="flex items-center gap-2" role="tablist" aria-label="Jenis penilai">
         <button type="button" role="tab" aria-selected="true" data-action="switch-tab" data-group="penilai" data-tab="pembimbing" data-title="Manajemen Penilai"
-            class="tab-btn active px-4 py-2 text-sm font-semibold rounded-xl border border-subtle">Pembimbing ({{ count($pembimbing) }})</button>
+            class="tab-btn active px-4 py-2 text-sm font-semibold rounded-xl border border-subtle">Pembimbing ({{ $totalPembimbing }})</button>
         <button type="button" role="tab" aria-selected="false" data-action="switch-tab" data-group="penilai" data-tab="penguji" data-title="Manajemen Penilai"
-            class="tab-btn px-4 py-2 text-sm font-semibold rounded-xl border border-subtle text-slate-400 hover:text-foreground">Penguji ({{ count($penguji) }})</button>
+            class="tab-btn px-4 py-2 text-sm font-semibold rounded-xl border border-subtle text-slate-400 hover:text-foreground">Penguji ({{ $totalPenguji }})</button>
     </div>
 
     <!-- PANEL: PEMBIMBING -->
     <div data-panel="pembimbing" data-group="penilai" class="space-y-4">
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <x-stat-card label="Total Pembimbing" :value="$pembimbingStats['total']" icon="users-round" />
-            <x-stat-card label="Aktif" :value="$pembimbingStats['aktif']" icon="user-check" />
-            <x-stat-card label="Peserta Dibimbing" :value="$pembimbingStats['peserta_dibimbing']" icon="user-round-check" />
-            <x-stat-card label="Rata-rata Skor" :value="$pembimbingStats['rata_skor']" icon="trending-up" />
+            <x-stat-card label="Total Pembimbing" :value="$pembimbingStats['total']" icon="users-round" tone="ui-stat-tone-primary" />
+            <x-stat-card label="Aktif" :value="$pembimbingStats['aktif']" icon="user-check"
+                :tone="$pembimbingStats['aktif'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Peserta Dibimbing" :value="$pembimbingStats['peserta_dibimbing']" icon="user-round-check"
+                :tone="$pembimbingStats['peserta_dibimbing'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Rata-rata Skor" :value="$pembimbingStats['rata_skor']" icon="trending-up"
+                :tone="$pembimbingStats['rata_skor'] >= 75 ? 'ui-stat-tone-success' : ($pembimbingStats['rata_skor'] >= 60 ? 'ui-stat-tone-warning' : ($pembimbingStats['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'))" />
         </div>
 
         <div class="glass-card rounded-2xl p-4">
@@ -91,17 +96,20 @@
                     </tbody>
                 </table>
             </div>
-            @include('fitur_admin.partials.penilai-pagination', ['pagination' => $pagination, 'label' => 'penilai'])
+            @include('fitur_admin.partials.tabel-pagination', ['pagination' => $paginationPembimbing, 'label' => 'pembimbing', 'param' => 'pmb_page'])
         </div>
     </div>
 
     <!-- PANEL: PENGUJI -->
     <div data-panel="penguji" data-group="penilai" class="space-y-4 hidden">
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <x-stat-card label="Total Penguji" :value="$pengujiStats['total']" icon="shield-check" />
-            <x-stat-card label="Aktif" :value="$pengujiStats['aktif']" icon="user-check" />
-            <x-stat-card label="Peserta Diuji" :value="$pengujiStats['peserta_dibimbing']" icon="clipboard-check" />
-            <x-stat-card label="Rata-rata Skor" :value="$pengujiStats['rata_skor']" icon="trending-up" />
+            <x-stat-card label="Total Penguji" :value="$pengujiStats['total']" icon="shield-check" tone="ui-stat-tone-primary" />
+            <x-stat-card label="Aktif" :value="$pengujiStats['aktif']" icon="user-check"
+                :tone="$pengujiStats['aktif'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Peserta Diuji" :value="$pengujiStats['peserta_dibimbing']" icon="clipboard-check"
+                :tone="$pengujiStats['peserta_dibimbing'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Rata-rata Skor" :value="$pengujiStats['rata_skor']" icon="trending-up"
+                :tone="$pengujiStats['rata_skor'] >= 75 ? 'ui-stat-tone-success' : ($pengujiStats['rata_skor'] >= 60 ? 'ui-stat-tone-warning' : ($pengujiStats['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'))" />
         </div>
 
         <div class="glass-card rounded-2xl p-4">
@@ -148,7 +156,7 @@
                     </tbody>
                 </table>
             </div>
-            @include('fitur_admin.partials.penilai-pagination', ['pagination' => $pagination, 'label' => 'penilai'])
+            @include('fitur_admin.partials.tabel-pagination', ['pagination' => $paginationPenguji, 'label' => 'penguji', 'param' => 'pgj_page'])
         </div>
     </div>
 @endsection
@@ -220,10 +228,8 @@
                             </select>
                         </div>
                     </div>
-                    <div class="flex gap-3 pt-4">
-                        <button type="button" data-action="close-modal" data-target="modalPenilai"
-                            class="flex-1 py-3 ui-button-secondary text-sm">Batal</button>
-                        <button type="submit" class="ui-button flex-1 py-3 text-sm">Simpan</button>
+                    <div class="pt-4">
+                        <button type="submit" class="ui-button w-full py-3 text-sm">Simpan</button>
                     </div>
                 </form>
             </div>
@@ -292,11 +298,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="flex gap-3">
-                            <button type="button" data-action="close-modal" data-target="{{ $idAssign }}"
-                                class="flex-1 py-3 ui-button-secondary text-sm">Batal</button>
-                            <button type="submit" class="ui-button flex-1 py-3 text-white text-sm">Simpan</button>
-                        </div>
+                        <button type="submit" class="ui-button w-full py-3 text-white text-sm">Simpan</button>
                     </form>
                 </div>
             </div>

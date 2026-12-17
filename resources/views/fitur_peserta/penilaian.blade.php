@@ -14,7 +14,7 @@
                     <p class="text-xs font-semibold text-muted uppercase tracking-wide mb-1">Nilai keseluruhan</p>
                     <div class="flex items-end gap-2">
                         <span class="text-5xl font-black text-komdigi-cerulean">{{ $nilai['total'] }}</span>
-                        <span class="text-xl font-bold text-muted mb-1">/ 5.0</span>
+                        <span class="text-xl font-bold text-muted mb-1">/ 100</span>
                     </div>
                 </div>
                 <div class="text-left sm:text-right">

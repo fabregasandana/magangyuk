@@ -188,6 +188,7 @@ const charts = new Map();
 let apexPromise;
 let observer;
 let resizeObserver;
+let visibilityObserver;
 let motion;
 let frame;
 let lifecycleAttached = false;
@@ -267,6 +268,11 @@ function prepareChart(node) {
     if (model.status !== 'ready') showMessage(state, model.message);
     else plot.replaceChildren(chartSkeleton());
     resizeObserver?.observe(plot);
+    // Grafik di luar viewport tidak memicu unduhan chunk ApexCharts (~950 KB)
+    // sampai pengguna menggulir mendekatinya. Tanpa IntersectionObserver,
+    // semua grafik dianggap terlihat agar tetap ter-render.
+    state.inView = !visibilityObserver;
+    visibilityObserver?.observe(plot);
     return state;
 }
 
@@ -324,6 +330,7 @@ function currentAppearance(state) {
 function destroyState(state) {
     state.active = false;
     resizeObserver?.unobserve(state.plot);
+    visibilityObserver?.unobserve(state.plot);
     // A render in flight owns its instance until its promise settles.
     if (!state.busy) {
         state.instance?.destroy();
@@ -335,6 +342,10 @@ function destroyState(state) {
 
 async function renderChart(state) {
     if (state.busy || state.failed || state.model.status !== 'ready' || !state.host.isConnected) return;
+    if (!state.inView) {
+        state.signature = ''; // Saat kembali terlihat, grafik harus dirender ulang.
+        return;
+    }
     if (state.plot.clientWidth < 1 || state.plot.clientHeight < 1 || !state.plot.getClientRects().length) {
         state.signature = ''; // A shown tab must recalculate even if it returns to the same size.
         return;
@@ -387,6 +398,14 @@ function scheduleCharts() {
 function watchCharts() {
     if (observer) return;
     motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    visibilityObserver ??= typeof IntersectionObserver === 'undefined' ? undefined : new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            const state = charts.get(entry.target);
+            if (!state) return;
+            state.inView = entry.isIntersecting;
+            if (entry.isIntersecting) scheduleCharts();
+        });
+    }, { rootMargin: '200px 0px' });
     motion?.addEventListener('change', scheduleCharts);
     window.addEventListener('theme:change', scheduleCharts, true);
     window.addEventListener('resize', scheduleCharts);
@@ -437,6 +456,8 @@ export function destroyCharts() {
     observer = undefined;
     resizeObserver?.disconnect();
     resizeObserver = undefined;
+    visibilityObserver?.disconnect();
+    visibilityObserver = undefined;
     motion?.removeEventListener('change', scheduleCharts);
     window.removeEventListener('theme:change', scheduleCharts, true);
     window.removeEventListener('resize', scheduleCharts);

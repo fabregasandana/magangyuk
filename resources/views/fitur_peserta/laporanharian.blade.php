@@ -8,21 +8,6 @@
         <x-page-header eyebrow="Aktivitas harian" title="Laporan Harian"
             description="Catatan aktivitas yang terkirim dari website laporan harian" />
 
-        <!-- Info sumber data -->
-        <div class="glass-card rounded-2xl p-5 flex items-start gap-4">
-            <div class="w-11 h-11 rounded-2xl bg-komdigi-blue/20 flex items-center justify-center shrink-0">
-                <i data-lucide="info" class="w-5 h-5 text-komdigi-cerulean" aria-hidden="true"></i>
-            </div>
-            <div>
-                <h3 class="font-bold text-foreground mb-1">Mengapa hanya bisa melihat?</h3>
-                <p class="text-sm text-muted leading-relaxed">
-                    Laporan harian diisi melalui aplikasi terpisah. Halaman ini menampilkan catatan yang sudah
-                    masuk ke sistem magang —
-                    <span class="font-semibold text-foreground">{{ $total }}</span> laporan tercatat selama magang.
-                </p>
-            </div>
-        </div>
-
         @if ($bulanOptions !== [])
             <form method="GET" action="{{ route('peserta.laporan-harian') }}" class="flex items-center gap-3 w-fit">
                 <label for="bulan" class="text-xs font-semibold text-muted uppercase tracking-wide">Bulan</label>

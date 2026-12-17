@@ -16,15 +16,20 @@
                 'dot' => '',
                 'label' => 'Nonaktif',
             ],
+            'perhatian' => [
+                'class' => 'bg-amber-500/20 text-amber-400 border-amber-500/30',
+                'dot' => 'bg-amber-400',
+                'label' => 'Butuh perhatian',
+            ],
             'selesai' => [
-                'class' => 'bg-sky-500/20 text-sky-400 border-sky-500/30',
-                'dot' => 'bg-sky-400',
+                'class' => 'bg-elevated text-muted border-subtle',
+                'dot' => 'bg-slate-400',
                 'label' => 'Selesai',
             ],
         ];
     @endphp
 
-    <x-page-header eyebrow="Panel administrasi" title="Manajemen Peserta" description="Kelola data peserta magang Komdigi 2026">
+    <x-page-header eyebrow="Panel administrasi" title="Manajemen Peserta" description="Kelola data peserta magang Kominfo 2026">
         <button type="button" data-action="open-modal" data-target="modalImport"
             class="ui-button-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm">
             <i data-lucide="upload" class="w-4 h-4" aria-hidden="true"></i>
@@ -46,10 +51,13 @@
 
     <!-- Stats -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <x-stat-card label="Total Peserta" :value="$pesertaStats['total']" icon="users" />
-        <x-stat-card label="Aktif" :value="$pesertaStats['aktif']" icon="user-check" />
-        <x-stat-card label="Nonaktif" :value="$pesertaStats['nonaktif']" icon="ban" />
-        <x-stat-card label="Selesai" :value="$pesertaStats['selesai']" icon="graduation-cap" />
+        <x-stat-card label="Total Peserta" :value="$pesertaStats['total']" icon="users" tone="ui-stat-tone-primary" />
+        <x-stat-card label="Aktif" :value="$pesertaStats['aktif']" icon="user-check"
+            :tone="$pesertaStats['aktif'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
+        <x-stat-card label="Nonaktif" :value="$pesertaStats['nonaktif']" icon="ban"
+            :tone="$pesertaStats['nonaktif'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'" />
+        <x-stat-card label="Selesai" :value="$pesertaStats['selesai']" icon="graduation-cap"
+            :tone="$pesertaStats['selesai'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral'" />
     </div>
 
     <!-- Filters -->
@@ -183,17 +191,8 @@
                 </tbody>
             </table>
         </div>
-        <!-- Pagination (tampilan statis dari data controller) -->
-        <div class="px-4 py-3 border-t border-subtle flex items-center justify-between">
-            <p class="text-xs text-muted">Menampilkan {{ $pagination['dari'] }}–{{ $pagination['sampai'] }} dari
-                {{ $pagination['total'] }} peserta</p>
-            <div class="flex gap-1">
-                @for ($i = 1; $i <= $pagination['jumlah_halaman']; $i++)
-                    <span
-                        class="w-8 h-8 rounded-lg text-xs font-semibold inline-flex items-center justify-center {{ $i === $pagination['halaman_aktif'] ? 'bg-primary text-white' : 'bg-surface text-muted' }}">{{ $i }}</span>
-                @endfor
-            </div>
-        </div>
+        <!-- Pagination: halaman aktif dari query string ?page= -->
+        @include('fitur_admin.partials.tabel-pagination', ['pagination' => $pagination, 'label' => 'peserta'])
     </div>
 @endsection
 
@@ -345,11 +344,9 @@
                             (berbeda-beda per peserta, tidak serentak). Sertifikat terbit otomatis setelah tanggal
                             selesai terlewati.</p>
                     </div>
-                    <div class="flex gap-3 pt-4">
-                        <button type="button" data-action="close-modal" data-target="modalPeserta"
-                            class="flex-1 py-3 ui-button-secondary text-sm">Batal</button>
+                    <div class="pt-4">
                         <button type="submit"
-                            class="ui-button flex-1 py-3 text-sm">Simpan</button>
+                            class="ui-button w-full py-3 text-sm">Simpan</button>
                     </div>
                 </form>
             </div>
@@ -381,12 +378,8 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="flex gap-3">
-                        <button type="button" data-action="close-modal" data-target="modalAssign"
-                            class="flex-1 py-3 ui-button-secondary text-sm">Batal</button>
-                        <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Simpan</button>
-                    </div>
+                    <button type="submit"
+                        class="ui-button w-full py-3 text-white text-sm">Simpan</button>
                 </form>
             </div>
         </div>
@@ -418,12 +411,8 @@
                         <p class="text-xs text-muted mt-0.5">.xlsx, max 5MB</p>
                         <input type="file" name="file" class="hidden" accept=".xlsx,.xls" required>
                     </label>
-                    <div class="flex gap-3">
-                        <button type="button" data-action="close-modal" data-target="modalImport"
-                            class="flex-1 py-3 ui-button-secondary text-sm">Batal</button>
-                        <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Import</button>
-                    </div>
+                    <button type="submit"
+                        class="ui-button w-full py-3 text-white text-sm">Import</button>
                 </form>
             </div>
         </div>

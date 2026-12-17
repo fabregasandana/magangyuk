@@ -13,6 +13,7 @@ use App\Models\Penilaian;
 use App\Models\PenilaianDetail;
 use App\Models\Periode;
 use App\Models\User;
+use App\Support\Akses;
 use App\Support\KehadiranPenilaian;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\Request;
@@ -120,25 +121,71 @@ class PembimbingPageController extends Controller
 
     public function dashboard()
     {
+        Akses::pastikanBoleh(Akses::DASHBOARD_PEMBIMBING);
         $peserta = $this->daftarPeserta();
         $ringkasan = $this->ringkasan($peserta);
-        $nilai = $this->nilaiAkhirPeserta(array_column($peserta, 'id'));
+        $isPenguji = $this->user()->isPenguji();
 
-        $sudahDinilai = count($nilai['data']);
-        $belumDinilai = max(0, count($peserta) - $sudahDinilai);
+        if ($isPenguji) {
+            // Dashboard penguji fokus ke penilaian akhir: tanpa grafik performa,
+            // laporan harian, atau sinyal bimbingan.
+            return view('dashboard.pembimbing', [
+                'mentor' => $this->mentor(),
+                'jumlahPeserta' => count($peserta),
+                'ringkasan' => $ringkasan,
+                'deltaSkor' => '',
+                'perluPerhatian' => array_values(array_filter($peserta, fn (array $p) => $p['status'] === 'perhatian')),
+                'pesertaSorot' => array_slice($peserta, 0, 4),
+                'penilaianPenguji' => $this->statusPenilaianPenguji($peserta),
+            ]);
+        }
 
         return view('dashboard.pembimbing', [
             'mentor' => $this->mentor(),
             'jumlahPeserta' => count($peserta),
             'ringkasan' => $ringkasan,
-            'deltaSkor' => $sudahDinilai > 0
-                ? $sudahDinilai.' peserta sudah memiliki nilai akhir'.($belumDinilai > 0 ? ', '.$belumDinilai.' belum dinilai' : '')
-                : 'Belum ada nilai akhir untuk peserta Anda',
+            'deltaSkor' => '',
             'perluPerhatian' => array_values(array_filter($peserta, fn (array $p) => $p['status'] === 'perhatian')),
             'pesertaSorot' => array_slice($peserta, 0, 4),
-            'laporanTerbaru' => $this->laporanHarianTerbaru(5),
-            'chartPerforma' => $this->chartBar($nilai['labels'], $nilai['data']),
+            'penilaianPenguji' => null,
         ]);
+    }
+
+    /**
+     * Status penilaian akhir untuk dashboard penguji: berapa peserta yang
+     * sudah/belum dinilai, rata-rata skor yang diberikan, dan daftar peserta
+     * yang belum dinilai sebagai antrean kerja penguji.
+     *
+     * @return array{total: int, sudah: int, belum: int, rata_skor: string, progres: int, belum_list: array<int, array{id: int, nama: string, inisial: string, id_peserta: string, unit: string}>}
+     */
+    private function statusPenilaianPenguji(array $peserta): array
+    {
+        $ids = array_column($peserta, 'id');
+        $dinilai = Penilaian::where('jenis', Penilaian::JENIS_AKHIR)
+            ->whereIn('peserta_id', $ids)
+            ->get()
+            ->keyBy('peserta_id');
+
+        $belumList = array_values(array_map(fn (array $p): array => [
+            'id' => $p['id'],
+            'nama' => $p['nama'],
+            'inisial' => $p['inisial'],
+            'id_peserta' => $p['id_peserta'],
+            'unit' => $p['unit_kerja'],
+        ], array_filter($peserta, fn (array $p): bool => ! $dinilai->has($p['id']))));
+
+        $total = count($peserta);
+        $sudah = $dinilai->count();
+        $rata = $dinilai->avg('total_skor');
+
+        return [
+            'total' => $total,
+            'sudah' => $sudah,
+            'belum' => count($belumList),
+            'rata_skor' => number_format((float) $rata, 1, ',', '.'),
+            'progres' => $total > 0 ? (int) round($sudah / $total * 100) : 0,
+            'belum_list' => $belumList,
+        ];
     }
 
     public function peserta()
@@ -192,7 +239,7 @@ class PembimbingPageController extends Controller
                 [
                     'label' => 'Kehadiran',
                     'nilai' => $kartu['kehadiran'].'%',
-                    'warna' => 'text-white',
+                    'warna' => 'text-emerald-400',
                     'keterangan' => $kehadiran['hadir'].' Hadir • '.$kehadiran['terlambat'].' Terlambat',
                 ],
                 [
@@ -210,11 +257,6 @@ class PembimbingPageController extends Controller
                     'keterangan' => 'Rata-rata dari '.$penilaian->count().' penilaian',
                 ],
             ],
-            'chartSkor' => (function () use ($user) {
-                $kriteria = $this->skorKriteriaAkhir($user);
-
-                return $this->chartBar($kriteria['labels'], $kriteria['data'], 'Skor Kriteria');
-            })(),
             'chartKehadiran' => (function () use ($user, $periode) {
                 $mingguan = $this->kehadiranMingguan($user, $periode);
 
@@ -228,6 +270,7 @@ class PembimbingPageController extends Controller
 
     public function penilaianPeserta(Request $request)
     {
+        Akses::pastikanBoleh(Akses::PENILAIAN_BERI);
         $daftar = $this->daftarPeserta();
         abort_if($daftar === [], 404, 'Belum ada peserta yang ditugaskan kepada Anda.');
 
@@ -262,6 +305,7 @@ class PembimbingPageController extends Controller
      */
     public function absensi()
     {
+        Akses::pastikanBoleh(Akses::ABSENSI_LIHAT);
         $daftar = $this->daftarPeserta();
         $ids = array_column($daftar, 'id');
 
@@ -315,17 +359,124 @@ class PembimbingPageController extends Controller
     {
         $peserta = $this->daftarPeserta();
         $ringkasan = $this->ringkasan($peserta);
-        $nilai = $this->nilaiAkhirPeserta(array_column($peserta, 'id'));
 
         return view('fitur_pembimbing.laporanbimbingan', [
             'mentor' => $this->mentor(),
             'jumlahPeserta' => count($peserta),
             'peserta' => $peserta,
             'ringkasan' => $ringkasan,
-            'chartDistribusi' => $this->chartDoughnut($ringkasan['distribusi']),
-            'chartTren' => $this->chartBar($nilai['labels'], $nilai['data'], 'Nilai Akhir', '#38bdf8'),
-            'evaluasi' => $this->evaluasi($peserta, $ringkasan),
+            'rekapAbsensi' => $this->rekapAbsensiKumulatif(array_column($peserta, 'id')),
+            'kelengkapan' => $this->kelengkapanLaporan($peserta),
         ]);
+    }
+
+    /**
+     * Total akumulasi absensi seluruh peserta bimbingan — angka rekapitulasi
+     * untuk laporan ke atas, bukan data per individu.
+     *
+     * @return array{hadir: int, terlambat: int, izin: int, alpha: int, total: int}
+     */
+    private function rekapAbsensiKumulatif(array $ids): array
+    {
+        if ($ids === []) {
+            return ['hadir' => 0, 'terlambat' => 0, 'izin' => 0, 'alpha' => 0, 'total' => 0];
+        }
+
+        $jumlah = Absensi::whereIn('user_id', $ids)
+            ->selectRaw('status, count(*) as jumlah')
+            ->groupBy('status')
+            ->pluck('jumlah', 'status');
+
+        $izin = (int) $jumlah->get('izin', 0) + (int) $jumlah->get('sakit', 0) + (int) $jumlah->get('cuti', 0);
+        $hadir = (int) $jumlah->get('hadir', 0);
+        $terlambat = (int) $jumlah->get('terlambat', 0);
+
+        return [
+            'hadir' => $hadir,
+            'terlambat' => $terlambat,
+            'izin' => $izin,
+            'alpha' => (int) $jumlah->get('alpha', 0),
+            'total' => $hadir + $terlambat + $izin + (int) $jumlah->get('alpha', 0),
+        ];
+    }
+
+    /**
+     * Kelengkapan laporan harian minggu ini: berapa peserta yang laporannya
+     * lengkap dibanding hari kerja yang sudah berjalan, plus daftar peserta
+     * yang hadir/terlambat di suatu hari tapi tidak mengisi laporan harian
+     * pada hari yang sama (hari kosong).
+     *
+     * @return array{hari_kerja: int, lengkap: int, total: int, persen: int, gap_list: array<int, array{nama: string, inisial: string, id: int, hari_kosong: int}>}
+     */
+    private function kelengkapanLaporan(array $peserta): array
+    {
+        $ids = array_column($peserta, 'id');
+        $mulai = Carbon::today()->startOfWeek(Carbon::MONDAY);
+        $hariKerja = $ids === [] ? 0 : $this->hitungHariKerja($mulai, Carbon::today());
+
+        if ($ids === [] || $hariKerja === 0) {
+            return [
+                'hari_kerja' => $hariKerja,
+                'lengkap' => 0,
+                'total' => count($peserta),
+                'persen' => 100,
+                'gap_list' => [],
+            ];
+        }
+
+        $laporanMingguIni = Laporan::where('tipe', Laporan::TIPE_HARIAN)
+            ->whereIn('user_id', $ids)
+            ->whereBetween('tanggal', [$mulai->toDateString(), Carbon::today()->toDateString()])
+            ->groupBy('user_id')
+            ->selectRaw('user_id, count(*) as jumlah')
+            ->pluck('jumlah', 'user_id');
+
+        // Tanggal hadir/terlambat vs tanggal laporan → hari kerja tanpa laporan.
+        $tanggalHadir = Absensi::whereIn('user_id', $ids)
+            ->whereIn('status', ['hadir', 'terlambat'])
+            ->whereBetween('tanggal', [$mulai->toDateString(), Carbon::today()->toDateString()])
+            ->get(['user_id', 'tanggal'])
+            ->groupBy('user_id')
+            ->map(fn ($rows) => $rows->pluck('tanggal?->toDateString', 'tanggal?->toDateString')->filter());
+
+        $tanggalLaporan = Laporan::where('tipe', Laporan::TIPE_HARIAN)
+            ->whereIn('user_id', $ids)
+            ->whereBetween('tanggal', [$mulai->toDateString(), Carbon::today()->toDateString()])
+            ->get(['user_id', 'tanggal'])
+            ->groupBy('user_id')
+            ->map(fn ($rows) => $rows->pluck('tanggal?->toDateString')->filter()->unique());
+
+        $gapList = [];
+        $lengkap = 0;
+        foreach ($peserta as $p) {
+            $id = $p['id'];
+            $hariKosong = $tanggalHadir->get($id, collect())
+                ->diff($tanggalLaporan->get($id, collect()))
+                ->count();
+
+            if ($hariKosong === 0 && (int) ($laporanMingguIni[$id] ?? 0) >= $hariKerja) {
+                $lengkap++;
+            }
+
+            if ($hariKosong > 0) {
+                $gapList[] = [
+                    'nama' => $p['nama'],
+                    'inisial' => $p['inisial'],
+                    'id' => $id,
+                    'hari_kosong' => $hariKosong,
+                ];
+            }
+        }
+
+        usort($gapList, fn (array $a, array $b) => $b['hari_kosong'] <=> $a['hari_kosong']);
+
+        return [
+            'hari_kerja' => $hariKerja,
+            'lengkap' => $lengkap,
+            'total' => count($peserta),
+            'persen' => count($peserta) > 0 ? (int) round($lengkap / count($peserta) * 100) : 100,
+            'gap_list' => $gapList,
+        ];
     }
 
     public function profile()
@@ -337,9 +488,28 @@ class PembimbingPageController extends Controller
             'mentor' => $this->mentor(),
             'jumlahPeserta' => count($peserta),
             'statistik' => [
-                ['nilai' => (string) $ringkasan['total'], 'warna' => 'text-white', 'label' => 'Peserta Bimbingan'],
-                ['nilai' => $ringkasan['rata_skor'], 'warna' => 'text-emerald-400', 'label' => 'Rata-rata Skor'],
-                ['nilai' => (string) $ringkasan['penilaian_diberikan'], 'warna' => 'text-komdigi-cerulean', 'label' => 'Penilaian Diberikan'],
+                [
+                    'nilai' => (string) $ringkasan['total'],
+                    'warna' => 'text-white',
+                    'label' => 'Peserta Bimbingan',
+                    'tone' => $ringkasan['total'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral',
+                ],
+                [
+                    'nilai' => $ringkasan['rata_skor'],
+                    'warna' => 'text-emerald-400',
+                    'label' => 'Rata-rata Skor',
+                    'tone' => $ringkasan['rata_skor'] >= 75
+                        ? 'ui-stat-tone-success'
+                        : ($ringkasan['rata_skor'] >= 60
+                            ? 'ui-stat-tone-warning'
+                            : ($ringkasan['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral')),
+                ],
+                [
+                    'nilai' => (string) $ringkasan['penilaian_diberikan'],
+                    'warna' => 'text-komdigi-cerulean',
+                    'label' => 'Penilaian Diberikan',
+                    'tone' => $ringkasan['penilaian_diberikan'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral',
+                ],
             ],
             'aktivitas' => ActivityLog::where('user_id', $this->user()->id)
                 ->terbaru()
@@ -361,6 +531,7 @@ class PembimbingPageController extends Controller
 
     public function simpanPenilaian(Request $request)
     {
+        Akses::pastikanBoleh(Akses::PENILAIAN_BERI);
         $validated = $request->validate([
             'peserta_id' => ['required', 'integer'],
             'kriteria' => ['required', 'array'],
@@ -394,8 +565,8 @@ class PembimbingPageController extends Controller
         $nilai = [];
         foreach ($kriteriaAktif as $id => $kriteria) {
             if ($kriteria->auto_absensi) {
-                // Kriteria disiplin & kehadiran diambil otomatis dari rekap absensi.
-                $nilai[$id] = KehadiranPenilaian::nilaiSkalaLima($peserta, $periode);
+                // Kriteria disiplin & kehadiran diambil otomatis dari rekap absensi (0–100).
+                $nilai[$id] = KehadiranPenilaian::nilaiKriteria($peserta, $periode);
 
                 continue;
             }
@@ -404,8 +575,8 @@ class PembimbingPageController extends Controller
             if ($skalaSeratus === null || $skalaSeratus === '') {
                 continue;
             }
-            // Slider memakai skala 0–100, penyimpanan memakai skala 0–5.
-            $nilai[$id] = round(max(0, min(100, (float) $skalaSeratus)) / 20, 1);
+            // Slider dan penyimpanan sama-sama memakai skala 0–100.
+            $nilai[$id] = round(max(0, min(100, (float) $skalaSeratus)), 1);
         }
         abort_if($nilai === [], 422, 'Kriteria penilaian tidak dikenali.');
 
@@ -423,11 +594,11 @@ class PembimbingPageController extends Controller
             ]);
 
             $details = [];
-            foreach ($nilai as $idKriteria => $skalaLima) {
+            foreach ($nilai as $idKriteria => $nilaiKriteria) {
                 $details[] = [
                     'penilaian_id' => $penilaian->id,
                     'kriteria_penilaian_id' => $idKriteria,
-                    'nilai' => $skalaLima,
+                    'nilai' => $nilaiKriteria,
                 ];
             }
             PenilaianDetail::upsert($details, ['penilaian_id', 'kriteria_penilaian_id'], ['nilai']);
@@ -452,6 +623,41 @@ class PembimbingPageController extends Controller
             ->with('success', $pesan);
     }
 
+    /** Simpan foto profil pembimbing/penguji (dari halaman profil). */
+    public function simpanFoto(Request $request)
+    {
+        $request->validate([
+            'foto' => ['required', 'image', 'max:2048'],
+        ], [
+            'foto.required' => 'Mohon pilih foto terlebih dahulu.',
+            'foto.image' => 'Berkas harus berupa gambar (JPG, PNG, WebP).',
+            'foto.max' => 'Ukuran foto maksimal 2 MB.',
+        ]);
+
+        $user = $this->user();
+        $user->simpanAvatar($request->file('foto'));
+
+        ActivityLog::catat('profil', 'Memperbarui foto profil.', $user);
+
+        return back()->with('success', 'Foto profil berhasil diperbarui!');
+    }
+
+    /** Hapus foto profil pembimbing/penguji (kembali ke inisial). */
+    public function hapusFoto()
+    {
+        $user = $this->user();
+
+        if (empty($user->avatar_path)) {
+            return redirect()->route('pembimbing.profile')->with('error', 'Belum ada foto profil untuk dihapus.');
+        }
+
+        $user->buangAvatar();
+
+        ActivityLog::catat('profil', 'Menghapus foto profil.', $user);
+
+        return redirect()->route('pembimbing.profile')->with('success', 'Foto profil berhasil dihapus.');
+    }
+
     public function simpanProfil(Request $request)
     {
         $user = $this->user();
@@ -462,7 +668,7 @@ class PembimbingPageController extends Controller
             'email' => ['required', 'email', 'max:100', Rule::unique('users', 'email')->ignore($user->id)],
             'telepon' => ['required', 'string', 'max:30'],
             'jabatan' => ['required', 'string', 'max:100'],
-            'unit_kerja' => ['required', 'string', Rule::in(DataMagang::UNIT_KERJA)],
+            'unit_kerja' => ['required', 'string', Rule::in(DataMagang::daftarUnitKerja())],
             'instansi' => ['required', 'string', 'max:150'],
         ], [
             'email.unique' => 'Email tersebut sudah dipakai akun lain.',
@@ -577,6 +783,7 @@ class PembimbingPageController extends Controller
             'nama_gelar' => $nama,
             'nama_pendek' => trim(Str::before($nama, ',')),
             'inisial' => $user->inisial,
+            'avatar' => $user->urlAvatar(),
             'nip' => $diri?->nip ?: '—',
             'id_pembimbing' => ($penguji ? 'PG-' : 'PB-').($user->created_at?->year ?? now()->year)
                 .'-'.str_pad((string) $user->id, 4, '0', STR_PAD_LEFT),
@@ -690,7 +897,7 @@ class PembimbingPageController extends Controller
             'periode' => $periode?->rentang ?: ($magang->periode_label ?: '—'),
             'periode_key' => $this->periodeKey($periode),
             'skor_color' => $skor >= 80 ? 'text-emerald-400' : ($skor >= 75 ? 'text-sky-400' : 'text-amber-400'),
-            'hadir_color' => $kehadiran >= 80 ? 'text-white' : ($kehadiran >= 70 ? 'text-amber-400' : 'text-rose-400'),
+            'hadir_color' => $kehadiran >= 80 ? 'text-emerald-400' : ($kehadiran >= 70 ? 'text-amber-400' : 'text-rose-400'),
             'card_border' => $status === 'perhatian' ? 'border-rose-500/30' : 'border-white/8',
             'gaya' => $this->statusGaya($status),
         ];
@@ -728,8 +935,8 @@ class PembimbingPageController extends Controller
     {
         return match ($status) {
             'perhatian' => [
-                'label' => 'Perhatian',
-                'label_panjang' => 'Perlu Perhatian',
+                'label' => 'Butuh perhatian',
+                'label_panjang' => 'Butuh Perhatian',
                 'badge' => 'bg-amber-100 text-amber-700',
                 'dot' => 'bg-amber-500',
                 'badge_soft' => 'bg-amber-500/15 text-amber-400',
@@ -798,40 +1005,6 @@ class PembimbingPageController extends Controller
        ====================================================================== */
 
     /**
-     * Entri laporan harian terbaru dari seluruh peserta bimbingan (read-only,
-     * disinkron dari aplikasi laporan harian terpisah).
-     */
-    private function laporanHarianTerbaru(?int $limit = null): array
-    {
-        $peserta = $this->daftarPeserta();
-        $ids = array_column($peserta, 'id');
-        if ($ids === []) {
-            return [];
-        }
-
-        $avatar = array_column($peserta, 'avatar', 'id');
-
-        return Laporan::with('user')
-            ->where('tipe', Laporan::TIPE_HARIAN)
-            ->whereIn('user_id', $ids)
-            ->orderByDesc('tanggal')
-            ->orderByDesc('id')
-            ->when($limit !== null, fn ($query) => $query->limit($limit))
-            ->get()
-            ->map(fn (Laporan $l) => [
-                'id' => $l->id,
-                'peserta_id' => $l->user_id,
-                'peserta_nama' => (string) $l->user?->nama_lengkap,
-                'peserta_inisial' => (string) $l->user?->inisial,
-                'avatar' => $avatar[$l->user_id] ?? self::AVATAR[0],
-                'tanggal' => $l->tanggal?->translatedFormat('l, j F Y') ?? '—',
-                'judul' => $l->judul ?: ('Laporan Harian '.$l->tanggal?->translatedFormat('j F Y')),
-                'ringkasan' => Str::limit(trim((string) $l->isi), 90),
-            ])
-            ->all();
-    }
-
-    /**
      * Kriteria penilaian untuk form slider (skala 0–100 di layar, 0–5 di database).
      * Kriteria berauto-absensi memakai nilai hasil perhitungan rekap absensi.
      *
@@ -863,14 +1036,14 @@ class PembimbingPageController extends Controller
                     'weight' => round($k->bobot / $totalBobot, 4),
                     'nilai' => $nilai,
                     'deskripsi' => 'Dihitung otomatis dari poin harian absensi (hadir 5, terlambat 4, '
-                        .'izin/sakit/cuti 3, alpha 0): rata-rata saat ini '.$kehadiran['nilai']
-                        .' dari 5 ('.$kehadiran['poin'].' poin dari '.$kehadiran['poin_maks'].' maksimal).',
+                        .'izin/sakit/cuti 3, alpha 0): skor saat ini '.number_format((float) $kehadiran['skor'], 1)
+                    .' dari 100 ('.$kehadiran['poin'].' poin dari '.$kehadiran['poin_maks'].' maksimal).',
                     'auto' => true,
                 ];
             }
 
             $nilai = isset($tersimpan[$k->id])
-                ? (int) round(((float) $tersimpan[$k->id]) * 20)
+                ? (int) round((float) $tersimpan[$k->id])
                 : self::NILAI_DEFAULT;
 
             return [
@@ -901,7 +1074,7 @@ class PembimbingPageController extends Controller
                 'kriteria' => $p->detail->values()->map(fn (PenilaianDetail $d, int $i) => [
                     'nama' => $d->kriteria?->nama ?? 'Kriteria',
                     'nilai' => number_format((float) $d->nilai, 1),
-                    'persen' => (int) round((float) $d->nilai / 5 * 100),
+                    'persen' => (int) round((float) $d->nilai),
                     'bar' => self::BAR_KRITERIA[$i % count(self::BAR_KRITERIA)],
                 ])->all(),
                 'komentar' => (string) $p->komentar,
@@ -922,30 +1095,7 @@ class PembimbingPageController extends Controller
         return $a->lessThanOrEqualTo($b) ? $a : $b;
     }
 
-    /** Skor mingguan satu peserta (ascending) untuk chart garis. */
-    /** Nilai per kriteria pada penilaian akhir peserta (skala 0–100) untuk chart batang. */
-    private function skorKriteriaAkhir(User $user): array
-    {
-        $penilaian = Penilaian::with('detail.kriteria')
-            ->where('peserta_id', $user->id)
-            ->where('jenis', Penilaian::JENIS_AKHIR)
-            ->first();
-
-        if ($penilaian === null) {
-            return ['labels' => [], 'data' => []];
-        }
-
-        $labels = [];
-        $data = [];
-        foreach ($penilaian->detail as $detail) {
-            $labels[] = $detail->kriteria?->nama ?? 'Kriteria';
-            $data[] = (int) round((float) $detail->nilai * 20);
-        }
-
-        return ['labels' => $labels, 'data' => $data];
-    }
-
-    /** Persentase kehadiran per minggu untuk chart batang. */
+    /** Tanggal paling awal dari dua Carbon (null-safe). */
     private function kehadiranMingguan(User $user, ?Periode $periode): array
     {
         $total = max(1, (int) ($periode?->total_minggu ?? 1));
@@ -1066,40 +1216,6 @@ class PembimbingPageController extends Controller
                 'isi' => trim((string) $l->isi),
             ])
             ->all();
-    }
-
-    private function evaluasi(array $peserta, array $ringkasan): array
-    {
-        $perhatian = array_values(array_filter($peserta, fn (array $p) => $p['status'] === 'perhatian'));
-        $namaPerhatian = implode(', ', array_map(fn (array $p) => $p['nama'], array_slice($perhatian, 0, 3)));
-        $rataSkor = (float) str_replace(',', '.', $ringkasan['rata_skor']);
-
-        $kekuatan = [
-            $rataSkor >= 80
-                ? 'Rata-rata skor kinerja '.$ringkasan['rata_skor'].' (kategori Baik ke atas)'
-                : ($rataSkor >= 70
-                    ? 'Rata-rata skor kinerja '.$ringkasan['rata_skor'].' (kategori Cukup Baik)'
-                    : 'Rata-rata skor kinerja '.$ringkasan['rata_skor'].' — masih perlu ditingkatkan'),
-            'Tingkat kehadiran keseluruhan '.$ringkasan['rata_kehadiran'].'% dari total hari kerja',
-            $ringkasan['aktif'].' dari '.$ringkasan['total'].' peserta berstatus Aktif dengan performa stabil',
-            $ringkasan['penilaian_diberikan'].' penilaian sudah diberikan selama periode berjalan',
-        ];
-
-        $perbaikan = [
-            $perhatian === []
-                ? 'Tidak ada peserta dengan status perlu perhatian'
-                : count($perhatian).' peserta perlu perhatian'.($namaPerhatian !== '' ? ': '.$namaPerhatian : ''),
-        ];
-
-        $rekomendasi = $perhatian === []
-            ? 'Kinerja bimbingan berjalan baik dan merata. Pertahankan pendampingan tepat waktu agar progres peserta tetap terpantau hingga akhir periode magang.'
-            : 'Secara umum bimbingan berjalan baik, namun ada peserta berstatus "Perlu Perhatian". Jadwalkan sesi mentoring tambahan, pantau kehadiran dan kelengkapan laporan harian mereka setiap minggu, dan koordinasikan dengan penguji bila nilai akhir peserta perlu menjadi perhatian.';
-
-        return [
-            'kekuatan' => $kekuatan,
-            'perbaikan' => $perbaikan,
-            'rekomendasi' => $rekomendasi,
-        ];
     }
 
     /* ======================================================================
@@ -1274,31 +1390,6 @@ class PembimbingPageController extends Controller
                     ],
                     'x' => ['grid' => ['display' => false], 'ticks' => ['color' => '#94a3b8', 'font' => ['size' => 11]]],
                 ],
-            ],
-        ];
-    }
-
-    private function chartDoughnut(array $distribusi): array
-    {
-        return [
-            'type' => 'doughnut',
-            'data' => [
-                'labels' => ['Sangat Baik (≥90)', 'Baik (80-89)', 'Cukup (70-79)', 'Perlu Perbaikan (<70)'],
-                'datasets' => [[
-                    'data' => $distribusi,
-                    'backgroundColor' => ['#10b981', '#38bdf8', '#f59e0b', '#f43f5e'],
-                    'borderWidth' => 0,
-                    'hoverOffset' => 6,
-                ]],
-            ],
-            'options' => [
-                'plugins' => [
-                    'legend' => [
-                        'position' => 'bottom',
-                        'labels' => ['color' => '#94a3b8', 'font' => ['size' => 11], 'padding' => 16],
-                    ],
-                ],
-                'cutout' => '62%',
             ],
         ];
     }

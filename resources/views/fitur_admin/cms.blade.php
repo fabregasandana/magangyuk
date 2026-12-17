@@ -3,7 +3,7 @@
 @section('title', 'CMS Konten')
 
 @section('content')
-    <x-page-header eyebrow="Panel administrasi" title="CMS / Konten Publik" description="Kelola seluruh konten landing page & area publik Magang Komdigi" />
+    <x-page-header eyebrow="Panel administrasi" title="CMS / Konten Publik" description="Kelola seluruh konten landing page & area publik MagangYuk" />
 
     <!-- Tabs -->
     <div class="tabs-scroll">
@@ -11,20 +11,18 @@
             class="tab-btn active px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle">Kegiatan</button>
         <button type="button" data-action="switch-tab" data-group="cms" data-tab="dokumentasi"
             class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">Dokumentasi</button>
-        <button type="button" data-action="switch-tab" data-group="cms" data-tab="anggota"
-            class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">Profil / Anggota</button>
-        <button type="button" data-action="switch-tab" data-group="cms" data-tab="halaman"
-            class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">Halaman Statis</button>
         <button type="button" data-action="switch-tab" data-group="cms" data-tab="pengumuman"
             class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">Pengumuman</button>
         <button type="button" data-action="switch-tab" data-group="cms" data-tab="hero"
-            class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">Hero &amp; Countdown</button>
-        <button type="button" data-action="switch-tab" data-group="cms" data-tab="menu"
-            class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">Menu Navigasi</button>
-        <button type="button" data-action="switch-tab" data-group="cms" data-tab="dokumen"
-            class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">Dokumen</button>
-        <button type="button" data-action="switch-tab" data-group="cms" data-tab="faq"
-            class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">FAQ</button>
+            class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">Hero</button>
+        <button type="button" data-action="switch-tab" data-group="cms" data-tab="tentang"
+            class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">Tentang</button>
+        <button type="button" data-action="switch-tab" data-group="cms" data-tab="alur"
+            class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">Alur Magang</button>
+        <button type="button" data-action="switch-tab" data-group="cms" data-tab="cta"
+            class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">CTA</button>
+        <button type="button" data-action="switch-tab" data-group="cms" data-tab="footer"
+            class="tab-btn px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-subtle text-muted hover:text-foreground">Footer</button>
     </div>
 
     <!-- TAB: KEGIATAN -->
@@ -42,10 +40,13 @@
             </button>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <x-stat-card label="Total" :value="$kegiatanStats['total']" icon="file-text" />
-            <x-stat-card label="Published" :value="$kegiatanStats['published']" icon="circle-check" />
-            <x-stat-card label="Draft" :value="$kegiatanStats['draft']" icon="square-pen" />
-            <x-stat-card label="Pinned" :value="$kegiatanStats['pinned']" icon="pin" />
+            <x-stat-card label="Total" :value="$kegiatanStats['total']" icon="file-text" tone="ui-stat-tone-primary" />
+            <x-stat-card label="Published" :value="$kegiatanStats['published']" icon="circle-check"
+                :tone="$kegiatanStats['published'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Draft" :value="$kegiatanStats['draft']" icon="square-pen"
+                :tone="$kegiatanStats['draft'] > 0 ? 'ui-stat-tone-warning' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Pinned" :value="$kegiatanStats['pinned']" icon="pin"
+                :tone="$kegiatanStats['pinned'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral'" />
         </div>
         <div class="glass-card rounded-2xl p-4">
             <input type="text" placeholder="Cari kegiatan..." class="form-input" data-action="filter-table"
@@ -144,10 +145,13 @@
             </button>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <x-stat-card label="Total Foto" :value="$dokumentasiStats['total']" icon="activity" />
-            <x-stat-card label="Published" :value="$dokumentasiStats['published']" icon="circle-check" />
-            <x-stat-card label="Unpublished" :value="$dokumentasiStats['unpublished']" icon="activity" />
-            <x-stat-card label="Kategori" :value="$dokumentasiStats['kategori']" icon="activity" />
+            <x-stat-card label="Total Foto" :value="$dokumentasiStats['total']" icon="activity" tone="ui-stat-tone-primary" />
+            <x-stat-card label="Published" :value="$dokumentasiStats['published']" icon="circle-check"
+                :tone="$dokumentasiStats['published'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Unpublished" :value="$dokumentasiStats['unpublished']" icon="activity"
+                :tone="$dokumentasiStats['unpublished'] > 0 ? 'ui-stat-tone-warning' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Kategori" :value="$dokumentasiStats['kategori']" icon="activity"
+                :tone="$dokumentasiStats['kategori'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral'" />
         </div>
         @if (count($dokumentasi) === 0)
             <div class="glass-card rounded-2xl p-8 text-center text-sm text-muted">
@@ -192,171 +196,15 @@
         @endif
     </div>
 
-    <!-- TAB: ANGGOTA -->
-    <div data-panel="anggota" data-group="cms" class="hidden space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-                <h2 class="text-lg font-bold text-foreground">Profil Tim &amp; Anggota</h2>
-                <p class="text-xs text-muted">Section Profil Tim dan daftar anggota</p>
-            </div>
-            <button type="button" data-action="open-modal" data-target="modalAnggota"
-                data-modal-title="Tambah Anggota"
-                class="ui-button inline-flex items-center gap-2 px-4 py-2.5 text-white text-sm">
-                <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
-                Tambah Anggota
-            </button>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <x-stat-card label="Total" :value="$anggotaStats['total']" icon="file-text" />
-            <x-stat-card label="Peserta" :value="$anggotaStats['peserta']" icon="users" />
-            <x-stat-card label="Pembimbing" :value="$anggotaStats['pembimbing']" icon="user-round-check" />
-            <x-stat-card label="Aktif" :value="$anggotaStats['aktif']" icon="user-check" />
-        </div>
-        <div class="glass-card rounded-2xl p-4">
-            <div class="grid sm:grid-cols-3 gap-3">
-                <input type="text" placeholder="Cari nama..." class="form-input" data-action="filter-table"
-                    data-table="anggotaTable" data-key="search" aria-label="Cari anggota">
-                <select class="form-input" data-action="filter-table" data-table="anggotaTable" data-key="posisi"
-                    aria-label="Filter posisi">
-                    <option value="">Semua Posisi</option>
-                    <option value="peserta">Peserta</option>
-                    <option value="pembimbing">Pembimbing</option>
-                    <option value="koordinator">Koordinator</option>
-                </select>
-                <select class="form-input" data-action="filter-table" data-table="anggotaTable" data-key="status"
-                    aria-label="Filter status">
-                    <option value="">Semua Status</option>
-                    <option value="aktif">Aktif</option>
-                    <option value="nonaktif">Nonaktif</option>
-                </select>
-            </div>
-        </div>
-        <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm" id="anggotaTable">
-                    <thead>
-                        <tr class="border-b border-subtle">
-                            <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Anggota</th>
-                            <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Posisi</th>
-                            <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Institusi</th>
-                            <th class="text-center px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Status</th>
-                            <th class="text-center px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Urutan</th>
-                            <th class="text-right px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($anggota as $a)
-                            <tr class="table-row border-b border-subtle {{ $a['status'] === 'nonaktif' ? 'opacity-70' : '' }}"
-                                data-row data-posisi="{{ $a['posisi_key'] }}" data-status="{{ $a['status'] }}">
-                                <td class="px-4 py-3.5">
-                                    <div class="flex items-center gap-3">
-                                        <div
-                                            class="w-10 h-10 rounded-xl bg-gradient-to-br {{ $a['gradient'] }} flex items-center justify-center text-white text-xs font-bold shrink-0">
-                                            {{ $a['initial'] }}</div>
-                                        <div>
-                                            <p class="font-semibold text-foreground">{{ $a['nama'] }}</p>
-                                            <p class="text-[11px] text-muted">{{ $a['username'] }}</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-4 py-3.5">
-                                    <span class="kategori-badge kat-{{ $a['posisi_key'] }}">{{ $a['posisi'] }}</span>
-                                </td>
-                                <td class="px-4 py-3.5 text-foreground text-xs">{{ $a['institusi'] }}</td>
-                                <td class="px-4 py-3.5 text-center">
-                                    <span class="status-badge status-{{ $a['status'] }}">●
-                                        {{ ucfirst($a['status']) }}</span>
-                                </td>
-                                <td class="px-4 py-3.5 text-center text-muted">{{ $a['urutan'] }}</td>
-                                <td class="px-4 py-3.5">
-                                    <div class="flex items-center justify-end gap-1">
-                                        <button type="button" data-action="open-modal" data-target="modalAnggota"
-                                            data-modal-title="Edit Anggota – {{ $a['nama'] }}"
-                                            data-form-fields='@json($a['form'])' title="Edit"
-                                            class="w-8 h-8 rounded-lg bg-surface inline-flex items-center justify-center text-muted hover:text-foreground transition">
-                                            <i data-lucide="square-pen" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                                        </button>
-                                        <button type="button" data-action="open-modal" data-target="modalDelete"
-                                            data-form-action="{{ route('admin.cms.delete') }}"
-                                            data-form-fields='@json(['jenis' => 'anggota', 'id' => $a['id']])'
-                                            data-modal-title="Hapus {{ $a['nama'] }}?" title="Hapus"
-                                            class="w-8 h-8 rounded-lg bg-surface inline-flex items-center justify-center text-muted hover:text-rose-400 transition">
-                                            <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="px-4 py-8 text-center text-sm text-muted">Belum ada data
-                                    anggota</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- TAB: HALAMAN STATIS -->
-    <div data-panel="halaman" data-group="cms" class="hidden space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-                <h2 class="text-lg font-bold text-foreground">Halaman Statis</h2>
-                <p class="text-xs text-muted">Tentang Kami, Panduan, Kebijakan, dll.</p>
-            </div>
-            <button type="button" data-action="open-modal" data-target="modalHalaman"
-                data-modal-title="Tambah Halaman"
-                class="ui-button inline-flex items-center gap-2 px-4 py-2.5 text-white text-sm">
-                <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
-                Tambah Halaman
-            </button>
-        </div>
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            @forelse ($halaman as $h)
-                <div class="glass-card rounded-2xl p-5 flex flex-col {{ $h['status'] === 'draft' ? 'opacity-80' : '' }}">
-                    <div class="flex items-start justify-between mb-3">
-                        <div class="w-10 h-10 rounded-xl {{ $h['icon_class'] }} flex items-center justify-center">
-                            <i data-lucide="file-text" class="w-5 h-5" aria-hidden="true"></i>
-                        </div>
-                        <span class="status-badge status-{{ $h['status'] }}">● {{ ucfirst($h['status']) }}</span>
-                    </div>
-                    <h3 class="font-bold text-foreground mb-1">{{ $h['judul'] }}</h3>
-                    <p class="text-xs text-muted mb-3 flex-1">{{ $h['deskripsi'] }}</p>
-                    <div class="flex items-center justify-between pt-3 border-t border-subtle">
-                        <span class="text-[11px] text-muted">{{ $h['slug'] }}</span>
-                        <div class="flex gap-1">
-                            <button type="button" data-action="open-modal" data-target="modalHalaman"
-                                data-modal-title="Edit Halaman – {{ $h['judul'] }}"
-                                data-form-fields='@json($h['form'])' title="Edit"
-                                class="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-muted hover:text-foreground transition">
-                                <i data-lucide="square-pen" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                            </button>
-                            <button type="button" data-action="open-modal" data-target="modalDelete"
-                                data-form-action="{{ route('admin.cms.delete') }}"
-                                data-form-fields='@json(['jenis' => 'halaman', 'id' => $h['id']])'
-                                data-modal-title="Hapus {{ $h['judul'] }}?" title="Hapus"
-                                class="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-muted hover:text-rose-400 transition">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            @empty
-                <p class="text-sm text-muted text-center py-4">Belum ada halaman statis</p>
-            @endforelse
-        </div>
-    </div>
-
     <!-- TAB: PENGUMUMAN -->
     <div data-panel="pengumuman" data-group="cms" class="hidden space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-                <h2 class="text-lg font-bold text-foreground">Pengumuman &amp; Banner</h2>
-                <p class="text-xs text-muted">Notifikasi dan highlight di beranda</p>
+                <h2 class="text-lg font-bold text-foreground">Teks Berjalan (Marquee)</h2>
+                <p class="text-xs text-muted">Pengumuman yang tampil sebagai teks berjalan di landing page</p>
             </div>
             <button type="button" data-action="open-modal" data-target="modalPengumuman"
-                data-modal-title="Tambah Pengumuman"
+                data-modal-title="Tambah Teks Berjalan"
                 class="ui-button inline-flex items-center gap-2 px-4 py-2.5 text-white text-sm">
                 <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
                 Tambah Pengumuman
@@ -367,25 +215,18 @@
                 <div class="glass-card rounded-2xl p-5 {{ $p['status'] === 'nonaktif' ? 'opacity-75' : '' }}">
                     <div class="flex flex-col sm:flex-row sm:items-start gap-4">
                         <div
-                            class="w-12 h-12 rounded-xl {{ $p['icon_class'] }} flex items-center justify-center shrink-0">
+                            class="w-12 h-12 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
                             <i data-lucide="megaphone" class="w-6 h-6" aria-hidden="true"></i>
                         </div>
                         <div class="flex-1 min-w-0">
                             <div class="flex flex-wrap items-center gap-2 mb-1">
                                 <h3 class="font-bold text-foreground">{{ $p['judul'] }}</h3>
-                                <span class="kategori-badge {{ $p['posisi_class'] }}">{{ $p['posisi'] }}</span>
                                 <span class="status-badge status-{{ $p['status'] }}">●
                                     {{ ucfirst($p['status']) }}</span>
                             </div>
                             <p class="text-sm text-muted mb-2">{{ $p['deskripsi'] }}</p>
                             <div class="flex flex-wrap gap-3 text-[11px] text-muted">
-                                <span>Target: {{ $p['target'] }}</span>
-                                <span>·</span>
                                 <span>{{ $p['tanggal'] }}</span>
-                                @if (!empty($p['link']))
-                                    <span>·</span>
-                                    <span class="text-komdigi-cerulean">{{ $p['link'] }}</span>
-                                @endif
                             </div>
                         </div>
                         <div class="flex gap-1 shrink-0">
@@ -411,16 +252,20 @@
         </div>
     </div>
 
-    <!-- TAB: HERO & COUNTDOWN -->
+    <!-- TAB: HERO -->
     <div data-panel="hero" data-group="cms" class="hidden space-y-5">
         <div>
-            <h2 class="text-lg font-bold text-foreground">Hero &amp; Countdown</h2>
-            <p class="text-xs text-muted">Konten utama landing page + timer periode magang</p>
+            <h2 class="text-lg font-bold text-foreground">Hero Landing Page</h2>
+            <p class="text-xs text-muted">Konten utama di bagian paling atas landing page</p>
         </div>
-        <form class="glass-card rounded-2xl p-6 space-y-5" method="POST" action="{{ route('admin.cms.store') }}"
-            enctype="multipart/form-data">
+        <form class="glass-card rounded-2xl p-6 space-y-5" method="POST" action="{{ route('admin.cms.store') }}">
             @csrf
             <input type="hidden" name="jenis" value="hero">
+            <div>
+                <label class="block text-xs font-semibold text-muted mb-1.5" for="heroBadge">Teks Badge / Announce</label>
+                <input type="text" id="heroBadge" name="badge" class="form-input"
+                    value="{{ old('badge', $hero['badge']) }}" placeholder="Program MagangYuk 2026">
+            </div>
             <div>
                 <label class="block text-xs font-semibold text-muted mb-1.5" for="heroJudul">Judul Utama Hero</label>
                 <input type="text" id="heroJudul" name="judul" class="form-input" required
@@ -457,257 +302,207 @@
                         value="{{ old('link2', $hero['link2']) }}">
                 </div>
             </div>
-            <div class="grid sm:grid-cols-2 gap-4">
-                <div>
-                    <label class="block text-xs font-semibold text-muted mb-1.5" for="heroMulai">Tanggal Mulai
-                        Magang</label>
-                    <input type="date" id="heroMulai" name="tanggal_mulai" class="form-input"
-                        value="{{ old('tanggal_mulai', $hero['tanggal_mulai']) }}">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-muted mb-1.5" for="heroSelesai">Tanggal Berakhir
-                        Magang</label>
-                    <input type="date" id="heroSelesai" name="tanggal_selesai" class="form-input"
-                        value="{{ old('tanggal_selesai', $hero['tanggal_selesai']) }}">
-                </div>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-muted mb-1.5" for="heroStatus">Status Periode</label>
-                <select id="heroStatus" name="status_periode" class="form-input">
-                    @foreach (['Sedang Berjalan', 'Belum Mulai', 'Selesai'] as $opt)
-                        <option value="{{ $opt }}" @selected(old('status_periode', $hero['status_periode']) === $opt)>{{ $opt }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-muted mb-1.5" for="heroGambar">Gambar Latar Hero
-                    (opsional)</label>
-                <div class="flex items-center gap-4">
-                    <div
-                        class="w-32 h-20 rounded-xl bg-surface border border-dashed border-subtle flex items-center justify-center text-muted text-xs">
-                        Preview</div>
-                    <label
-                        class="px-4 py-2 bg-elevated text-foreground text-sm font-semibold rounded-xl border border-subtle cursor-pointer hover:bg-elevated transition">
-                        Upload Gambar
-                        <input type="file" id="heroGambar" name="gambar" class="hidden" accept="image/*">
-                    </label>
-                </div>
-            </div>
             <div class="pt-2">
                 <button type="submit"
                     class="ui-button px-6 py-3 text-white text-sm">Simpan
                     Perubahan</button>
             </div>
         </form>
-        <div class="glass-card rounded-2xl p-6">
-            <p class="text-xs font-semibold text-muted mb-3 uppercase tracking-wide">Preview Countdown</p>
-            <div class="flex flex-wrap gap-4 justify-center">
-                <div class="text-center px-5 py-3 rounded-xl bg-surface border border-subtle">
-                    <p class="text-3xl font-black text-komdigi-cerulean">{{ $hero['countdown']['hari'] }}</p>
-                    <p class="text-[10px] text-muted uppercase">Hari</p>
-                </div>
-                <div class="text-center px-5 py-3 rounded-xl bg-surface border border-subtle">
-                    <p class="text-3xl font-black text-komdigi-cerulean">
-                        {{ sprintf('%02d', $hero['countdown']['jam']) }}</p>
-                    <p class="text-[10px] text-muted uppercase">Jam</p>
-                </div>
-                <div class="text-center px-5 py-3 rounded-xl bg-surface border border-subtle">
-                    <p class="text-3xl font-black text-komdigi-cerulean">
-                        {{ sprintf('%02d', $hero['countdown']['menit']) }}</p>
-                    <p class="text-[10px] text-muted uppercase">Menit</p>
-                </div>
-                <div class="text-center px-5 py-3 rounded-xl bg-surface border border-subtle">
-                    <p class="text-3xl font-black text-komdigi-cerulean">
-                        {{ sprintf('%02d', $hero['countdown']['detik']) }}</p>
-                    <p class="text-[10px] text-muted uppercase">Detik</p>
-                </div>
-            </div>
-            <div class="mt-4">
-                <div class="flex justify-between text-xs text-muted mb-1">
-                    <span>Progress Periode</span>
-                    <span>{{ $hero['progress'] }}%</span>
-                </div>
-                <div class="h-2 bg-elevated rounded-full overflow-hidden">
-                    <div class="h-full bg-primary rounded-full"
-                        style="width: {{ $hero['progress'] }}%"></div>
-                </div>
-            </div>
-        </div>
     </div>
 
-    <!-- TAB: MENU NAVIGASI -->
-    <div data-panel="menu" data-group="cms" class="hidden space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-                <h2 class="text-lg font-bold text-foreground">Menu Navigasi</h2>
-                <p class="text-xs text-muted">Atur urutan &amp; visibilitas menu navbar</p>
-            </div>
-            <button type="button" data-action="open-modal" data-target="modalMenu" data-modal-title="Tambah Menu"
-                class="ui-button inline-flex items-center gap-2 px-4 py-2.5 text-white text-sm">
-                <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
-                Tambah Menu
-            </button>
+    <!-- TAB: TENTANG -->
+    <div data-panel="tentang" data-group="cms" class="hidden space-y-5">
+        <div>
+            <h2 class="text-lg font-bold text-foreground">Section Tentang Program</h2>
+            <p class="text-xs text-muted">Heading + tiga kartu peran (Profil, Tim, Jejak perjalanan)</p>
         </div>
-        <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="divide-y divide-subtle">
-                @forelse ($menu as $m)
-                    <div
-                        class="flex items-center gap-3 px-4 py-3.5 {{ $m['status'] === 'nonaktif' ? 'opacity-60' : '' }}">
-                        <span class="drag-handle text-lg" title="Seret untuk mengurutkan"><i data-lucide="grip-vertical" class="w-4 h-4 inline-block align-middle" aria-hidden="true"></i></span>
-                        <div class="flex-1 min-w-0">
-                            <p class="font-semibold text-foreground text-sm">{{ $m['label'] }}</p>
-                            <p class="text-[11px] text-muted">{{ $m['url'] }} · {{ $m['tipe'] }}</p>
-                        </div>
-                        <span class="status-badge status-{{ $m['status'] }}">● {{ ucfirst($m['status']) }}</span>
-                        <button type="button" data-action="open-modal" data-target="modalMenu"
-                            data-modal-title="Edit Menu – {{ $m['label'] }}"
-                            data-form-fields='@json($m['form'])' title="Edit"
-                            class="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-muted hover:text-foreground transition">
-                            <i data-lucide="square-pen" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                        </button>
-                        <button type="button" data-action="open-modal" data-target="modalDelete"
-                            data-form-action="{{ route('admin.cms.delete') }}"
-                            data-form-fields='@json(['jenis' => 'menu', 'id' => $m['id']])'
-                            data-modal-title="Hapus menu {{ $m['label'] }}?" title="Hapus"
-                            class="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-muted hover:text-rose-400 transition">
-                            <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                        </button>
+        <form class="glass-card rounded-2xl p-6 space-y-5" method="POST" action="{{ route('admin.cms.store') }}">
+            @csrf
+            <input type="hidden" name="jenis" value="tentang">
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-muted mb-1.5" for="tentangKicker">Kicker</label>
+                    <input type="text" id="tentangKicker" name="kicker" class="form-input"
+                        value="{{ old('kicker', $tentang['kicker']) }}">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-muted mb-1.5" for="tentangJudul">Judul
+                        Section</label>
+                    <input type="text" id="tentangJudul" name="judul" class="form-input" required
+                        value="{{ old('judul', $tentang['judul']) }}">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-muted mb-1.5" for="tentangDeskripsi">Deskripsi
+                    Section</label>
+                <textarea id="tentangDeskripsi" name="deskripsi" class="form-input">{{ old('deskripsi', $tentang['deskripsi']) }}</textarea>
+            </div>
+            @foreach ($tentang['kartu'] as $i => $kartu)
+                <div class="glass-card rounded-2xl p-5 space-y-4 border border-subtle">
+                    <p class="text-xs font-bold uppercase tracking-wide text-muted">Kartu {{ str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) }}</p>
+                    <div>
+                        <label class="block text-xs font-semibold text-muted mb-1.5" for="kartuJudul{{ $i }}">Judul Kartu</label>
+                        <input type="text" id="kartuJudul{{ $i }}" name="kartu[{{ $i }}][judul]" class="form-input"
+                            value="{{ old('kartu.'.$i.'.judul', $kartu['judul']) }}">
                     </div>
-                @empty
-                    <p class="text-sm text-muted text-center py-4">Belum ada menu navigasi</p>
-                @endforelse
-            </div>
-        </div>
-        <p class="text-xs text-muted">Seret ikon <i data-lucide="grip-vertical" class="w-4 h-4 inline-block align-middle" aria-hidden="true"></i> untuk mengubah urutan (simulasi UI). Perubahan urutan disimpan di
-            implementasi nyata.</p>
-    </div>
-
-    <!-- TAB: DOKUMEN -->
-    <div data-panel="dokumen" data-group="cms" class="hidden space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-                <h2 class="text-lg font-bold text-foreground">Manajemen Dokumen</h2>
-                <p class="text-xs text-muted">Panduan, template, form, dan file unduhan</p>
-            </div>
-            <button type="button" data-action="open-modal" data-target="modalDokumen"
-                data-modal-title="Upload Dokumen"
-                class="ui-button inline-flex items-center gap-2 px-4 py-2.5 text-white text-sm">
-                <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
-                Upload Dokumen
-            </button>
-        </div>
-        <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead>
-                        <tr class="border-b border-subtle">
-                            <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Nama File
-                            </th>
-                            <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Kategori
-                            </th>
-                            <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Akses</th>
-                            <th class="text-left px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Ukuran</th>
-                            <th class="text-right px-4 py-3.5 text-[11px] font-bold text-muted uppercase">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($dokumen as $d)
-                            <tr class="table-row border-b border-subtle" data-row>
-                                <td class="px-4 py-3.5">
-                                    <div class="flex items-center gap-3">
-                                        <div
-                                            class="w-9 h-9 rounded-lg {{ $d['tipe_class'] }} flex items-center justify-center text-xs font-bold shrink-0">
-                                            {{ $d['tipe'] }}</div>
-                                        <div>
-                                            <p class="font-semibold text-foreground">{{ $d['nama'] }}</p>
-                                            <p class="text-[11px] text-muted">{{ $d['file'] }}</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-4 py-3.5 text-foreground text-xs">{{ $d['kategori'] }}</td>
-                                <td class="px-4 py-3.5">
-                                    <span class="kategori-badge {{ $d['akses_class'] }}">{{ $d['akses'] }}</span>
-                                </td>
-                                <td class="px-4 py-3.5 text-muted text-xs">{{ $d['ukuran'] }}</td>
-                                <td class="px-4 py-3.5">
-                                    <div class="flex items-center justify-end gap-1">
-                                        <button type="button" data-action="open-modal" data-target="modalDokumen"
-                                            data-modal-title="Edit Dokumen – {{ $d['nama'] }}"
-                                            data-form-fields='@json($d['form'])' title="Edit"
-                                            class="w-8 h-8 rounded-lg bg-surface inline-flex items-center justify-center text-muted hover:text-foreground transition">
-                                            <i data-lucide="square-pen" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                                        </button>
-                                        <button type="button" data-action="open-modal" data-target="modalDelete"
-                                            data-form-action="{{ route('admin.cms.delete') }}"
-                                            data-form-fields='@json(['jenis' => 'dokumen', 'id' => $d['id']])'
-                                            data-modal-title="Hapus {{ $d['nama'] }}?" title="Hapus"
-                                            class="w-8 h-8 rounded-lg bg-surface inline-flex items-center justify-center text-muted hover:text-rose-400 transition">
-                                            <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5" class="px-4 py-8 text-center text-sm text-muted">Belum ada dokumen
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
-    <!-- TAB: FAQ -->
-    <div data-panel="faq" data-group="cms" class="hidden space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-                <h2 class="text-lg font-bold text-foreground">Manajemen FAQ</h2>
-                <p class="text-xs text-muted">Pertanyaan yang sering diajukan</p>
-            </div>
-            <button type="button" data-action="open-modal" data-target="modalFaq" data-modal-title="Tambah FAQ"
-                class="ui-button inline-flex items-center gap-2 px-4 py-2.5 text-white text-sm">
-                <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
-                Tambah FAQ
-            </button>
-        </div>
-        <div class="space-y-3">
-            @forelse ($faq as $f)
-                <div class="glass-card rounded-2xl p-5">
-                    <div class="flex items-start gap-4">
-                        <div
-                            class="w-8 h-8 rounded-lg bg-komdigi-blue/20 flex items-center justify-center text-komdigi-cerulean text-xs font-bold shrink-0">
-                            {{ $loop->iteration }}</div>
-                        <div class="flex-1 min-w-0">
-                            <div class="flex flex-wrap items-center gap-2 mb-1">
-                                <h3 class="font-bold text-foreground text-sm">{{ $f['pertanyaan'] }}</h3>
-                                <span class="kategori-badge {{ $f['kategori_class'] }}">{{ $f['kategori'] }}</span>
-                            </div>
-                            <p class="text-xs text-muted">{{ $f['jawaban'] }}</p>
+                    <div>
+                        <label class="block text-xs font-semibold text-muted mb-1.5" for="kartuDeskripsi{{ $i }}">Deskripsi Kartu</label>
+                        <textarea id="kartuDeskripsi{{ $i }}" name="kartu[{{ $i }}][deskripsi]" class="form-input">{{ old('kartu.'.$i.'.deskripsi', $kartu['deskripsi']) }}</textarea>
+                    </div>
+                    <div class="grid sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-muted mb-1.5" for="kartuLinkTeks{{ $i }}">Teks Tautan</label>
+                            <input type="text" id="kartuLinkTeks{{ $i }}" name="kartu[{{ $i }}][link_teks]" class="form-input"
+                                value="{{ old('kartu.'.$i.'.link_teks', $kartu['link_teks']) }}">
                         </div>
-                        <div class="flex gap-1 shrink-0">
-                            <button type="button" data-action="open-modal" data-target="modalFaq"
-                                data-modal-title="Edit FAQ – {{ $f['pertanyaan'] }}"
-                                data-form-fields='@json($f['form'])' title="Edit"
-                                class="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-muted hover:text-foreground transition">
-                                <i data-lucide="square-pen" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                            </button>
-                            <button type="button" data-action="open-modal" data-target="modalDelete"
-                                data-form-action="{{ route('admin.cms.delete') }}"
-                                data-form-fields='@json(['jenis' => 'faq', 'id' => $f['id']])'
-                                data-modal-title="Hapus FAQ?" title="Hapus"
-                                class="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-muted hover:text-rose-400 transition">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i>
-                            </button>
+                        <div>
+                            <label class="block text-xs font-semibold text-muted mb-1.5" for="kartuLink{{ $i }}">Link Tujuan</label>
+                            <input type="text" id="kartuLink{{ $i }}" name="kartu[{{ $i }}][link]" class="form-input"
+                                value="{{ old('kartu.'.$i.'.link', $kartu['link']) }}">
                         </div>
                     </div>
                 </div>
-            @empty
-                <p class="text-sm text-muted text-center py-4">Belum ada FAQ</p>
-            @endforelse
-        </div>
+            @endforeach
+            <div class="pt-2">
+                <button type="submit" class="ui-button px-6 py-3 text-white text-sm">Simpan Perubahan</button>
+            </div>
+        </form>
     </div>
+
+    <!-- TAB: ALUR -->
+    <div data-panel="alur" data-group="cms" class="hidden space-y-5">
+        <div>
+            <h2 class="text-lg font-bold text-foreground">Section Alur Magang</h2>
+            <p class="text-xs text-muted">Heading + empat tahap perjalanan magang</p>
+        </div>
+        <form class="glass-card rounded-2xl p-6 space-y-5" method="POST" action="{{ route('admin.cms.store') }}">
+            @csrf
+            <input type="hidden" name="jenis" value="alur">
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-muted mb-1.5" for="alurKicker">Kicker</label>
+                    <input type="text" id="alurKicker" name="kicker" class="form-input"
+                        value="{{ old('kicker', $alur['kicker']) }}">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-muted mb-1.5" for="alurJudul">Judul Section</label>
+                    <input type="text" id="alurJudul" name="judul" class="form-input" required
+                        value="{{ old('judul', $alur['judul']) }}">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-muted mb-1.5" for="alurDeskripsi">Deskripsi Section</label>
+                <textarea id="alurDeskripsi" name="deskripsi" class="form-input">{{ old('deskripsi', $alur['deskripsi']) }}</textarea>
+            </div>
+            @foreach ($alur['tahap'] as $i => $tahap)
+                <div class="glass-card rounded-2xl p-5 space-y-4 border border-subtle">
+                    <p class="text-xs font-bold uppercase tracking-wide text-muted">Tahap {{ str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) }}</p>
+                    <div>
+                        <label class="block text-xs font-semibold text-muted mb-1.5" for="tahapJudul{{ $i }}">Judul Tahap</label>
+                        <input type="text" id="tahapJudul{{ $i }}" name="tahap[{{ $i }}][judul]" class="form-input"
+                            value="{{ old('tahap.'.$i.'.judul', $tahap['judul']) }}">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-muted mb-1.5" for="tahapDeskripsi{{ $i }}">Deskripsi Tahap</label>
+                        <textarea id="tahapDeskripsi{{ $i }}" name="tahap[{{ $i }}][deskripsi]" class="form-input">{{ old('tahap.'.$i.'.deskripsi', $tahap['deskripsi']) }}</textarea>
+                    </div>
+                </div>
+            @endforeach
+            <div class="pt-2">
+                <button type="submit" class="ui-button px-6 py-3 text-white text-sm">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- TAB: CTA -->
+    <div data-panel="cta" data-group="cms" class="hidden space-y-5">
+        <div>
+            <h2 class="text-lg font-bold text-foreground">Section Ajakan (CTA)</h2>
+            <p class="text-xs text-muted">Panel ajakan besar sebelum footer landing page</p>
+        </div>
+        <form class="glass-card rounded-2xl p-6 space-y-5" method="POST" action="{{ route('admin.cms.store') }}">
+            @csrf
+            <input type="hidden" name="jenis" value="cta">
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-muted mb-1.5" for="ctaEyebrow">Teks Kicker</label>
+                    <input type="text" id="ctaEyebrow" name="eyebrow" class="form-input"
+                        value="{{ old('eyebrow', $cta['eyebrow']) }}">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-muted mb-1.5" for="ctaJudul">Judul CTA</label>
+                    <input type="text" id="ctaJudul" name="judul" class="form-input" required
+                        value="{{ old('judul', $cta['judul']) }}">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-muted mb-1.5" for="ctaDeskripsi">Deskripsi</label>
+                <textarea id="ctaDeskripsi" name="deskripsi" class="form-input">{{ old('deskripsi', $cta['deskripsi']) }}</textarea>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-muted mb-1.5" for="ctaTombol1">Teks Tombol 1</label>
+                    <input type="text" id="ctaTombol1" name="tombol1" class="form-input"
+                        value="{{ old('tombol1', $cta['tombol1']) }}">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-muted mb-1.5" for="ctaLink1">Link Tombol 1</label>
+                    <input type="text" id="ctaLink1" name="link1" class="form-input"
+                        value="{{ old('link1', $cta['link1']) }}">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-muted mb-1.5" for="ctaTombol2">Teks Tombol 2</label>
+                    <input type="text" id="ctaTombol2" name="tombol2" class="form-input"
+                        value="{{ old('tombol2', $cta['tombol2']) }}">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-muted mb-1.5" for="ctaLink2">Link Tombol 2</label>
+                    <input type="text" id="ctaLink2" name="link2" class="form-input"
+                        value="{{ old('link2', $cta['link2']) }}">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-muted mb-1.5" for="ctaCatatan">Catatan Kecil</label>
+                <input type="text" id="ctaCatatan" name="catatan" class="form-input"
+                    value="{{ old('catatan', $cta['catatan']) }}">
+            </div>
+            <div class="pt-2">
+                <button type="submit" class="ui-button px-6 py-3 text-white text-sm">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- TAB: FOOTER -->
+    <div data-panel="footer" data-group="cms" class="hidden space-y-5">
+        <div>
+            <h2 class="text-lg font-bold text-foreground">Footer Landing Page</h2>
+            <p class="text-xs text-muted">Deskripsi singkat, alamat, dan hak cipta</p>
+        </div>
+        <form class="glass-card rounded-2xl p-6 space-y-5" method="POST" action="{{ route('admin.cms.store') }}">
+            @csrf
+            <input type="hidden" name="jenis" value="footer">
+            <input type="hidden" name="judul" value="Footer">
+            <div>
+                <label class="block text-xs font-semibold text-muted mb-1.5" for="footerDeskripsi">Deskripsi Brand</label>
+                <textarea id="footerDeskripsi" name="deskripsi" class="form-input">{{ old('deskripsi', $footer['deskripsi']) }}</textarea>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-muted mb-1.5" for="footerAlamat">Alamat</label>
+                <input type="text" id="footerAlamat" name="alamat" class="form-input"
+                    value="{{ old('alamat', $footer['alamat']) }}">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-muted mb-1.5" for="footerCopyright">Hak Cipta</label>
+                <input type="text" id="footerCopyright" name="copyright" class="form-input"
+                    value="{{ old('copyright', $footer['copyright']) }}">
+            </div>
+            <div class="pt-2">
+                <button type="submit" class="ui-button px-6 py-3 text-white text-sm">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+
+
 @endsection
 
 @push('modals')
@@ -777,11 +572,9 @@
                             </label>
                         </div>
                     </div>
-                    <div class="flex gap-3 pt-2">
-                        <button type="button" data-action="close-modal" data-target="modalKegiatan"
-                            class="flex-1 py-3 bg-elevated text-foreground font-bold rounded-xl text-sm border border-subtle hover:bg-elevated transition">Batal</button>
+                    <div class="pt-2">
                         <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Simpan</button>
+                            class="ui-button w-full py-3 text-white text-sm">Simpan</button>
                     </div>
                 </form>
             </div>
@@ -812,7 +605,7 @@
                         <label class="dropzone block cursor-pointer">
                             <p class="text-sm text-foreground">Klik atau drag foto di sini</p>
                             <p class="text-[11px] text-muted mt-1">JPG, PNG, WEBP · Maks. 5 MB per foto</p>
-                            <input type="file" name="foto[]" class="hidden" accept="image/*" multiple>
+                            <input type="file" name="foto[]" class="hidden" accept="image/*" multiple required>
                         </label>
                     </div>
                     <div>
@@ -838,197 +631,9 @@
                             <input type="date" id="dokumentasiTanggal" name="tanggal" class="form-input">
                         </div>
                     </div>
-                    <div class="flex gap-3 pt-2">
-                        <button type="button" data-action="close-modal" data-target="modalDokumentasi"
-                            class="flex-1 py-3 bg-elevated text-foreground font-bold rounded-xl text-sm border border-subtle hover:bg-elevated transition">Batal</button>
+                    <div class="pt-2">
                         <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Upload</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL: Tambah / Edit Anggota -->
-    <div id="modalAnggota" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
-        <div class="absolute inset-0 modal-overlay" data-action="close-modal" data-target="modalAnggota"></div>
-        <div
-            class="relative glass-strong rounded-2xl shadow-2xl w-full max-w-lg border border-subtle max-h-[90vh] overflow-y-auto">
-            <div class="p-6">
-                <div class="flex items-center justify-between mb-5">
-                    <h3 class="text-lg font-black text-foreground" data-modal-title-slot>Tambah / Edit Anggota</h3>
-                    <button type="button" data-action="close-modal" data-target="modalAnggota"
-                        class="w-8 h-8 rounded-full bg-elevated flex items-center justify-center hover:bg-elevated transition">
-                        <i data-lucide="x" class="w-4 h-4 text-foreground" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <form class="space-y-4" method="POST" action="{{ route('admin.cms.store') }}"
-                    enctype="multipart/form-data" data-modal-form>
-                    @csrf
-                    <input type="hidden" name="jenis" value="anggota">
-                    <input type="hidden" name="id" value="">
-                    <div class="flex items-center gap-4">
-                        <div class="avatar-lg shrink-0">
-                            <i data-lucide="user-round" class="w-8 h-8" aria-hidden="true"></i>
-                        </div>
-                        <label
-                            class="px-3 py-2 bg-elevated text-foreground text-xs font-semibold rounded-xl border border-subtle cursor-pointer hover:bg-elevated transition">
-                            Upload Foto
-                            <input type="file" name="foto" class="hidden" accept="image/*">
-                        </label>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5" for="anggotaNama">Nama Lengkap
-                            *</label>
-                        <input type="text" id="anggotaNama" name="nama" class="form-input"
-                            placeholder="Nisa Ramadani" required>
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="anggotaPosisi">Jabatan / Posisi</label>
-                            <select id="anggotaPosisi" name="posisi" class="form-input" required>
-                                <option value="peserta">Peserta</option>
-                                <option value="pembimbing">Pembimbing</option>
-                                <option value="koordinator">Koordinator</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="anggotaStatus">Status</label>
-                            <select id="anggotaStatus" name="status" class="form-input" required>
-                                <option value="aktif">Aktif</option>
-                                <option value="nonaktif">Nonaktif</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5"
-                            for="anggotaInstitusi">Institusi / Kampus</label>
-                        <input type="text" id="anggotaInstitusi" name="institusi" class="form-input"
-                            placeholder="Universitas Indonesia">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5" for="anggotaBio">Bio
-                            Singkat</label>
-                        <textarea id="anggotaBio" name="bio" class="form-input" placeholder="Deskripsi singkat..."></textarea>
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="anggotaInstagram">Instagram</label>
-                            <input type="text" id="anggotaInstagram" name="instagram" class="form-input"
-                                placeholder="@username">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="anggotaLinkedin">LinkedIn</label>
-                            <input type="text" id="anggotaLinkedin" name="linkedin" class="form-input"
-                                placeholder="URL profil">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5" for="anggotaUrutan">Urutan
-                            Tampilan</label>
-                        <input type="number" id="anggotaUrutan" name="urutan" class="form-input" min="1"
-                            value="1">
-                    </div>
-                    <div class="flex gap-3 pt-2">
-                        <button type="button" data-action="close-modal" data-target="modalAnggota"
-                            class="flex-1 py-3 bg-elevated text-foreground font-bold rounded-xl text-sm border border-subtle hover:bg-elevated transition">Batal</button>
-                        <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Simpan</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL: Tambah / Edit Halaman -->
-    <div id="modalHalaman" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
-        <div class="absolute inset-0 modal-overlay" data-action="close-modal" data-target="modalHalaman"></div>
-        <div
-            class="relative glass-strong rounded-2xl shadow-2xl w-full max-w-2xl border border-subtle max-h-[90vh] overflow-y-auto">
-            <div class="p-6">
-                <div class="flex items-center justify-between mb-5">
-                    <h3 class="text-lg font-black text-foreground" data-modal-title-slot>Tambah / Edit Halaman</h3>
-                    <button type="button" data-action="close-modal" data-target="modalHalaman"
-                        class="w-8 h-8 rounded-full bg-elevated flex items-center justify-center hover:bg-elevated transition">
-                        <i data-lucide="x" class="w-4 h-4 text-foreground" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <form class="space-y-4" method="POST" action="{{ route('admin.cms.store') }}"
-                    enctype="multipart/form-data" data-modal-form>
-                    @csrf
-                    <input type="hidden" name="jenis" value="halaman">
-                    <input type="hidden" name="id" value="">
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5" for="halamanJudul">Judul
-                            Halaman *</label>
-                        <input type="text" id="halamanJudul" name="judul" class="form-input"
-                            placeholder="Tentang Kami" required>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5" for="halamanSlug">Slug /
-                            URL</label>
-                        <input type="text" id="halamanSlug" name="slug" class="form-input"
-                            placeholder="tentang-kami">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5">Konten (Rich Text)</label>
-                        <div class="rich-toolbar">
-                            <button type="button" data-action="rich-command" data-editor="#halamanKonten"
-                                data-command="bold"><b>B</b></button>
-                            <button type="button" data-action="rich-command" data-editor="#halamanKonten"
-                                data-command="italic"><i>I</i></button>
-                            <button type="button" data-action="rich-command" data-editor="#halamanKonten"
-                                data-command="underline"><u>U</u></button>
-                            <button type="button" data-action="rich-command" data-editor="#halamanKonten"
-                                data-command="formatBlock" data-value="<h2>">H2</button>
-                            <button type="button" data-action="rich-command" data-editor="#halamanKonten"
-                                data-command="insertUnorderedList">• List</button>
-                            <button type="button" data-action="rich-command" data-editor="#halamanKonten"
-                                data-command="createLink">Link</button>
-                        </div>
-                        <div id="halamanKonten" class="rich-editor" contenteditable="true">Tulis konten halaman di
-                            sini...</div>
-                        <input type="hidden" name="konten" data-rich-target="#halamanKonten">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5">Gambar Utama
-                            (opsional)</label>
-                        <label
-                            class="inline-block px-4 py-2 bg-elevated text-foreground text-sm font-semibold rounded-xl border border-subtle cursor-pointer hover:bg-elevated transition">
-                            Upload Gambar
-                            <input type="file" name="gambar" class="hidden" accept="image/*">
-                        </label>
-                    </div>
-                    <div class="grid sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="halamanStatus">Status</label>
-                            <select id="halamanStatus" name="status" class="form-input" required>
-                                <option value="publish">Publish</option>
-                                <option value="draft">Draft</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5" for="halamanSeoTitle">SEO
-                                Title</label>
-                            <input type="text" id="halamanSeoTitle" name="seo_title" class="form-input"
-                                placeholder="Judul SEO">
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5"
-                            for="halamanSeoDescription">SEO Description</label>
-                        <textarea id="halamanSeoDescription" name="seo_description" class="form-input" placeholder="Deskripsi untuk mesin pencari"></textarea>
-                    </div>
-                    <div class="flex gap-3 pt-2">
-                        <button type="button" data-action="close-modal" data-target="modalHalaman"
-                            class="flex-1 py-3 bg-elevated text-foreground font-bold rounded-xl text-sm border border-subtle hover:bg-elevated transition">Batal</button>
-                        <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Simpan</button>
+                            class="ui-button w-full py-3 text-white text-sm">Upload</button>
                     </div>
                 </form>
             </div>
@@ -1059,15 +664,9 @@
                             placeholder="Judul singkat" required>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5" for="pengumumanIsi">Isi
-                            Singkat</label>
-                        <textarea id="pengumumanIsi" name="deskripsi" class="form-input" placeholder="Pesan pengumuman..."></textarea>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5"
-                            for="pengumumanLink">Link Tujuan</label>
-                        <input type="text" id="pengumumanLink" name="link" class="form-input"
-                            placeholder="/daftar">
+                        <label class="block text-xs font-semibold text-muted mb-1.5" for="pengumumanIsi">Teks
+                            Berjalan *</label>
+                        <textarea id="pengumumanIsi" name="deskripsi" class="form-input" placeholder="Pesan pengumuman..." required></textarea>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
@@ -1081,26 +680,6 @@
                             <input type="date" id="pengumumanSelesai" name="tanggal_selesai" class="form-input">
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="pengumumanTarget">Target</label>
-                            <select id="pengumumanTarget" name="target" class="form-input" required>
-                                <option value="Semua">Semua</option>
-                                <option value="Peserta">Peserta</option>
-                                <option value="Pembimbing">Pembimbing</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="pengumumanPosisi">Posisi Tampil</label>
-                            <select id="pengumumanPosisi" name="posisi" class="form-input" required>
-                                <option value="Hero">Hero</option>
-                                <option value="Popup">Popup</option>
-                                <option value="Running Text">Running Text</option>
-                            </select>
-                        </div>
-                    </div>
                     <div>
                         <label class="block text-xs font-semibold text-muted mb-1.5"
                             for="pengumumanStatus">Status</label>
@@ -1109,183 +688,9 @@
                             <option value="nonaktif">Nonaktif</option>
                         </select>
                     </div>
-                    <div class="flex gap-3 pt-2">
-                        <button type="button" data-action="close-modal" data-target="modalPengumuman"
-                            class="flex-1 py-3 bg-elevated text-foreground font-bold rounded-xl text-sm border border-subtle hover:bg-elevated transition">Batal</button>
+                    <div class="pt-2">
                         <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Simpan</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL: Tambah / Edit Menu -->
-    <div id="modalMenu" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
-        <div class="absolute inset-0 modal-overlay" data-action="close-modal" data-target="modalMenu"></div>
-        <div class="relative glass-strong rounded-2xl shadow-2xl w-full max-w-md border border-subtle">
-            <div class="p-6">
-                <div class="flex items-center justify-between mb-5">
-                    <h3 class="text-lg font-black text-foreground" data-modal-title-slot>Tambah / Edit Menu</h3>
-                    <button type="button" data-action="close-modal" data-target="modalMenu"
-                        class="w-8 h-8 rounded-full bg-elevated flex items-center justify-center hover:bg-elevated transition">
-                        <i data-lucide="x" class="w-4 h-4 text-foreground" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <form class="space-y-4" method="POST" action="{{ route('admin.cms.store') }}" data-modal-form>
-                    @csrf
-                    <input type="hidden" name="jenis" value="menu">
-                    <input type="hidden" name="id" value="">
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5" for="menuLabel">Label Menu
-                            *</label>
-                        <input type="text" id="menuLabel" name="label" class="form-input" placeholder="Blog"
-                            required>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5" for="menuUrl">URL /
-                            Anchor</label>
-                        <input type="text" id="menuUrl" name="url" class="form-input"
-                            placeholder="#section atau /halaman">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5" for="menuStatus">Status</label>
-                        <select id="menuStatus" name="status" class="form-input" required>
-                            <option value="aktif">Aktif</option>
-                            <option value="nonaktif">Nonaktif</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5"
-                            for="menuUrutan">Urutan</label>
-                        <input type="number" id="menuUrutan" name="urutan" class="form-input" min="1"
-                            value="1">
-                    </div>
-                    <div class="flex gap-3 pt-2">
-                        <button type="button" data-action="close-modal" data-target="modalMenu"
-                            class="flex-1 py-3 bg-elevated text-foreground font-bold rounded-xl text-sm border border-subtle hover:bg-elevated transition">Batal</button>
-                        <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Simpan</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL: Upload / Edit Dokumen -->
-    <div id="modalDokumen" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
-        <div class="absolute inset-0 modal-overlay" data-action="close-modal" data-target="modalDokumen"></div>
-        <div
-            class="relative glass-strong rounded-2xl shadow-2xl w-full max-w-lg border border-subtle max-h-[90vh] overflow-y-auto">
-            <div class="p-6">
-                <div class="flex items-center justify-between mb-5">
-                    <h3 class="text-lg font-black text-foreground" data-modal-title-slot>Upload / Edit Dokumen</h3>
-                    <button type="button" data-action="close-modal" data-target="modalDokumen"
-                        class="w-8 h-8 rounded-full bg-elevated flex items-center justify-center hover:bg-elevated transition">
-                        <i data-lucide="x" class="w-4 h-4 text-foreground" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <form class="space-y-4" method="POST" action="{{ route('admin.cms.store') }}"
-                    enctype="multipart/form-data" data-modal-form>
-                    @csrf
-                    <input type="hidden" name="jenis" value="dokumen">
-                    <input type="hidden" name="id" value="">
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5" for="dokumenNama">Nama
-                            Tampilan *</label>
-                        <input type="text" id="dokumenNama" name="nama" class="form-input"
-                            placeholder="Panduan Magang 2026" required>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5">File</label>
-                        <label class="dropzone block cursor-pointer">
-                            <p class="text-sm text-foreground">Klik atau drag file di sini</p>
-                            <p class="text-[11px] text-muted mt-1">PDF, DOC, DOCX, XLS, XLSX · Maks. 10 MB</p>
-                            <input type="file" name="file" class="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx">
-                        </label>
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="dokumenKategori">Kategori</label>
-                            <select id="dokumenKategori" name="kategori" class="form-input" required>
-                                <option value="Panduan">Panduan</option>
-                                <option value="Template">Template</option>
-                                <option value="Form">Form</option>
-                                <option value="Lainnya">Lainnya</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="dokumenAkses">Akses Download</label>
-                            <select id="dokumenAkses" name="akses" class="form-input" required>
-                                <option value="Publik">Publik</option>
-                                <option value="Login saja">Login saja</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="flex gap-3 pt-2">
-                        <button type="button" data-action="close-modal" data-target="modalDokumen"
-                            class="flex-1 py-3 bg-elevated text-foreground font-bold rounded-xl text-sm border border-subtle hover:bg-elevated transition">Batal</button>
-                        <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Simpan</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL: Tambah / Edit FAQ -->
-    <div id="modalFaq" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
-        <div class="absolute inset-0 modal-overlay" data-action="close-modal" data-target="modalFaq"></div>
-        <div
-            class="relative glass-strong rounded-2xl shadow-2xl w-full max-w-lg border border-subtle max-h-[90vh] overflow-y-auto">
-            <div class="p-6">
-                <div class="flex items-center justify-between mb-5">
-                    <h3 class="text-lg font-black text-foreground" data-modal-title-slot>Tambah / Edit FAQ</h3>
-                    <button type="button" data-action="close-modal" data-target="modalFaq"
-                        class="w-8 h-8 rounded-full bg-elevated flex items-center justify-center hover:bg-elevated transition">
-                        <i data-lucide="x" class="w-4 h-4 text-foreground" aria-hidden="true"></i>
-                    </button>
-                </div>
-                <form class="space-y-4" method="POST" action="{{ route('admin.cms.store') }}" data-modal-form>
-                    @csrf
-                    <input type="hidden" name="jenis" value="faq">
-                    <input type="hidden" name="id" value="">
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5"
-                            for="faqPertanyaan">Pertanyaan *</label>
-                        <input type="text" id="faqPertanyaan" name="pertanyaan" class="form-input"
-                            placeholder="Siapa yang boleh mendaftar?" required>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-muted mb-1.5" for="faqJawaban">Jawaban
-                            *</label>
-                        <textarea id="faqJawaban" name="jawaban" class="form-input" placeholder="Jawaban lengkap..." required></textarea>
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="faqKategori">Kategori FAQ</label>
-                            <select id="faqKategori" name="kategori" class="form-input" required>
-                                <option value="Umum">Umum</option>
-                                <option value="Teknis">Teknis</option>
-                                <option value="Administrasi">Administrasi</option>
-                                <option value="Lainnya">Lainnya</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-muted mb-1.5"
-                                for="faqUrutan">Urutan</label>
-                            <input type="number" id="faqUrutan" name="urutan" class="form-input" min="1"
-                                value="1">
-                        </div>
-                    </div>
-                    <div class="flex gap-3 pt-2">
-                        <button type="button" data-action="close-modal" data-target="modalFaq"
-                            class="flex-1 py-3 bg-elevated text-foreground font-bold rounded-xl text-sm border border-subtle hover:bg-elevated transition">Batal</button>
-                        <button type="submit"
-                            class="ui-button flex-1 py-3 text-white text-sm">Simpan</button>
+                            class="ui-button w-full py-3 text-white text-sm">Simpan</button>
                     </div>
                 </form>
             </div>
@@ -1296,6 +701,11 @@
     <div id="modalDelete" class="fixed inset-0 z-[100] hidden items-center justify-center p-4">
         <div class="absolute inset-0 modal-overlay" data-action="close-modal" data-target="modalDelete"></div>
         <div class="relative glass-strong rounded-2xl shadow-2xl w-full max-w-sm border border-subtle">
+            <button type="button" data-action="close-modal" data-target="modalDelete"
+                class="absolute top-4 right-4 w-8 h-8 rounded-full bg-elevated flex items-center justify-center hover:bg-elevated transition"
+                aria-label="Tutup dialog">
+                <i data-lucide="x" class="w-4 h-4 text-foreground" aria-hidden="true"></i>
+            </button>
             <div class="p-6 text-center">
                 <div class="w-14 h-14 rounded-2xl bg-rose-500/20 flex items-center justify-center mx-auto mb-4">
                     <i data-lucide="trash-2" class="w-7 h-7 text-rose-400" aria-hidden="true"></i>
@@ -1307,11 +717,7 @@
                     @csrf
                     <input type="hidden" name="jenis" value="">
                     <input type="hidden" name="id" value="">
-                    <div class="flex gap-3">
-                        <button type="button" data-action="close-modal" data-target="modalDelete"
-                            class="ui-button-secondary flex-1">Batal</button>
-                        <button type="submit" class="ui-button ui-button-danger flex-1">Ya, Hapus</button>
-                    </div>
+                    <button type="submit" class="ui-button ui-button-danger w-full">Ya, Hapus</button>
                 </form>
             </div>
         </div>

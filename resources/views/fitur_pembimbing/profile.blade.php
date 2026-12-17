@@ -17,12 +17,31 @@
     <div class="glass-card rounded-2xl p-6 sm:p-8">
         <div class="flex flex-col md:flex-row items-center md:items-start gap-6">
             <div class="relative shrink-0">
-                <div class="w-28 h-28 bg-gradient-to-br from-komdigi-blue to-komdigi-cerulean flex items-center justify-center text-white text-3xl font-black/30">
-                    {{ $mentor['inisial'] }}
-                </div>
-                <button type="button" class="absolute -bottom-2 -right-2 w-9 h-9 rounded-xl bg-elevated border border-subtle flex items-center justify-center text-foreground hover:bg-elevated transition" title="Ubah foto">
-                    <i data-lucide="camera" class="w-4 h-4" aria-hidden="true"></i>
-                </button>
+                @if ($mentor['avatar'])
+                    <img src="{{ $mentor['avatar'] }}" alt="Foto profil {{ $mentor['nama'] }}"
+                        class="w-28 h-28 rounded-2xl object-cover border border-subtle">
+                @else
+                    <div class="w-28 h-28 bg-gradient-to-br from-komdigi-blue to-komdigi-cerulean flex items-center justify-center text-white text-3xl font-black/30">
+                        {{ $mentor['inisial'] }}
+                    </div>
+                @endif
+                <form action="{{ route('pembimbing.profile.foto') }}" method="POST" enctype="multipart/form-data" class="absolute -bottom-2 -right-2">
+                    @csrf
+                    <label class="w-9 h-9 rounded-xl bg-elevated border border-subtle flex items-center justify-center text-foreground hover:bg-elevated transition cursor-pointer" title="Ubah foto">
+                        <i data-lucide="camera" class="w-4 h-4" aria-hidden="true"></i>
+                        <input type="file" name="foto" accept="image/*" class="hidden" onchange="this.form.submit()">
+                    </label>
+                </form>
+                @if ($mentor['avatar'])
+                    <form action="{{ route('pembimbing.profile.foto.hapus') }}" method="POST" class="absolute -top-2 -right-2"
+                        onsubmit="return confirm('Hapus foto profil dan kembali ke inisial?')">
+                        @csrf
+                        <button type="submit" class="w-9 h-9 rounded-xl bg-elevated border border-subtle flex items-center justify-center text-rose-400 hover:bg-elevated transition"
+                            title="Hapus foto">
+                            <i data-lucide="trash-2" class="w-4 h-4" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                @endif
             </div>
             <div class="flex-1 text-center md:text-left">
                 <div class="flex flex-col md:flex-row md:items-center gap-2 md:gap-3 mb-1">
@@ -50,7 +69,7 @@
     <!-- Stats -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         @foreach ($statistik as $stat)
-            <x-stat-card :label="$stat['label']" :value="$stat['nilai']" :icon="null" />
+            <x-stat-card :label="$stat['label']" :value="$stat['nilai']" :icon="null" :tone="$stat['tone'] ?? null" />
         @endforeach
     </div>
 
@@ -98,7 +117,7 @@
                         <select class="form-input" id="unit_kerja" name="unit_kerja" data-profile-field disabled>
                             @php
                                 // Nilai lama di luar daftar resmi tetap ditampilkan agar tidak hilang saat edit.
-                                $unitList = \App\Models\DataMagang::UNIT_KERJA;
+                                $unitList = \App\Models\DataMagang::daftarUnitKerja();
                             @endphp
                             @if (old('unit_kerja', $mentor['unit_kerja']) && ! in_array(old('unit_kerja', $mentor['unit_kerja']), $unitList, true))
                                 <option value="{{ old('unit_kerja', $mentor['unit_kerja']) }}" selected>{{ old('unit_kerja', $mentor['unit_kerja']) }}</option>
@@ -134,15 +153,15 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div class="sm:col-span-2">
                             <label class="form-label" for="oldPass">Password Saat Ini</label>
-                            <input type="password" class="form-input" id="oldPass" name="password_lama" placeholder="Masukkan password saat ini">
+                            <input type="password" class="form-input" id="oldPass" name="password_lama" placeholder="Masukkan password saat ini" autocomplete="current-password" required>
                         </div>
                         <div>
                             <label class="form-label" for="newPass">Password Baru</label>
-                            <input type="password" class="form-input" id="newPass" name="password_baru" placeholder="Minimal 8 karakter">
+                            <input type="password" class="form-input" id="newPass" name="password_baru" placeholder="Minimal 8 karakter" autocomplete="new-password" required>
                         </div>
                         <div>
                             <label class="form-label" for="confirmPass">Konfirmasi Password Baru</label>
-                            <input type="password" class="form-input" id="confirmPass" name="password_baru_confirmation" placeholder="Ulangi password baru">
+                            <input type="password" class="form-input" id="confirmPass" name="password_baru_confirmation" placeholder="Ulangi password baru" autocomplete="new-password" required>
                         </div>
                     </div>
                     <div class="flex justify-end mt-4">

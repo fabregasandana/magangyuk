@@ -73,9 +73,31 @@
     </div>
 
     <!-- STATS ROW -->
+    @php
+        $toneStatistik = function (array $stat): string {
+            $angka = (int) preg_replace('/[^0-9]/', '', (string) $stat['nilai']);
+
+            if (str_contains($stat['label'], 'Skor Kinerja') || str_contains($stat['label'], 'Kehadiran')) {
+                return $stat['nilai'] === '—' || $angka <= 0
+                    ? 'ui-stat-tone-neutral'
+                    : ($angka >= 75 ? 'ui-stat-tone-success' : ($angka >= 60 ? 'ui-stat-tone-warning' : 'ui-stat-tone-danger'));
+            }
+
+            if (str_contains($stat['label'], 'Laporan Harian')) {
+                return $angka > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral';
+            }
+
+            if (str_contains($stat['label'], 'Penilaian')) {
+                return $stat['nilai'] !== '—' ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral';
+            }
+
+            return 'ui-stat-tone-neutral';
+        };
+    @endphp
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         @foreach ($statistik as $stat)
-            <x-stat-card :label="$stat['label']" :value="$stat['nilai']" :caption="$stat['keterangan']" :icon="null" />
+            <x-stat-card :label="$stat['label']" :value="$stat['nilai']" :caption="$stat['keterangan']" :icon="null"
+                :tone="$toneStatistik($stat)" />
         @endforeach
     </div>
 
@@ -89,24 +111,13 @@
 
     <!-- TAB: GRAFIK -->
     <div id="tab-grafik" class="tab-content active space-y-5">
-        <div class="grid lg:grid-cols-2 gap-5">
-            <div class="glass-card rounded-2xl p-6">
-                <div class="flex items-center justify-between mb-4">
-                    <h3 class="font-bold text-foreground">Skor Kinerja Mingguan</h3>
-                    <span class="px-2.5 py-1 bg-blue-50 text-komdigi-blue text-[11px] font-bold rounded-full border border-blue-100">5 Minggu</span>
-                </div>
-                <div class="h-56">
-                    <canvas id="scoreChart" data-chart='@json($chartSkor)'></canvas>
-                </div>
+        <div class="glass-card rounded-2xl p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-bold text-foreground">Kehadiran Mingguan</h3>
+                <span class="px-2.5 py-1 bg-blue-50 text-komdigi-blue text-[11px] font-bold rounded-full border border-blue-100">5 Minggu</span>
             </div>
-            <div class="glass-card rounded-2xl p-6">
-                <div class="flex items-center justify-between mb-4">
-                    <h3 class="font-bold text-foreground">Kehadiran Mingguan</h3>
-                    <span class="px-2.5 py-1 bg-blue-50 text-komdigi-blue text-[11px] font-bold rounded-full border border-blue-100">5 Minggu</span>
-                </div>
-                <div class="h-56">
-                    <canvas id="attendChart" data-chart='@json($chartKehadiran)'></canvas>
-                </div>
+            <div class="h-56">
+                <canvas id="attendChart" data-chart='@json($chartKehadiran)'></canvas>
             </div>
         </div>
     </div>
@@ -173,7 +184,7 @@
                             </div>
                             <div class="flex items-center gap-2">
                                 <span class="text-2xl font-black text-amber-400">{{ $rp['skor'] }}</span>
-                                <span class="text-xs text-muted">/ 5.0</span>
+                                <span class="text-xs text-muted">/ 100</span>
                             </div>
                         </div>
                         <div class="grid sm:grid-cols-2 gap-3 mb-4">

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sertifikat Magang — {{ $nama }}</title>
+    @include('layouts.favicon')
     <style>
         /* Sertifikat cetak: ukuran A4 landscape, warna solid agar stabil di PDF. */
         :root {
@@ -105,7 +106,7 @@
             height: 84px;
             margin: 0 auto 14px;
             border-radius: 50%;
-            background: radial-gradient(circle at 30% 25%, var(--navy-soft), var(--navy) 70%);
+            background: #fff;
             color: var(--gold-soft);
             display: flex;
             align-items: center;
@@ -114,6 +115,12 @@
             font-weight: bold;
             border: 3px solid var(--gold);
             box-shadow: 0 0 0 5px #fff, 0 0 0 7px var(--gold-soft);
+        }
+
+        .emblem img {
+            width: 58px;
+            height: 58px;
+            object-fit: contain;
         }
 
         .issuer {
@@ -307,6 +314,18 @@
             .recipient .name { font-size: 26px; }
             .sign-area { flex-direction: column; }
         }
+
+        @if (! empty($templateSertifikat))
+        /* Template kustom dari admin: ornamen bawaan disembunyikan dan gambar dipakai sebagai latar. */
+        .frame-outer { border: 0; padding: 0; margin: 22px; }
+        .corner { display: none; }
+        .frame-inner {
+            border: 0;
+            outline: 0;
+            outline-offset: 0;
+            background: url('{{ Storage::disk('public')->url($templateSertifikat) }}') center / cover no-repeat;
+        }
+        @endif
     </style>
 </head>
 <body>
@@ -327,8 +346,8 @@
 
             <div class="frame-inner">
                 <header class="cert-header">
-                    <div class="emblem" aria-hidden="true">K</div>
-                    <p class="issuer">Kementerian Komunikasi dan Digital<strong id="issuer-line">Magang Komdigi — Pemerintah Provinsi Sumatera Utara</strong></p>
+                    <div class="emblem" aria-hidden="true"><img src="{{ asset('images/kominfo-mark.png') }}" alt=""></div>
+                    <p class="issuer">Kementerian Komunikasi dan Digital<strong id="issuer-line">MagangYuk - Pemerintah Provinsi Sumatera Utara</strong></p>
                     <h1>Sertifikat</h1>
                     <p class="cert-sub">Program Magang {{ $periodeNama }}</p>
                     <div class="rule"></div>
@@ -360,7 +379,7 @@
                             <div class="label">Predikat</div>
                         </div>
                         <div class="ach-card">
-                            <div class="value">{{ $rataLima }}<small>/5</small></div>
+                            <div class="value">{{ $rataKriteria }}<small>/100</small></div>
                             <div class="label">Rata-rata Kriteria</div>
                         </div>
                         <div class="ach-card">
@@ -371,7 +390,7 @@
 
                     @if ($rincian !== [])
                         <table class="criteria">
-                            <caption>Rincian Penilaian Akhir (skala 0–5)</caption>
+                            <caption>Rincian Penilaian Akhir (skala 0–100)</caption>
                             <thead>
                                 <tr><th>Kriteria</th><th>Nilai</th></tr>
                             </thead>

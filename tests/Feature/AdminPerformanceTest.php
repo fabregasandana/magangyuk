@@ -76,7 +76,7 @@ class AdminPerformanceTest extends TestCase
 
         [$data, $queries] = $this->page('featurePendukung');
 
-        $this->assertCount(5, $queries, implode("\n", $queries));
+        $this->assertCount(6, $queries, implode("\n", $queries));
         $this->assertSame(['ditampilkan' => 1, 'total' => 1], $data['logMeta']);
         $this->assertSame($unlinked->name, $data['logs'][0]['user']);
     }
@@ -109,8 +109,8 @@ class AdminPerformanceTest extends TestCase
             $this->assertSame(80, $actual['skor']);
             $this->assertSame('Mentor', $actual['penilai']);
             $this->assertSame([
-                ['kriteria' => 'Kriteria 0', 'nilai' => 4.0],
-                ['kriteria' => 'Kriteria 1', 'nilai' => 5.0],
+                ['id' => $actual['rincian'][0]['id'], 'kriteria' => 'Kriteria 0', 'nilai' => 4.0, 'auto' => false],
+                ['id' => $actual['rincian'][1]['id'], 'kriteria' => 'Kriteria 1', 'nilai' => 5.0, 'auto' => false],
             ], $actual['rincian']);
         }
         $this->assertSame(100, $data['totalBobot']);
@@ -155,7 +155,7 @@ class AdminPerformanceTest extends TestCase
                 'institution' => $institution->singkat,
                 'preview' => [
                     ['initial' => $rated->inisial, 'nama' => $rated->name, 'skor' => '4.5'],
-                    ['initial' => $fallback->inisial, 'nama' => $fallback->name, 'skor' => '3.9'],
+                    ['initial' => $fallback->inisial, 'nama' => $fallback->name, 'skor' => '78.0'],
                     ['initial' => $zero->inisial, 'nama' => $zero->name, 'skor' => '0.0'],
                 ],
             ];
@@ -219,7 +219,7 @@ class AdminPerformanceTest extends TestCase
             $zeroRating = $this->rating($zero, 100, [0], $mentor);
             $expectedDetails = [...$expectedDetails, $latest->id, $latest->id, $zeroRating->id];
             $expected[$rated->id] = ['skor' => 80.0, 'penilaian' => '4.5', 'jumlah_penilaian' => 1];
-            $expected[$fallback->id] = ['skor' => 78.0, 'penilaian' => '3.9', 'jumlah_penilaian' => 1];
+            $expected[$fallback->id] = ['skor' => 78.0, 'penilaian' => '78.0', 'jumlah_penilaian' => 1];
             $expected[$zero->id] = ['skor' => 100.0, 'penilaian' => '0.0', 'jumlah_penilaian' => 1];
             $expected[$unrated->id] = ['skor' => 0.0, 'penilaian' => '0.0', 'jumlah_penilaian' => 0];
             foreach (['2026-10-29' => 'hadir', '2026-11-02' => 'hadir', '2026-11-03' => 'terlambat', '2026-11-04' => 'izin'] as $date => $status) {
@@ -232,7 +232,7 @@ class AdminPerformanceTest extends TestCase
 
         [$data, $queries] = $this->page('manajemenPeserta');
 
-        $this->assertCount(12, $queries, implode("\n", $queries));
+        $this->assertCount(13, $queries, implode("\n", $queries));
         $this->assertSame($size * 4, $data['pesertaStats']['total']);
         $this->assertEqualsCanonicalizing($expectedDetails, $this->loadedDetailRatings);
         foreach ($data['peserta'] as $row) {
@@ -252,6 +252,7 @@ class AdminPerformanceTest extends TestCase
 
     public function test_admin_dashboard_reports_system_stats_with_constant_queries(): void
     {
+        $this->actingAs($this->user('Admin Utama', User::ROLE_ADMIN));
         $pembuat = $this->participant('aktor');
         ActivityLog::create(['user_id' => $pembuat->id, 'role' => 'peserta', 'aksi' => 'login', 'deskripsi' => 'Masuk ke sistem']);
         CmsKonten::create([
@@ -261,7 +262,7 @@ class AdminPerformanceTest extends TestCase
 
         [$data, $queries] = $this->page('dashboard');
 
-        $this->assertCount(6, $queries, implode("\n", $queries));
+        $this->assertCount(7, $queries, implode("\n", $queries));
         $this->assertSame(1, $data['stats']['login_hari_ini']);
         $this->assertSame(1, $data['stats']['konten_aktif']);
         $this->assertSame('LOGIN', $data['aktivitasSistem'][0]['aksi']);

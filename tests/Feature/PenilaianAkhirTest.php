@@ -74,9 +74,9 @@ class PenilaianAkhirTest extends TestCase
         $penilaian = Penilaian::sole();
         $this->assertSame(Penilaian::JENIS_AKHIR, $penilaian->jenis);
         $this->assertSame($penguji->id, (int) $penilaian->penilai_id);
-        // Tanpa absensi, kriteria otomatis bernilai 0; manual 80 => 4.0; total (0+80)/2.
+        // Tanpa absensi, kriteria otomatis bernilai 0; manual 80; total (0+80)/2 = 40.
         $this->assertSame(40.0, (float) $penilaian->total_skor);
-        $this->assertSame(4.0, (float) $penilaian->detail()->where('kriteria_penilaian_id', $manual->id)->sole()->nilai);
+        $this->assertSame(80.0, (float) $penilaian->detail()->where('kriteria_penilaian_id', $manual->id)->sole()->nilai);
         $firstUpdated = $penilaian->updated_at->toDateTimeString();
 
         // Percobaan perubahan nilai oleh penguji ditolak: form terkunci, nilai tetap.
@@ -91,7 +91,7 @@ class PenilaianAkhirTest extends TestCase
         $this->assertDatabaseCount('penilaian', 1);
         $this->assertSame(40.0, (float) $penilaian->total_skor);
         $this->assertSame('Penilaian pertama untuk peserta.', $penilaian->komentar);
-        $this->assertSame(4.0, (float) $penilaian->detail()->where('kriteria_penilaian_id', $manual->id)->sole()->nilai);
+        $this->assertSame(80.0, (float) $penilaian->detail()->where('kriteria_penilaian_id', $manual->id)->sole()->nilai);
         $this->assertSame($firstUpdated, $penilaian->updated_at->toDateTimeString());
     }
 
@@ -120,11 +120,54 @@ class PenilaianAkhirTest extends TestCase
         $auto = Penilaian::sole()->detail()->where('kriteria_penilaian_id', 1)->sole();
         $this->assertSame($harapan, (float) $auto->nilai);
         // Nilai slider (5) diabaikan server: 3/3 hari kerja tercatat
-        // (2 hadir = 5 + 1 terlambat = 4) => 14/15 = 93,33 => skala 5 = 4,7.
-        $this->assertSame(4.7, (float) $auto->nilai);
+        // (2 hadir = 5 + 1 terlambat = 4) => 14/15 = 93,33 (skala 0–100).
+        $this->assertSame(93.33, (float) $auto->nilai);
 
         $manualDetail = Penilaian::sole()->detail()->where('kriteria_penilaian_id', $manual->id)->sole();
-        $this->assertSame(4.0, (float) $manualDetail->nilai);
+        $this->assertSame(80.0, (float) $manualDetail->nilai);
+    }
+
+    public function test_admin_mengoreksi_nilai_per_kriteria_seperti_penguji(): void
+    {
+        [$penguji, $peserta, $auto] = $this->skenarioPenilaian();
+        $manual = KriteriaPenilaian::create([
+            'kode' => 'KRM-9', 'nama' => 'Kompetensi', 'bobot' => 50, 'aktif' => true, 'urutan' => 2,
+        ]);
+        $this->actingAs($penguji);
+        $this->post(route('pembimbing.penilaian.store'), [
+            'peserta_id' => $peserta->id,
+            'kriteria' => [$auto->id => 70, $manual->id => 80],
+            'komentar' => 'Penilaian pertama untuk peserta.',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $admin = $this->user('Admin Uji', User::ROLE_ADMIN);
+        $this->actingAs($admin);
+        $id = sprintf('PNL-%03d', Penilaian::sole()->id);
+
+        // Koreksi hanya kriteria manual: 80 (4.0) → 100 (5.0). Auto tak tersentuh.
+        $this->post(route('admin.penilaian.override'), [
+            'penilaian_id' => $id,
+            'kriteria' => [$manual->id => 100],
+            'alasan' => 'Penguji salah memasukkan nilai kompetensi.',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $penilaian = Penilaian::sole();
+        $this->assertTrue((bool) $penilaian->di_override_admin);
+        $this->assertSame(100.0, (float) $penilaian->detail()->where('kriteria_penilaian_id', $manual->id)->sole()->nilai);
+        $this->assertSame(0.0, (float) $penilaian->detail()->where('kriteria_penilaian_id', $auto->id)->sole()->nilai);
+        $this->assertSame(50.0, (float) $penilaian->total_skor);
+        $this->assertStringContainsString('Koreksi admin', (string) $penilaian->komentar);
+
+        // Kirim ulang dengan nilai identik → ditolak, komentar tidak bertumpuk.
+        $komentarSebelum = $penilaian->komentar;
+        $this->post(route('admin.penilaian.override'), [
+            'penilaian_id' => $id,
+            'kriteria' => [$manual->id => 100],
+            'alasan' => 'Percobaan tanpa perubahan nilai.',
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $penilaian->refresh();
+        $this->assertSame($komentarSebelum, $penilaian->komentar);
     }
 
     public function test_nilai_kriteria_oleh_poin_harian_per_status_absensi(): void
@@ -140,11 +183,11 @@ class PenilaianAkhirTest extends TestCase
         $this->assertSame(12.0, $ringkas['poin']);
         $this->assertSame(15, $ringkas['poin_maks']);
         $this->assertSame(80.0, $ringkas['skor']);
-        $this->assertSame(4.0, $ringkas['nilai']);
+        $this->assertSame(80.0, $ringkas['nilai']);
 
         // Tanpa entri sama sekali: 0 poin, nilai 0 (hari kosong dihitung alpha).
         $kosong = $this->user('Peserta Kosong');
-        $this->assertSame(0.0, KehadiranPenilaian::nilaiSkalaLima($kosong, $periode));
+        $this->assertSame(0.0, KehadiranPenilaian::nilaiKriteria($kosong, $periode));
 
         // Alpha tidak menyumbang poin meski izin/sakit tetap 3.
         $alpha = $this->user('Peserta Alpha');

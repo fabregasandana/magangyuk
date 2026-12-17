@@ -31,7 +31,7 @@
                 <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $stats['total_user'] }}">{{ $stats['total_user'] }}</span></p>
                 <p class="mt-2 truncate text-xs text-muted" title="{{ $ringkasRole }}">{{ $ringkasRole }}</p>
             </section>
-            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5" aria-label="Login hari ini">
+            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5 {{ $stats['login_hari_ini'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral' }}" aria-label="Login hari ini">
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <p class="text-sm font-medium text-muted">Login Hari Ini</p>
                     <i data-lucide="log-in" class="w-5 h-5 shrink-0 text-accent" aria-hidden="true"></i>
@@ -39,7 +39,7 @@
                 <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $stats['login_hari_ini'] }}">{{ $stats['login_hari_ini'] }}</span></p>
                 <p class="mt-2 text-xs text-muted">Sejak pukul 00.00 WIB</p>
             </section>
-            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5" aria-label="Total aktivitas sistem">
+            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5 {{ $stats['log_total'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral' }}" aria-label="Total aktivitas sistem">
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <p class="text-sm font-medium text-muted">Aktivitas Sistem</p>
                     <i data-lucide="activity" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
@@ -47,7 +47,7 @@
                 <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $stats['log_total'] }}">{{ $stats['log_total'] }}</span></p>
                 <p class="mt-2 text-xs text-muted">Total entri log tercatat</p>
             </section>
-            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5" aria-label="Konten publik aktif">
+            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5 {{ $stats['konten_aktif'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral' }}" aria-label="Konten publik aktif">
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <p class="text-sm font-medium text-muted">Konten Publik Aktif</p>
                     <i data-lucide="globe" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
