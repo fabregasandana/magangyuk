@@ -272,7 +272,8 @@ function prepareChart(node) {
     // sampai pengguna menggulir mendekatinya. Tanpa IntersectionObserver,
     // semua grafik dianggap terlihat agar tetap ter-render.
     state.inView = !visibilityObserver;
-    visibilityObserver?.observe(plot);
+    // Observasi host (kunci map charts), bukan plot, agar callback menemukan state.
+    visibilityObserver?.observe(host);
     return state;
 }
 
@@ -330,7 +331,7 @@ function currentAppearance(state) {
 function destroyState(state) {
     state.active = false;
     resizeObserver?.unobserve(state.plot);
-    visibilityObserver?.unobserve(state.plot);
+    visibilityObserver?.unobserve(state.host);
     // A render in flight owns its instance until its promise settles.
     if (!state.busy) {
         state.instance?.destroy();

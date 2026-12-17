@@ -563,8 +563,8 @@
                                 <p>{{ $cta['deskripsi'] ?? 'MagangYuk adalah ruang untuk belajar, mencoba hal baru, dan menemukan peranmu di dunia kerja. Kenali programnya dan mulai langkahmu di sini.' }}</p>
                             </div>
                             <div class="landing-cta-actions" data-anime-stagger>
-                                <a href="{{ ($cta['link1'] ?? '') ?: route('login') }}" class="landing-pill landing-pill-white">{{ $cta['tombol1'] ?? 'Masuk ke ruang magang' }} <span class="landing-pill-icon" aria-hidden="true"><i data-lucide="arrow-right" class="w-4 h-4"></i></span></a>
-                                <a href="{{ ($cta['link2'] ?? '') ?: '#tentang' }}" class="landing-pill landing-pill-ghost"><i data-lucide="compass" class="w-4 h-4" aria-hidden="true"></i> {{ $cta['tombol2'] ?? 'Kenali program' }}</a>
+                                {{-- Tombol masuk cukup satu di navbar; CTA mempromosikan "Kenali program". --}}
+                                <a href="{{ ($cta['link2'] ?? '') ?: '#tentang' }}" class="landing-pill landing-pill-white">{{ $cta['tombol2'] ?? 'Kenali program' }} <span class="landing-pill-icon" aria-hidden="true"><i data-lucide="compass" class="w-4 h-4"></i></span></a>
                                 <small>{{ $cta['catatan'] ?? 'Satu ruang untuk peserta, pembimbing, dan admin.' }}</small>
                             </div>
                         </div>
