@@ -56,8 +56,8 @@ function initRiwayatFilter() {
 
         const filter = btn.dataset.filter;
         list.querySelectorAll('.attendance-item[data-status]').forEach((item) => {
-            item.style.display =
-                filter === 'all' || item.dataset.status === filter ? 'flex' : 'none';
+            const kelompok = item.dataset.kelompok || item.dataset.status;
+            item.style.display = filter === 'all' || kelompok === filter ? 'flex' : 'none';
         });
     });
 }

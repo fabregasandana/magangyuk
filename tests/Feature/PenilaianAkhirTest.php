@@ -310,6 +310,47 @@ class PenilaianAkhirTest extends TestCase
 
         $this->get(route('peserta.sertifikat'))->assertOk()->assertSee('terkunci', false);
         $this->get(route('peserta.sertifikat.cetak'))->assertForbidden();
+        $this->get(route('peserta.sertifikat.unduh'))->assertForbidden();
+    }
+
+    public function test_sertifikat_dapat_diunduh_sebagai_pdf_tanpa_dialog_cetak(): void
+    {
+        [$penguji, $peserta, $auto] = $this->skenarioPenilaian();
+        $peserta->dataMagang->update(['status' => 'selesai']);
+
+        $this->actingAs($penguji);
+        $this->post(route('pembimbing.penilaian.store'), [
+            'peserta_id' => $peserta->id,
+            'kriteria' => [$auto->id => 88],
+            'komentar' => 'Kontribusi baik.',
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($peserta);
+
+        $this->get(route('peserta.sertifikat'))
+            ->assertOk()
+            ->assertSee(route('peserta.sertifikat.cetak'), false)
+            ->assertDontSee('text-xs/30', false);
+
+        $this->get(route('peserta.sertifikat.cetak'))
+            ->assertOk()
+            ->assertSee('Unduh PDF')
+            ->assertSee(route('peserta.sertifikat.unduh'), false)
+            ->assertDontSee('Cetak / Unduh PDF');
+
+        $response = $this->get(route('peserta.sertifikat.unduh'));
+        $response->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('attachment', (string) $response->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('.pdf', (string) $response->headers->get('Content-Disposition'));
+
+        $pdf = $response->streamedContent();
+        $this->assertStringStartsWith('%PDF-1.4', $pdf);
+        $this->assertStringContainsString('%%EOF', $pdf);
+        $this->assertStringContainsString('SERTIFIKAT', $pdf);
+        $this->assertStringContainsString('NILAI AKHIR', $pdf);
+        $this->assertStringContainsString((string) $peserta->nama_lengkap, $pdf);
+        $this->assertStringContainsString((string) $penguji->nama_lengkap, $pdf);
     }
 
     /**

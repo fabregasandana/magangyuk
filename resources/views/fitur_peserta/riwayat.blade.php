@@ -29,7 +29,7 @@
 
         <!-- Filter Pills -->
         <div class="flex flex-wrap gap-2">
-            <button type="button" class="filter-btn active px-4 py-2 text-sm font-semibold rounded-full border border-subtle text-white" data-filter="all">Semua</button>
+            <button type="button" class="filter-btn active px-4 py-2 text-sm font-semibold rounded-full border border-subtle text-foreground hover:bg-elevated" data-filter="all">Semua</button>
             <button type="button" class="filter-btn px-4 py-2 text-sm font-semibold rounded-full border border-subtle text-foreground hover:bg-elevated" data-filter="hadir">Hadir</button>
             <button type="button" class="filter-btn px-4 py-2 text-sm font-semibold rounded-full border border-subtle text-foreground hover:bg-elevated" data-filter="terlambat">Terlambat</button>
             <button type="button" class="filter-btn px-4 py-2 text-sm font-semibold rounded-full border border-subtle text-foreground hover:bg-elevated" data-filter="izin">Izin</button>
@@ -44,7 +44,7 @@
             </div>
             <div class="divide-y divide-subtle" id="attendance-list">
                 @forelse ($items as $item)
-                    <div class="attendance-item px-5 py-4 flex items-center justify-between gap-3" data-status="{{ $item['status'] }}">
+                    <div class="attendance-item px-5 py-4 flex items-center justify-between gap-3" data-status="{{ $item['status'] }}" data-kelompok="{{ $item['kelompok'] }}">
                         <div class="flex items-center gap-4 min-w-0">
                             <div class="w-12 h-12 rounded-2xl {{ $item['box'] }} flex flex-col items-center justify-center shrink-0">
                                 <span class="text-[9px] font-bold {{ $item['boxTextSoft'] }} uppercase">{{ $item['bulan'] }}</span>

@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\DataDiri;
 use App\Models\User;
+use Database\Seeders\AkunSeeder;
+use Database\Seeders\MasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -125,6 +127,22 @@ class AuthLoginIdentifierTest extends TestCase
             'user_id' => $admin->id,
             'aksi' => 'logout',
         ]);
+    }
+
+    public function test_peserta_hasil_seeder_bisa_login_dengan_nik(): void
+    {
+        $this->seed(MasterSeeder::class);
+        $this->seed(AkunSeeder::class);
+
+        $alip = User::where('email', 'alip@gmail.com')->firstOrFail();
+        $this->assertSame('1273010101030001', (string) $alip->dataDiri->nik);
+
+        $this->post(route('login'), [
+            'email' => '1273010101030001',
+            'password' => 'alip123',
+        ])->assertRedirect('/dashboard');
+
+        $this->assertAuthenticatedAs($alip);
     }
 
     private function buatPengguna(string $role, string $nik, string $status = 'aktif'): User

@@ -330,10 +330,11 @@
 </head>
 <body>
     <div class="toolbar">
-        <p>Pratinjau sertifikat — gunakan tombol di bawah untuk mencetak atau menyimpan sebagai PDF.</p>
+        <p>Pratinjau sertifikat — gunakan tombol Cetak untuk mencetak atau Unduh PDF untuk menyimpan berkas.</p>
         <div class="toolbar-actions">
             <a class="btn btn-ghost" href="{{ route('peserta.sertifikat') }}">Kembali</a>
-            <button type="button" class="btn btn-primary" onclick="window.print()">Cetak / Unduh PDF</button>
+            <button type="button" class="btn btn-ghost" onclick="window.print()">Cetak</button>
+            <a class="btn btn-primary" href="{{ route('peserta.sertifikat.unduh') }}">Unduh PDF</a>
         </div>
     </div>
 

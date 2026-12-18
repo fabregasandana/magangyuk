@@ -40,7 +40,7 @@
                         </div>
                         <p class="text-sm font-bold text-foreground mb-1">Sertifikat siap diunduh</p>
                         <p class="text-xs text-muted mb-4">Periode magang telah selesai — nilai otomatis mengikuti penilaian penguji</p>
-                        <a href="{{ route('peserta.sertifikat.cetak') }}" target="_blank" rel="noopener" class="ui-button inline-flex items-center gap-2 px-5 py-2.5 text-xs/30 transition">
+                        <a href="{{ route('peserta.sertifikat.cetak') }}" target="_blank" rel="noopener" class="ui-button inline-flex items-center justify-center gap-2 whitespace-nowrap px-5 py-2.5 text-xs font-bold">
                             <i data-lucide="download" class="w-4 h-4" aria-hidden="true"></i>
                             Unduh Sertifikat
                         </a>

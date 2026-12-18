@@ -46,6 +46,7 @@ Route::middleware(['auth', 'role:peserta'])->name('peserta.')->group(function ()
 
     Route::get('/sertifikat', [PesertaPageController::class, 'sertifikat'])->name('sertifikat');
     Route::get('/sertifikat/cetak', [PesertaPageController::class, 'cetakSertifikat'])->name('sertifikat.cetak');
+    Route::get('/sertifikat/unduh', [PesertaPageController::class, 'unduhSertifikat'])->name('sertifikat.unduh');
 
     Route::get('/profil', [PesertaPageController::class, 'profil'])->name('profil');
 });

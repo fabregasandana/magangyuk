@@ -16,6 +16,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Controller halaman peserta MagangYuk.
@@ -108,26 +111,28 @@ class PesertaPageController extends Controller
         Akses::pastikanBoleh(Akses::ABSENSI_LIHAT);
         $user = $this->user();
 
-        $bulanOptions = Absensi::where('user_id', $user->id)
+        $absensi = Absensi::where('user_id', $user->id)
             ->orderByDesc('tanggal')
-            ->get()
-            ->groupBy(fn (Absensi $a) => $a->tanggal->translatedFormat('F Y'))
-            ->keys()
-            ->all();
+            ->orderByDesc('id')
+            ->get();
+
+        $perBulan = $absensi->groupBy(fn (Absensi $a) => $a->tanggal->translatedFormat('F Y'));
+        $bulanOptions = $perBulan->keys()->all();
 
         $bulanAktif = $request->query('bulan', $bulanOptions[0] ?? '');
         if (! in_array($bulanAktif, $bulanOptions, true)) {
             $bulanAktif = $bulanOptions[0] ?? '';
         }
 
-        $items = $this->riwayatItems($user, $bulanAktif);
+        $bulanIni = $perBulan->get($bulanAktif, collect());
+        $items = $this->riwayatItems($bulanIni);
 
         return view('fitur_peserta.riwayat', [
             'peserta' => $this->identitas($user),
-            'ringkasan' => $this->ringkasanKehadiran($user),
+            'ringkasan' => $this->ringkasanAbsensi($bulanIni),
             'bulanOptions' => $bulanOptions,
             'bulanAktif' => $bulanAktif,
-            'totalTercatat' => Absensi::where('user_id', $user->id)->count(),
+            'totalTercatat' => count($items),
             'items' => $items,
         ]);
     }
@@ -257,6 +262,30 @@ class PesertaPageController extends Controller
      */
     public function cetakSertifikat()
     {
+        return view('fitur_peserta.cetaksertifikat', $this->dataSertifikatCetak());
+    }
+
+    /**
+     * Unduh sertifikat sebagai berkas PDF A4 landscape (bukan dialog cetak).
+     */
+    public function unduhSertifikat(): StreamedResponse
+    {
+        $data = $this->dataSertifikatCetak();
+        $pdf = $this->buatPdfSertifikat($data);
+        $namaFile = 'sertifikat-'.(Str::slug($data['nama']) ?: 'peserta')
+            .'-'.(Str::slug($data['nomor']) ?: 'magangyuk').'.pdf';
+
+        return response()->streamDownload(function () use ($pdf): void {
+            echo $pdf;
+        }, $namaFile, ['Content-Type' => 'application/pdf']);
+    }
+
+    /**
+     * Data bersama halaman cetak dan unduhan PDF; sekaligus menerbitkan
+     * nomor sertifikat bila periode magang sudah selesai.
+     */
+    private function dataSertifikatCetak(): array
+    {
         $user = $this->user();
         $periode = $this->periode($user);
         $kehadiran = $this->ringkasanKehadiran($user);
@@ -293,7 +322,7 @@ class PesertaPageController extends Controller
             ->orderBy('id')
             ->first();
 
-        return view('fitur_peserta.cetaksertifikat', [
+        return [
             'nomor' => $sertifikat->nomor,
             'terbitPada' => $sertifikat->issued_at ?? now(),
             'templateSertifikat' => Pengaturan::ambil('sertifikat_template'),
@@ -326,7 +355,435 @@ class PesertaPageController extends Controller
             'pejabatNip' => $pejabat?->dataDiri?->nip ?: '—',
             'pejabatJabatan' => $pejabat?->dataDiri?->jabatan ?: 'Kepala Bidang Aplikasi Informatika',
             'komentar' => $penilaian?->komentar,
-        ]);
+        ];
+    }
+
+    /* ======================================================================
+     * GENERATOR PDF SERTIFIKAT (A4 LANDSCAPE)
+     * ==================================================================== */
+
+    /**
+     * Susun PDF sertifikat dengan operator PDF dasar (tanpa dependensi luar).
+     *
+     * @param  array<string, mixed>  $d
+     */
+    private function buatPdfSertifikat(array $d): string
+    {
+        $navy = '0.071 0.161 0.353';
+        $gold = '0.757 0.604 0.180';
+        $goldSoft = '0.902 0.812 0.545';
+        $ink = '0.133 0.188 0.290';
+        $muted = '0.357 0.416 0.522';
+
+        $objects = [
+            1 => '<< /Type /Catalog /Pages 2 0 R >>',
+            2 => '',
+            3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+            4 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+            5 => '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>',
+            6 => '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>',
+        ];
+        $nextObj = 7;
+        $xobjects = [];
+        $ops = "1 0.992 0.965 rg 0 0 842 595 re f\n";
+
+        $templatePath = ! empty($d['templateSertifikat'])
+            ? Storage::disk('public')->path($d['templateSertifikat'])
+            : null;
+        $template = $this->pdfGambarDariPath($templatePath, $objects, $nextObj, $xobjects);
+
+        if ($template !== null) {
+            $ops .= $this->pdfGambarOp($template, 30.0, 30.0, 782.0, 535.0);
+            $ops .= sprintf("%s RG 1 w 30 30 782 535 re S\n", $goldSoft);
+        } else {
+            $ops .= sprintf("%s RG 3 w 22 22 798 551 re S\n", $navy);
+            $ops .= sprintf("%s RG 1 w 30 30 782 535 re S\n", $gold);
+        }
+
+        $logo = $this->pdfGambarDariPath(public_path('images/kominfo-mark.png'), $objects, $nextObj, $xobjects);
+        if ($logo !== null) {
+            $ops .= $this->pdfGambarOp($logo, 395.0, 502.0, 52.0, 50.6);
+        }
+
+        $ops .= $this->pdfTeks(421.0, 492.0, 'KEMENTERIAN KOMUNIKASI DAN DIGITAL', 7.5, 'F1', $muted, 'center');
+        $ops .= $this->pdfTeks(421.0, 479.0, 'MAGANGYUK - PEMERINTAH PROVINSI SUMATERA UTARA', 9.5, 'F2', $navy, 'center', 620.0);
+        $ops .= $this->pdfTeks(421.0, 434.0, 'SERTIFIKAT', 38.0, 'F4', $navy, 'center');
+        $ops .= $this->pdfTeks(421.0, 418.0, 'PROGRAM MAGANG '.$this->pdfAscii((string) $d['periodeNama']), 8.5, 'F2', $gold, 'center', 680.0);
+        $ops .= sprintf("%s RG 1.5 w 311 406 m 531 406 l S\n", $gold);
+        $ops .= $this->pdfTeks(421.0, 387.0, 'Nomor: '.$d['nomor'], 10.0, 'F1', $ink, 'center', 700.0);
+        $ops .= $this->pdfTeks(421.0, 369.0, 'Yang bertanda tangan di bawah menyatakan bahwa', 9.5, 'F1', $muted, 'center');
+
+        $ops .= $this->pdfTeks(421.0, 339.0, (string) $d['nama'], 26.0, 'F4', $navy, 'center', 620.0);
+        $lebarNama = min(420.0, max(180.0, $this->pdfLebarTeks((string) $d['nama'], 26.0, 'F4') + 50.0));
+        $ops .= sprintf("%s RG 1.2 w %.2F 329 m %.2F 329 l S\n", $gold, 421.0 - $lebarNama / 2, 421.0 + $lebarNama / 2);
+
+        $identitas = 'NIM '.$d['nim'].'  |  Program Studi '.$d['prodi'].'  |  '.$d['institusi'];
+        $ops .= $this->pdfTeks(421.0, 312.0, $identitas, 8.5, 'F1', $muted, 'center', 700.0);
+
+        $deskripsi = 'Telah menyelesaikan Program Magang pada bidang '.$d['bidang'].' di '.$d['penempatan']
+            .' selama periode '.$d['periodeRentang'].', serta memenuhi seluruh persyaratan pembelajaran program magang.';
+        $y = 292.0;
+        foreach ($this->pdfBungkusTeks($deskripsi, 9.5, 700.0, 'F1') as $baris) {
+            $ops .= $this->pdfTeks(421.0, $y, $baris, 9.5, 'F1', $ink, 'center', 710.0);
+            $y -= 13.0;
+        }
+
+        $cards = [
+            ['nilai' => $d['skor'].'/100', 'label' => 'NILAI AKHIR'],
+            ['nilai' => (string) $d['grade'], 'label' => 'PREDIKAT'],
+            ['nilai' => $d['rataKriteria'].'/100', 'label' => 'RATA-RATA KRITERIA'],
+            ['nilai' => $d['hadirPersen'].'%', 'label' => 'KEHADIRAN ('.$d['hariHadir'].' HARI)'],
+        ];
+        $cardW = 140.0;
+        $cardGap = 12.0;
+        $cardH = 42.0;
+        $cardStartX = (842.0 - (4 * $cardW + 3 * $cardGap)) / 2;
+        $cardBottom = $y - 2.0 - $cardH;
+
+        foreach ($cards as $i => $card) {
+            $cx = $cardStartX + $i * ($cardW + $cardGap);
+            $ops .= sprintf("1 1 1 rg %s RG 0.8 w %.2F %.2F %.2F %.2F re B\n", $goldSoft, $cx, $cardBottom, $cardW, $cardH);
+            $ops .= $this->pdfTeks($cx + $cardW / 2, $cardBottom + 23.0, (string) $card['nilai'], 15.0, 'F2', $navy, 'center', $cardW - 14.0);
+            $ops .= $this->pdfTeks($cx + $cardW / 2, $cardBottom + 9.0, (string) $card['label'], 6.3, 'F2', $muted, 'center', $cardW - 12.0);
+        }
+
+        $tableBottom = $cardBottom;
+        $rincian = array_values($d['rincian'] ?? []);
+
+        if ($rincian !== []) {
+            $tableW = 460.0;
+            $tableX = (842.0 - $tableW) / 2;
+            $headerBottom = $cardBottom - 18.0;
+            $ops .= sprintf("%s rg %.2F %.2F %.2F 13 re f\n", $navy, $tableX, $headerBottom, $tableW);
+            $ops .= $this->pdfTeks($tableX + 8.0, $headerBottom + 4.0, 'KRITERIA', 6.3, 'F2', '1 1 1');
+            $ops .= $this->pdfTeks($tableX + $tableW - 8.0, $headerBottom + 4.0, 'NILAI', 6.3, 'F2', '1 1 1', 'right');
+
+            $tersedia = max(20.0, $headerBottom - 135.0);
+            $rowH = min(11.0, max(6.5, $tersedia / max(1, count($rincian))));
+            $maksBaris = max(1, (int) floor($tersedia / $rowH));
+            $rincian = array_slice($rincian, 0, $maksBaris);
+
+            foreach ($rincian as $i => $row) {
+                $rb = $headerBottom - ($i + 1) * $rowH;
+                $fill = $i % 2 === 1 ? '0.980 0.965 0.914' : '1 1 1';
+                $ops .= sprintf("%s rg %s RG 0.4 w %.2F %.2F %.2F %.2F re B\n", $fill, $goldSoft, $tableX, $rb, $tableW, $rowH);
+                $teksY = $rb + ($rowH - 7.5) / 2 + 1.0;
+                $ops .= $this->pdfTeks($tableX + 8.0, $teksY, (string) $row['nama'], 7.5, 'F1', $ink, 'left', $tableW - 70.0);
+                $ops .= $this->pdfTeks($tableX + $tableW - 8.0, $teksY, (string) $row['nilai'], 7.5, 'F1', $ink, 'right');
+            }
+
+            $tableBottom = $headerBottom - count($rincian) * $rowH;
+        }
+
+        $signTop = $rincian !== [] ? min(126.0, $tableBottom - 10.0) : 126.0;
+        $ops .= $this->pdfTeks(205.0, $signTop, 'Medan, '.$d['terbitPada']->translatedFormat('j F Y'), 8.5, 'F1', $muted, 'center', 230.0);
+        $ops .= $this->pdfTeks(205.0, $signTop - 12.0, 'PENGUJI', 7.0, 'F2', $muted, 'center', 230.0);
+        $ops .= $this->pdfTeks(637.0, $signTop - 12.0, mb_strtoupper((string) $d['pejabatJabatan']), 7.0, 'F2', $muted, 'center', 250.0);
+        $lineY = $signTop - 36.0;
+
+        foreach ([205.0, 637.0] as $cx) {
+            $ops .= sprintf("%s RG 0.8 w %.2F %.2F m %.2F %.2F l S\n", $navy, $cx - 85.0, $lineY, $cx + 85.0, $lineY);
+        }
+
+        $ops .= $this->pdfTeks(205.0, $lineY - 11.0, (string) $d['penguji'], 10.0, 'F2', $navy, 'center', 200.0);
+        $ops .= $this->pdfTeks(205.0, $lineY - 21.0, 'NIP. '.$d['pengujiNip'], 7.5, 'F1', $muted, 'center', 200.0);
+        $ops .= $this->pdfTeks(637.0, $lineY - 11.0, (string) $d['pejabat'], 10.0, 'F2', $navy, 'center', 220.0);
+        $ops .= $this->pdfTeks(637.0, $lineY - 21.0, 'NIP. '.$d['pejabatNip'], 7.5, 'F1', $muted, 'center', 220.0);
+
+        $ops .= sprintf("%s RG 0.5 w 40 50 m 802 50 l S\n", $goldSoft);
+        $ops .= $this->pdfTeks(40.0, 38.0, 'Dokumen ini diterbitkan otomatis oleh sistem MagangYuk.', 6.5, 'F1', $muted);
+        $ops .= $this->pdfTeks(802.0, 38.0, 'Verifikasi keaslian: '.$d['nomor'], 6.5, 'F1', $muted, 'right');
+
+        $pageObj = $nextObj++;
+        $contentObj = $nextObj++;
+        $objects[2] = '<< /Type /Pages /Kids ['.$pageObj.' 0 R] /Count 1 >>';
+
+        $xobjRes = '';
+        if ($xobjects !== []) {
+            $pasangan = [];
+            foreach ($xobjects as $nama => $nomor) {
+                $pasangan[] = '/'.$nama.' '.$nomor.' 0 R';
+            }
+            $xobjRes = ' /XObject << '.implode(' ', $pasangan).' >>';
+        }
+
+        $objects[$pageObj] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595]'
+            .' /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >>'.$xobjRes.' >>'
+            .' /Contents '.$contentObj.' 0 R >>';
+        $objects[$contentObj] = '<< /Length '.strlen($ops)." >>\nstream\n".$ops.'endstream';
+
+        ksort($objects);
+        $pdf = "%PDF-1.4\n";
+        $offsets = [];
+
+        foreach ($objects as $nomor => $body) {
+            $offsets[$nomor] = strlen($pdf);
+            $pdf .= $nomor." 0 obj\n".$body."\nendobj\n";
+        }
+
+        $xrefPos = strlen($pdf);
+        $maksNomor = max(array_keys($objects));
+        $pdf .= "xref\n0 ".($maksNomor + 1)."\n0000000000 65535 f \n";
+
+        for ($i = 1; $i <= $maksNomor; $i++) {
+            $pdf .= sprintf("%010d 00000 n \n", $offsets[$i] ?? 0);
+        }
+
+        return $pdf."trailer\n<< /Size ".($maksNomor + 1)." /Root 1 0 R >>\nstartxref\n".$xrefPos."\n%%EOF";
+    }
+
+    private function pdfAscii(string $teks): string
+    {
+        $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $teks);
+
+        if ($ascii === false) {
+            $ascii = preg_replace('/[^\x20-\x7E]/', '?', $teks) ?? '';
+        }
+
+        return preg_replace('/[\x00-\x1F\x7F]/', '', $ascii) ?? '';
+    }
+
+    private function pdfLebarTeks(string $teks, float $ukuran, string $font): float
+    {
+        $teks = $this->pdfAscii($teks);
+        $lebar = 0.0;
+
+        foreach (str_split($teks) as $huruf) {
+            $lebar += match (true) {
+                in_array($huruf, ['i', 'j', 'l', 'I', '.', ',', ':', ';', "'", '|', '!', ' '], true) => 0.27,
+                in_array($huruf, ['m', 'w', 'M', 'W'], true) => 0.84,
+                ctype_upper($huruf) => 0.66,
+                default => 0.50,
+            };
+        }
+
+        $faktorFont = match ($font) {
+            'F3' => 0.94,
+            'F4' => 1.04,
+            default => 1.0,
+        };
+
+        return $lebar * $ukuran * $faktorFont;
+    }
+
+    private function pdfTeks(
+        float $x,
+        float $y,
+        string $teks,
+        float $ukuran = 9.0,
+        string $font = 'F1',
+        string $warna = '0.133 0.188 0.290',
+        string $align = 'left',
+        ?float $lebarMaks = null,
+    ): string {
+        if ($lebarMaks !== null) {
+            $lebarAwal = $this->pdfLebarTeks($teks, $ukuran, $font);
+
+            if ($lebarAwal > $lebarMaks && $lebarAwal > 0) {
+                $ukuran = max(5.0, $ukuran * $lebarMaks / $lebarAwal);
+            }
+        }
+
+        $ascii = $this->pdfAscii($teks);
+        $lebar = $this->pdfLebarTeks($ascii, $ukuran, $font);
+
+        if ($align === 'center') {
+            $x -= $lebar / 2;
+        } elseif ($align === 'right') {
+            $x -= $lebar;
+        }
+
+        $escaped = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $ascii);
+
+        return sprintf("%s rg BT /%s %.2F Tf %.2F %.2F Td (%s) Tj ET\n", $warna, $font, $ukuran, $x, $y, $escaped);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function pdfBungkusTeks(string $teks, float $ukuran, float $lebarMaks, string $font): array
+    {
+        $kata = preg_split('/\s+/', trim($this->pdfAscii($teks))) ?: [];
+        $baris = [];
+        $sekarang = '';
+
+        foreach ($kata as $k) {
+            $calon = $sekarang === '' ? $k : $sekarang.' '.$k;
+
+            if ($this->pdfLebarTeks($calon, $ukuran, $font) > $lebarMaks && $sekarang !== '') {
+                $baris[] = $sekarang;
+                $sekarang = $k;
+            } else {
+                $sekarang = $calon;
+            }
+        }
+
+        if ($sekarang !== '') {
+            $baris[] = $sekarang;
+        }
+
+        return $baris;
+    }
+
+    private function pdfGambarOp(array $gambar, float $x, float $y, float $w, float $h): string
+    {
+        return sprintf("q %.2F 0 0 %.2F %.2F %.2F cm /%s Do Q\n", $w, $h, $x, $y, $gambar['name']);
+    }
+
+    /**
+     * Daftarkan gambar PNG (RGB 8-bit) atau JPEG sebagai XObject PDF.
+     *
+     * @param  array<int, string>  $objects
+     * @param  array<string, int>  $xobjects
+     * @return array{name: string, width: int, height: int}|null
+     */
+    private function pdfGambarDariPath(?string $path, array &$objects, int &$nextObj, array &$xobjects): ?array
+    {
+        if ($path === null || ! is_file($path) || ! is_readable($path)) {
+            return null;
+        }
+
+        $data = file_get_contents($path);
+
+        if ($data === false || $data === '') {
+            return null;
+        }
+
+        if (str_starts_with($data, "\x89PNG\r\n\x1a\n")) {
+            $info = $this->pdfPngRgb($data);
+
+            if ($info === null) {
+                return null;
+            }
+
+            $objNum = $nextObj++;
+            $objects[$objNum] = '<< /Type /XObject /Subtype /Image /Width '.$info['width']
+                .' /Height '.$info['height'].' /ColorSpace /DeviceRGB /BitsPerComponent 8'
+                .' /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8'
+                .' /Columns '.$info['width'].' >> /Length '.strlen($info['stream'])." >>\nstream\n".$info['stream']."\nendstream";
+        } elseif (str_starts_with($data, "\xFF\xD8")) {
+            $info = $this->pdfJpegInfo($data);
+
+            if ($info === null || ! in_array($info['comp'], [1, 3], true)) {
+                return null;
+            }
+
+            $objNum = $nextObj++;
+            $warna = $info['comp'] === 1 ? '/DeviceGray' : '/DeviceRGB';
+            $objects[$objNum] = '<< /Type /XObject /Subtype /Image /Width '.$info['width']
+                .' /Height '.$info['height'].' /ColorSpace '.$warna.' /BitsPerComponent 8'
+                .' /Filter /DCTDecode /Length '.strlen($data)." >>\nstream\n".$data."\nendstream";
+        } else {
+            return null;
+        }
+
+        $nama = 'Im'.(count($xobjects) + 1);
+        $xobjects[$nama] = $objNum;
+
+        return ['name' => $nama, 'width' => $info['width'], 'height' => $info['height']];
+    }
+
+    /**
+     * @return array{width: int, height: int, stream: string}|null
+     */
+    private function pdfPngRgb(string $data): ?array
+    {
+        $panjangData = strlen($data);
+
+        if ($panjangData < 33) {
+            return null;
+        }
+
+        $pos = 8;
+        $ihdr = null;
+        $idat = '';
+
+        while ($pos + 8 <= $panjangData) {
+            $panjang = unpack('N', substr($data, $pos, 4))[1];
+            $tipe = substr($data, $pos + 4, 4);
+            $isi = substr($data, $pos + 8, $panjang);
+            $pos += 12 + $panjang;
+
+            if ($tipe === 'IHDR') {
+                $ihdr = unpack('Nwidth/Nheight/Cdepth/Ccolor/Ccomp/Cfilter/Cinterlace', $isi);
+            } elseif ($tipe === 'IDAT') {
+                $idat .= $isi;
+            } elseif ($tipe === 'IEND') {
+                break;
+            }
+        }
+
+        if (
+            $ihdr === null
+            || $ihdr['depth'] !== 8
+            || $ihdr['color'] !== 2
+            || $ihdr['interlace'] !== 0
+            || $idat === ''
+        ) {
+            return null;
+        }
+
+        return [
+            'width' => (int) $ihdr['width'],
+            'height' => (int) $ihdr['height'],
+            'stream' => $idat,
+        ];
+    }
+
+    /**
+     * @return array{width: int, height: int, comp: int}|null
+     */
+    private function pdfJpegInfo(string $data): ?array
+    {
+        $panjang = strlen($data);
+        $pos = 2;
+
+        while ($pos + 4 <= $panjang) {
+            if (ord($data[$pos]) !== 0xFF) {
+                $pos++;
+
+                continue;
+            }
+
+            while ($pos < $panjang && ord($data[$pos]) === 0xFF) {
+                $pos++;
+            }
+
+            if ($pos >= $panjang) {
+                break;
+            }
+
+            $marker = ord($data[$pos]);
+            $pos++;
+
+            if ($marker === 0xD8 || $marker === 0x01 || ($marker >= 0xD0 && $marker <= 0xD7)) {
+                continue;
+            }
+
+            if ($marker === 0xD9 || $marker === 0xDA || $pos + 2 > $panjang) {
+                break;
+            }
+
+            $segmen = unpack('n', substr($data, $pos, 2))[1];
+
+            if ($segmen < 2 || $pos + $segmen > $panjang) {
+                break;
+            }
+
+            if (in_array($marker, [0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF], true)) {
+                $info = unpack('nheight/nwidth/Ccomp', substr($data, $pos + 3, 5));
+
+                return [
+                    'width' => (int) $info['width'],
+                    'height' => (int) $info['height'],
+                    'comp' => (int) $info['comp'],
+                ];
+            }
+
+            $pos += $segmen;
+        }
+
+        return null;
     }
 
     public function profil()
@@ -476,8 +933,12 @@ class PesertaPageController extends Controller
                 'boxTextSoft' => 'text-amber-400/80',
                 'badge' => 'bg-amber-500/20 text-amber-400 border border-amber-500/30',
             ],
-            'izin' => [
-                'label' => 'Izin',
+            'izin', 'sakit', 'cuti' => [
+                'label' => match ($status) {
+                    'sakit' => 'Sakit',
+                    'cuti' => 'Cuti',
+                    default => 'Izin',
+                },
                 'box' => 'bg-sky-500/20',
                 'boxText' => 'text-sky-400',
                 'boxTextSoft' => 'text-sky-400/80',
@@ -558,7 +1019,7 @@ class PesertaPageController extends Controller
         return [
             'hadir' => (int) ($hitung['hadir'] ?? 0),
             'terlambat' => (int) ($hitung['terlambat'] ?? 0),
-            'izin' => (int) ($hitung['izin'] ?? 0),
+            'izin' => (int) ($hitung['izin'] ?? 0) + (int) ($hitung['sakit'] ?? 0) + (int) ($hitung['cuti'] ?? 0),
             'alpha' => (int) ($hitung['alpha'] ?? 0),
         ];
     }
@@ -749,22 +1210,9 @@ class PesertaPageController extends Controller
      * Riwayat kehadiran satu bulan — murni dari absensi yang disinkron dari
      * aplikasi absensi (status izin/sakit sudah menjadi bagian absensi).
      */
-    private function riwayatItems(User $user, string $bulan): array
+    private function riwayatItems(Collection $absensi): array
     {
-        if ($bulan === '') {
-            return [];
-        }
-
-        $awal = $this->parseBulan($bulan);
-        if (! $awal) {
-            return [];
-        }
-        $akhir = $awal->copy()->endOfMonth();
-
-        return Absensi::where('user_id', $user->id)
-            ->whereBetween('tanggal', [$awal->toDateString(), $akhir->toDateString()])
-            ->orderByDesc('tanggal')
-            ->get()
+        return $absensi
             ->map(fn (Absensi $a) => [
                 'sort' => $a->tanggal->timestamp,
                 'bulan' => strtoupper(substr($a->tanggal->translatedFormat('M'), 0, 3)),
@@ -772,6 +1220,7 @@ class PesertaPageController extends Controller
                 'judul' => $a->tanggal_panjang,
                 'detail' => $a->detail,
                 'status' => $a->status,
+                'kelompok' => in_array($a->status, ['izin', 'sakit', 'cuti'], true) ? 'izin' : $a->status,
             ])
             ->sortByDesc('sort')
             ->values()

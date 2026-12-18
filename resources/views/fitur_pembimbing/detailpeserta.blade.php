@@ -118,7 +118,7 @@
         <div class="glass-card rounded-2xl p-6">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="font-bold text-foreground">Kehadiran Mingguan</h3>
-                <span class="px-2.5 py-1 bg-blue-50 text-komdigi-blue text-[11px] font-bold rounded-full border border-blue-100">5 Minggu</span>
+                <span class="px-2.5 py-1 bg-blue-50 text-komdigi-blue text-[11px] font-bold rounded-full border border-blue-100">{{ count($chartKehadiran['data']['labels'] ?? []) }} Minggu</span>
             </div>
             <div class="h-56">
                 <canvas id="attendChart" data-chart='@json($chartKehadiran)'></canvas>
@@ -134,8 +134,9 @@
                 <div class="flex gap-2">
                     <select id="filterBulan" class="text-xs font-medium bg-surface border border-subtle text-foreground rounded-xl px-3 py-2 focus:outline-none focus:border-komdigi-cerulean">
                         <option value="all" selected>Semua Bulan</option>
-                        <option value="nov">November 2026</option>
-                        <option value="okt">Oktober 2026</option>
+                        @foreach ($opsiBulan as $opsi)
+                            <option value="{{ $opsi['value'] }}">{{ $opsi['label'] }}</option>
+                        @endforeach
                     </select>
                 </div>
             </div>
@@ -152,7 +153,7 @@
                     </thead>
                     <tbody id="absensiTable">
                         @foreach ($absensi as $a)
-                            <tr class="{{ $loop->last ? '' : 'border-b border-subtle' }} hover:bg-elevated" data-bulan="{{ str_contains($a['tanggal'], 'Nov') ? 'nov' : 'okt' }}">
+                            <tr class="{{ $loop->last ? '' : 'border-b border-subtle' }} hover:bg-elevated" data-bulan="{{ $a['bulan_key'] }}">
                                 <td class="px-5 py-3.5 text-sm text-foreground font-medium">{{ $a['tanggal'] }}</td>
                                 <td class="px-4 py-3.5 text-sm text-foreground">{{ $a['masuk'] }}</td>
                                 <td class="px-4 py-3.5 text-sm text-foreground">{{ $a['pulang'] }}</td>

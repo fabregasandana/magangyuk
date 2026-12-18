@@ -41,12 +41,6 @@
                 <i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" aria-hidden="true"></i>
                 <input type="text" id="searchAbsensi" placeholder="Cari nama atau ID peserta..." class="w-full pl-10 pr-4 py-2.5 text-sm bg-surface border border-subtle rounded-xl text-foreground placeholder:text-muted focus:outline-none focus:border-komdigi-cerulean">
             </div>
-            <select id="filterAbsensiPeriode" class="text-xs font-medium bg-surface border border-subtle text-foreground rounded-xl px-3 py-2.5 focus:outline-none focus:border-komdigi-cerulean">
-                <option value="all">Semua Periode</option>
-                @foreach ($opsiPeriode as $opsi)
-                    <option value="{{ $opsi['value'] }}">{{ $opsi['label'] }}</option>
-                @endforeach
-            </select>
         </div>
     </div>
 

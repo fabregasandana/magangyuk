@@ -304,6 +304,45 @@ class PembimbingPerformanceTest extends TestCase
             ->assertSee('Terkunci');
     }
 
+    public function test_pembimbing_filters_and_chart_badges_follow_real_data(): void
+    {
+        $current = $this->periode('2026-11-02', '2026-11-30');
+        $participant = $this->participant($current, 'Peserta Filter');
+        $this->attendance($participant, [
+            '2026-10-05' => 'hadir',
+            '2026-11-03' => 'hadir',
+            '2026-11-04' => 'terlambat',
+        ]);
+
+        $detail = $this->get(route('pembimbing.detailpeserta', $participant));
+        $detail->assertOk()
+            ->assertViewHas('opsiBulan', [
+                ['value' => '2026-11', 'label' => 'November 2026'],
+                ['value' => '2026-10', 'label' => 'Oktober 2026'],
+            ])
+            ->assertSee('data-bulan="2026-11"', false)
+            ->assertSee('data-bulan="2026-10"', false)
+            ->assertDontSee('5 Minggu');
+        $minggu = count($detail->viewData('chartKehadiran')['data']['labels']);
+        $detail->assertSee($minggu.' Minggu');
+
+        $daftar = $this->get(route('pembimbing.peserta'));
+        $daftar->assertOk()
+            ->assertDontSee('Semua Periode')
+            ->assertDontSee('filterPeriode"', false)
+            ->assertViewHas('ringkasan', function (array $ringkasan): bool {
+                $this->assertSame(1, $ringkasan['aktif']);
+                $this->assertSame(1, $ringkasan['perhatian']);
+
+                return true;
+            });
+
+        $this->get(route('pembimbing.absensi'))
+            ->assertOk()
+            ->assertDontSee('Semua Periode')
+            ->assertDontSee('filterAbsensiPeriode', false);
+    }
+
     public function test_assessment_and_detail_access_remain_mentor_scoped_and_validated(): void
     {
         $periode = $this->periode('2026-11-16', '2026-11-26');

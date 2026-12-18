@@ -13,27 +13,17 @@
         </div>
     </x-page-header>
 
-    <!-- Export & Filter Bar -->
+    <!-- Export Bar -->
     <div class="glass-card rounded-2xl p-5">
-        <div class="flex flex-col lg:flex-row lg:items-center gap-4">
-            <div class="flex flex-wrap items-center gap-2.5 flex-1">
-                <select id="filterStatus" class="text-xs font-medium bg-surface border border-subtle text-foreground rounded-xl px-3 py-2.5 focus:outline-none focus:border-komdigi-cerulean">
-                    <option value="all">Semua Status</option>
-                    <option value="aktif">Aktif</option>
-                    <option value="perhatian">Butuh Perhatian</option>
-                    <option value="selesai">Selesai</option>
-                </select>
-            </div>
-            <div class="flex flex-wrap items-center gap-2.5">
-                <a href="{{ route('pembimbing.laporanbimbingan.export', ['format' => 'pdf']) }}" data-action="export-pdf" class="ui-button-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm">
-                    <i data-lucide="file" class="w-4 h-4" aria-hidden="true"></i>
-                    Export PDF
-                </a>
-                <a href="{{ route('pembimbing.laporanbimbingan.export', ['format' => 'excel']) }}" data-action="export-excel" class="ui-button-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm">
-                    <i data-lucide="file-down" class="w-4 h-4" aria-hidden="true"></i>
-                    Export Excel
-                </a>
-            </div>
+        <div class="flex flex-wrap items-center justify-end gap-2.5">
+            <a href="{{ route('pembimbing.laporanbimbingan.export', ['format' => 'pdf']) }}" data-action="export-pdf" class="ui-button-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm">
+                <i data-lucide="file" class="w-4 h-4" aria-hidden="true"></i>
+                Export PDF
+            </a>
+            <a href="{{ route('pembimbing.laporanbimbingan.export', ['format' => 'excel']) }}" data-action="export-excel" class="ui-button-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm">
+                <i data-lucide="file-down" class="w-4 h-4" aria-hidden="true"></i>
+                Export Excel
+            </a>
         </div>
         <p id="exportStatus" class="hidden mt-3 text-xs font-medium text-foreground"></p>
     </div>
@@ -170,9 +160,6 @@
                             </td>
                         </tr>
                     @endforeach
-                    <tr id="rekapEmpty" class="hidden">
-                        <td colspan="8" class="px-5 py-10 text-center text-sm text-muted">Tidak ada peserta untuk filter ini.</td>
-                    </tr>
                 </tbody>
             </table>
         </div>

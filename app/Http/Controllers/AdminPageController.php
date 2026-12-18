@@ -1765,7 +1765,6 @@ class AdminPageController extends Controller
             }
 
             $hadirHari = $ringkas['hadir'] + $ringkas['terlambat'];
-            $ringkas['alpha'] = max(0, $totalHari - $hadirHari - $ringkas['izin'] - $ringkas['sakit'] - $ringkas['cuti']);
             $persen = $totalHari > 0 ? (int) round($hadirHari / $totalHari * 100) : 0;
 
             $daftarNilai = $penilaian[$user->id] ?? collect();

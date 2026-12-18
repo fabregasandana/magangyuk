@@ -31,11 +31,6 @@
                     <option value="perhatian">Butuh Perhatian</option>
                     <option value="selesai">Selesai</option>
                 </select>
-                <select id="filterPeriode" class="text-xs font-medium bg-surface border border-subtle text-foreground rounded-xl px-3 py-2.5 focus:outline-none focus:border-komdigi-cerulean">
-                    <option value="all">Semua Periode</option>
-                    <option value="okt-des">Okt – Des 2026</option>
-                    <option value="jul-sep">Jul – Sep 2026</option>
-                </select>
                 <select id="filterSort" class="text-xs font-medium bg-surface border border-subtle text-foreground rounded-xl px-3 py-2.5 focus:outline-none focus:border-komdigi-cerulean">
                     <option value="skor-desc">Skor Tertinggi</option>
                     <option value="skor-asc">Skor Terendah</option>

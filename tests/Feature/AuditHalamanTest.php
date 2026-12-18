@@ -48,6 +48,19 @@ class AuditHalamanTest extends TestCase
         $this->get(route('pembimbing.profile'))->assertOk();
     }
 
+    public function test_laporan_bimbingan_tanpa_dropdown_filter_status_untuk_pembimbing_dan_penguji(): void
+    {
+        foreach ([User::ROLE_PEMBIMBING, User::ROLE_PENGUJI] as $role) {
+            $this->actingAs($this->user('Pengguna '.$role, $role));
+
+            $this->get(route('pembimbing.laporanbimbingan'))
+                ->assertOk()
+                ->assertDontSee('Semua Status')
+                ->assertDontSee('id="filterStatus"', false)
+                ->assertSee('Export PDF');
+        }
+    }
+
     public function test_export_laporan_bimbingan_mengunduh_csv_dan_pdf(): void
     {
         $pembimbing = $this->user('Pembimbing Audit', User::ROLE_PEMBIMBING);

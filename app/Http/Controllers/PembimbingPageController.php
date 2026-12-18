@@ -225,6 +225,7 @@ class PembimbingPageController extends Controller
         $penilaian = Penilaian::where('peserta_id', $user->id)->get();
         $rataDetail = PenilaianDetail::whereIn('penilaian_id', $penilaian->pluck('id'))->avg('nilai');
         $laporanHarian = $this->laporanHarianPeserta($user);
+        $absensi = $this->tabelAbsensi($user);
 
         return view('fitur_pembimbing.detailpeserta', [
             'mentor' => $this->mentor(),
@@ -263,7 +264,12 @@ class PembimbingPageController extends Controller
 
                 return $this->chartBar($mingguan['labels'], $mingguan['data']);
             })(),
-            'absensi' => $this->tabelAbsensi($user),
+            'absensi' => $absensi,
+            'opsiBulan' => collect($absensi)
+                ->map(fn (array $a) => ['value' => $a['bulan_key'], 'label' => $a['bulan_label']])
+                ->unique('value')
+                ->values()
+                ->all(),
             'riwayatPenilaian' => $this->riwayatPenilaianDetail($user),
             'laporanHarian' => $laporanHarian,
         ]);
@@ -348,11 +354,6 @@ class PembimbingPageController extends Controller
             'peserta' => $peserta,
             'rekap' => $rekap,
             'totalEntri' => array_sum($rekap),
-            'opsiPeriode' => collect($peserta)
-                ->map(fn (array $p) => ['value' => $p['periode_key'], 'label' => $p['periode']])
-                ->unique('value')
-                ->values()
-                ->all(),
         ]);
     }
 
@@ -1213,7 +1214,7 @@ class PembimbingPageController extends Controller
 
         return [
             'total' => $total,
-            'aktif' => count(array_filter($peserta, fn (array $p) => $p['status'] === 'aktif')),
+            'aktif' => count(array_filter($peserta, fn (array $p) => in_array($p['status'], ['aktif', 'perhatian'], true))),
             'perhatian' => count(array_filter($peserta, fn (array $p) => $p['status'] === 'perhatian')),
             'selesai' => count(array_filter($peserta, fn (array $p) => $p['status'] === 'selesai')),
             'rata_skor' => number_format($skorTerisi ? array_sum($skorTerisi) / count($skorTerisi) : 0, 1, ',', '.'),
@@ -1412,6 +1413,8 @@ class PembimbingPageController extends Controller
             ->get()
             ->map(fn (Absensi $a) => [
                 'tanggal' => $a->tanggal?->translatedFormat('D, j M Y') ?? '—',
+                'bulan_key' => $a->tanggal?->format('Y-m') ?? '',
+                'bulan_label' => $a->tanggal?->translatedFormat('F Y') ?? '—',
                 'masuk' => $a->jam_masuk ? $this->jamTitik($a->jam_masuk) : '—',
                 'pulang' => $a->jam_pulang ? $this->jamTitik($a->jam_pulang) : '—',
                 'durasi' => $a->durasi ?? '—',

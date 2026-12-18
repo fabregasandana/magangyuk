@@ -87,13 +87,12 @@ if (document.getElementById('current-time') || document.getElementById('current-
 initCharts();
 
 /* ==========================================================================
-   3. Halaman Daftar Peserta — pencarian, filter status/periode, sorting
+   3. Halaman Daftar Peserta — pencarian, filter status, sorting
    ========================================================================== */
 
 (function initFilterPeserta() {
     const inputCari = document.getElementById('searchInput');
     const selectStatus = document.getElementById('filterStatus');
-    const selectPeriode = document.getElementById('filterPeriode');
     const selectUrut = document.getElementById('filterSort');
     const tbody = document.getElementById('pesertaTable');
     const barisKosong = document.getElementById('pesertaEmpty');
@@ -105,7 +104,6 @@ initCharts();
     function terapkan() {
         const kata = (inputCari?.value || '').toLowerCase().trim();
         const status = selectStatus?.value || 'all';
-        const periode = selectPeriode?.value || 'all';
 
         const tampil = semuaBaris.filter((baris) => {
             const cocokKata =
@@ -113,9 +111,14 @@ initCharts();
                 baris.dataset.nama.toLowerCase().includes(kata) ||
                 (baris.dataset.institusi || '').toLowerCase().includes(kata) ||
                 (baris.dataset.id || '').toLowerCase().includes(kata);
-            const cocokStatus = status === 'all' || baris.dataset.status === status;
-            const cocokPeriode = periode === 'all' || baris.dataset.periode === periode;
-            return cocokKata && cocokStatus && cocokPeriode;
+            const statusBaris = baris.dataset.status;
+            // "Butuh perhatian" adalah sub-status peserta yang masih aktif:
+            // filter Aktif harus menampilkan keduanya.
+            const cocokStatus =
+                status === 'all' ||
+                statusBaris === status ||
+                (status === 'aktif' && statusBaris === 'perhatian');
+            return cocokKata && cocokStatus;
         });
 
         const urut = selectUrut?.value || 'skor-desc';
@@ -151,7 +154,6 @@ initCharts();
 
     inputCari?.addEventListener('input', terapkan);
     selectStatus?.addEventListener('change', terapkan);
-    selectPeriode?.addEventListener('change', terapkan);
     selectUrut?.addEventListener('change', terapkan);
     terapkan();
 })();
@@ -172,12 +174,11 @@ document.addEventListener('click', (event) => {
 });
 
 /* ==========================================================================
-   5. Rekap Absensi Peserta — filter tabel read-only (cari + periode)
+   5. Rekap Absensi Peserta — filter tabel read-only (cari nama/ID)
    ========================================================================== */
 
 (function initFilterAbsensi() {
     const inputCari = document.getElementById('searchAbsensi');
-    const selectPeriode = document.getElementById('filterAbsensiPeriode');
     const tbody = document.getElementById('absensiTable');
     const kosong = document.getElementById('absensiEmpty');
     if (!tbody) return;
@@ -187,15 +188,13 @@ document.addEventListener('click', (event) => {
 
     function terapkan() {
         const kata = (inputCari?.value || '').toLowerCase().trim();
-        const periode = selectPeriode?.value || 'all';
         let tampil = 0;
         baris.forEach((r) => {
             const cocok =
-                (!kata ||
-                    (r.dataset.nama || '').toLowerCase().includes(kata) ||
-                    (r.dataset.id || '').toLowerCase().includes(kata) ||
-                    (r.dataset.institusi || '').toLowerCase().includes(kata)) &&
-                (periode === 'all' || r.dataset.periode === periode);
+                !kata ||
+                (r.dataset.nama || '').toLowerCase().includes(kata) ||
+                (r.dataset.id || '').toLowerCase().includes(kata) ||
+                (r.dataset.institusi || '').toLowerCase().includes(kata);
             r.classList.toggle('hidden', !cocok);
             if (cocok) tampil += 1;
         });
@@ -203,7 +202,6 @@ document.addEventListener('click', (event) => {
     }
 
     inputCari?.addEventListener('input', terapkan);
-    selectPeriode?.addEventListener('change', terapkan);
 })();
 
 /* ==========================================================================
@@ -359,35 +357,6 @@ document.addEventListener('click', (event) => {
     status.textContent = `Mengunduh laporan bimbingan (${jenis})...`;
     status.classList.remove('hidden');
 });
-
-/* ==========================================================================
-   9. Laporan Bimbingan — filter rekap kinerja per status (client-side)
-   ========================================================================== */
-
-(function initFilterLaporan() {
-    const tbody = document.getElementById('rekapTable');
-    if (!tbody) return;
-
-    const selectStatus = document.getElementById('filterStatus');
-    const barisKosong = document.getElementById('rekapEmpty');
-    const baris = Array.from(tbody.querySelectorAll('tr[data-status]'));
-
-    function terapkan() {
-        const status = selectStatus?.value || 'all';
-        let tampil = 0;
-
-        baris.forEach((row) => {
-            const cocok = status === 'all' || row.dataset.status === status;
-            row.classList.toggle('hidden', !cocok);
-            if (cocok) tampil += 1;
-        });
-
-        if (barisKosong) barisKosong.classList.toggle('hidden', tampil > 0);
-    }
-
-    selectStatus?.addEventListener('change', terapkan);
-    terapkan();
-})();
 
 /* ==========================================================================
    10. Detail Peserta — filter riwayat absensi per bulan (client-side)

@@ -235,6 +235,10 @@
 .ui-dot-pulse { animation: ui-dot-pulse 2s ease-in-out infinite; }
 .ui-float { animation: ui-float 7s ease-in-out infinite; }
 .ui-enter { animation: ui-enter-up .5s cubic-bezier(.22, .68, .32, 1) both; }
+/* Tailwind v4 emits `.table-row`, `.inline-flex`, dll. setelah `.hidden`.
+   Tanpa !important, elemen yang dikombinasikan dengan utility display itu
+   (mis. <tr class="table-row hidden">) tetap tampil saat filter JS aktif. */
+.hidden { display: none !important; }
 .ui-hover-lift { transition: transform .25s ease, box-shadow .25s ease; }
 @media (hover: hover) {
     .ui-hover-lift:hover { transform: translateY(-3px); box-shadow: var(--ui-shadow); }

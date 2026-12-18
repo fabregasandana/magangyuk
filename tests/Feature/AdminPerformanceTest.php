@@ -280,7 +280,7 @@ class AdminPerformanceTest extends TestCase
                 $this->assertSame(2, $row['hadir_hari']);
                 $this->assertSame(1, $row['terlambat']);
                 $this->assertSame(1, $row['izin_hari']);
-                $this->assertSame(1, $row['alpha']);
+                $this->assertSame(0, $row['alpha']);
             }
         }
     }
@@ -307,6 +307,24 @@ class AdminPerformanceTest extends TestCase
         $this->assertArrayNotHasKey('lowPerformers', $data);
         $this->assertArrayNotHasKey('trendChart', $data);
         $this->assertArrayNotHasKey('institusiChart', $data);
+    }
+
+    public function test_attendance_recap_counts_only_recorded_alpha_status(): void
+    {
+        $period = $this->period('alpha');
+        $mentor = $this->user('Mentor Alpha', User::ROLE_PEMBIMBING);
+        $withAlpha = $this->participant('alpha', $mentor, null, $period);
+        $withoutRecords = $this->participant('tanpa-absen', $mentor, null, $period);
+        Absensi::create(['user_id' => $withAlpha->id, 'tanggal' => '2026-11-02', 'status' => 'hadir']);
+        Absensi::create(['user_id' => $withAlpha->id, 'tanggal' => '2026-11-03', 'status' => 'alpha']);
+
+        [$data] = $this->page('manajemenPeserta');
+        $rows = collect($data['peserta'])->keyBy('uid');
+
+        $this->assertSame(1, $rows[$withAlpha->id]['hadir_hari']);
+        $this->assertSame(1, $rows[$withAlpha->id]['alpha']);
+        $this->assertSame(0, $rows[$withoutRecords->id]['alpha']);
+        $this->assertSame(0, $rows[$withoutRecords->id]['hadir_hari']);
     }
 
     public function test_empty_admin_lists_and_unrated_participants_keep_their_defaults(): void

@@ -14,8 +14,6 @@
         $barColors = ['bg-komdigi-cerulean', 'bg-indigo-400', 'bg-emerald-400', 'bg-amber-400'];
         // Daftar penilai unik untuk filter (dari data controller).
         $penilaiUnik = array_values(array_unique(array_column($penilaian, 'penilai')));
-        // Daftar periode unik untuk filter (label periode dari data controller).
-        $periodeUnik = array_values(array_unique(array_column($penilaian, 'periode_label')));
         // Peta kode -> bobot kriteria aktif, untuk peringatan live di modal.
         $petaBobot = collect($kriteria)->where('aktif', true)->pluck('bobot', 'id');
     @endphp
@@ -104,7 +102,7 @@
     <!-- TAB: Semua Penilaian -->
     <div data-panel="penilaian" data-group="kp" class="hidden space-y-5">
         <div class="glass-card rounded-2xl p-4">
-            <div class="grid sm:grid-cols-3 gap-3">
+            <div class="grid sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-[11px] font-semibold text-muted mb-1.5" for="searchPenilaian">Cari Peserta</label>
                     <input type="text" id="searchPenilaian" placeholder="Nama peserta..." class="form-input"
@@ -117,16 +115,6 @@
                         <option value="">Semua</option>
                         @foreach ($penilaiUnik as $pl)
                             <option value="{{ $pl }}">{{ strstr($pl, ',') ? trim(substr($pl, 0, strpos($pl, ','))) : $pl }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-[11px] font-semibold text-muted mb-1.5" for="filterPeriodeNilai">Periode</label>
-                    <select id="filterPeriodeNilai" class="form-input" data-action="filter-table"
-                        data-table="penilaianTable" data-key="periode">
-                        <option value="">Semua Periode</option>
-                        @foreach ($periodeUnik as $per)
-                            <option value="{{ $per }}">{{ $per }}</option>
                         @endforeach
                     </select>
                 </div>

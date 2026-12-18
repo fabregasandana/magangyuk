@@ -163,6 +163,60 @@ class BackendPerformanceTest extends TestCase
         )));
     }
 
+    public function test_ringkasan_riwayat_mengikuti_bulan_aktif_dan_menggabungkan_sakit_cuti(): void
+    {
+        $peserta = User::factory()->create(['role' => User::ROLE_PESERTA, 'status' => 'aktif']);
+        foreach (['2026-10-01', '2026-10-02', '2026-10-05', '2026-10-06'] as $tanggal) {
+            Absensi::create(['user_id' => $peserta->id, 'tanggal' => $tanggal, 'status' => 'terlambat']);
+        }
+        foreach ([
+            '2026-11-02' => 'hadir',
+            '2026-11-03' => 'terlambat',
+            '2026-11-04' => 'terlambat',
+            '2026-11-05' => 'terlambat',
+            '2026-11-06' => 'sakit',
+            '2026-11-09' => 'cuti',
+            '2026-11-10' => 'izin',
+        ] as $tanggal => $status) {
+            Absensi::create(['user_id' => $peserta->id, 'tanggal' => $tanggal, 'status' => $status]);
+        }
+        $this->actingAs($peserta);
+
+        $this->get(route('peserta.riwayat'))
+            ->assertOk()
+            ->assertViewHas('bulanAktif', 'November 2026')
+            ->assertViewHas('ringkasan', [
+                'hadir' => 1,
+                'terlambat' => 3,
+                'izin' => 3,
+                'alpha' => 0,
+            ])
+            ->assertViewHas('totalTercatat', 7)
+            ->assertViewHas('items', function (array $items): bool {
+                $this->assertCount(7, $items);
+                $byTanggal = collect($items)->keyBy('tgl');
+                $this->assertSame('Sakit', $byTanggal['06']['label']);
+                $this->assertSame('izin', $byTanggal['06']['kelompok']);
+                $this->assertSame('Cuti', $byTanggal['09']['label']);
+                $this->assertSame('izin', $byTanggal['09']['kelompok']);
+                $this->assertSame('Izin', $byTanggal['10']['label']);
+                $this->assertSame('izin', $byTanggal['10']['kelompok']);
+
+                return true;
+            })
+            ->assertSee('data-kelompok="izin"', false);
+
+        $this->get(route('peserta.riwayat', ['bulan' => 'Oktober 2026']))
+            ->assertOk()
+            ->assertViewHas('ringkasan', [
+                'hadir' => 0,
+                'terlambat' => 4,
+                'izin' => 0,
+                'alpha' => 0,
+            ])
+            ->assertViewHas('totalTercatat', 4);
+    }
+
     /** @return array<int, array{query: string, bindings: array, time: float}> */
     private function queriesDuring(Closure $callback): array
     {
