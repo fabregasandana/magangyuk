@@ -347,17 +347,16 @@ hitungTotalPenilaian();
 })();
 
 /* ==========================================================================
-   8. Laporan Bimbingan — tombol export (tanpa alert)
+   8. Laporan Bimbingan — status unduhan tombol export
    ========================================================================== */
 
 document.addEventListener('click', (event) => {
     const tombol = event.target.closest('[data-action="export-pdf"], [data-action="export-excel"]');
     if (!tombol) return;
-    event.preventDefault();
     const status = document.getElementById('exportStatus');
     if (!status) return;
     const jenis = tombol.dataset.action === 'export-pdf' ? 'PDF' : 'Excel';
-    status.textContent = `Mempersiapkan export ${jenis} laporan bimbingan...`;
+    status.textContent = `Mengunduh laporan bimbingan (${jenis})...`;
     status.classList.remove('hidden');
 });
 

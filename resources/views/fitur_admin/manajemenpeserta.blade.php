@@ -52,12 +52,9 @@
     <!-- Stats -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <x-stat-card label="Total Peserta" :value="$pesertaStats['total']" icon="users" tone="ui-stat-tone-primary" />
-        <x-stat-card label="Aktif" :value="$pesertaStats['aktif']" icon="user-check"
-            :tone="$pesertaStats['aktif'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
-        <x-stat-card label="Nonaktif" :value="$pesertaStats['nonaktif']" icon="ban"
-            :tone="$pesertaStats['nonaktif'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'" />
-        <x-stat-card label="Selesai" :value="$pesertaStats['selesai']" icon="graduation-cap"
-            :tone="$pesertaStats['selesai'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral'" />
+        <x-stat-card label="Aktif" :value="$pesertaStats['aktif']" icon="user-check" tone="ui-stat-tone-success" />
+        <x-stat-card label="Nonaktif" :value="$pesertaStats['nonaktif']" icon="ban" tone="ui-stat-tone-danger" />
+        <x-stat-card label="Selesai" :value="$pesertaStats['selesai']" icon="graduation-cap" tone="ui-stat-tone-violet" />
     </div>
 
     <!-- Filters -->
@@ -400,16 +397,16 @@
                 <form method="POST" action="{{ route('admin.peserta.import') }}" enctype="multipart/form-data"
                     data-modal-form>
                     @csrf
-                    <p class="text-sm text-muted mb-4">Upload file Excel (.xlsx) berisi data peserta. Pastikan format
+                    <p class="text-sm text-muted mb-4">Upload file Excel (.xlsx) atau CSV (.csv) berisi data peserta. Pastikan format
                         kolom
                         sesuai template.</p>
                     <label
                         class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-subtle rounded-2xl cursor-pointer bg-surface hover:border-komdigi-cerulean/40 transition mb-4">
                         <i data-lucide="cloud-upload" class="w-8 h-8 text-muted mb-2" aria-hidden="true"></i>
                         <p class="text-sm text-muted"><span class="font-semibold text-komdigi-cerulean">Pilih file
-                                Excel</span></p>
-                        <p class="text-xs text-muted mt-0.5">.xlsx, max 5MB</p>
-                        <input type="file" name="file" class="hidden" accept=".xlsx,.xls" required>
+                                Excel/CSV</span></p>
+                        <p class="text-xs text-muted mt-0.5">.xlsx, .csv, max 5MB</p>
+                        <input type="file" name="file" class="hidden" accept=".xlsx,.csv" required>
                     </label>
                     <button type="submit"
                         class="ui-button w-full py-3 text-white text-sm">Import</button>

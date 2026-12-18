@@ -27,7 +27,10 @@ class AuditHalamanTest extends TestCase
     {
         $this->actingAs($this->user('Peserta Audit', User::ROLE_PESERTA));
 
-        $this->get(route('peserta.profil'))->assertOk();
+        $this->get(route('peserta.profil'))
+            ->assertOk()
+            ->assertSee('Perubahan data pribadi dikelola admin')
+            ->assertDontSee('>Edit</button>', false);
     }
 
     public function test_halaman_pembimbing_terbuka_dengan_peserta_ditugaskan(): void
@@ -43,6 +46,34 @@ class AuditHalamanTest extends TestCase
         $this->get(route('pembimbing.detailpeserta', $peserta))->assertOk();
         $this->get(route('pembimbing.laporanbimbingan'))->assertOk();
         $this->get(route('pembimbing.profile'))->assertOk();
+    }
+
+    public function test_export_laporan_bimbingan_mengunduh_csv_dan_pdf(): void
+    {
+        $pembimbing = $this->user('Pembimbing Audit', User::ROLE_PEMBIMBING);
+        $peserta = $this->user('Peserta Audit', User::ROLE_PESERTA);
+        $this->beriPenugasan($pembimbing, $peserta);
+
+        $this->actingAs($pembimbing);
+
+        $excel = $this->get(route('pembimbing.laporanbimbingan.export', ['format' => 'excel']));
+        $excel->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $excel->headers->get('Content-Type'));
+        $this->assertStringContainsString('.csv', (string) $excel->headers->get('Content-Disposition'));
+        $csv = $excel->streamedContent();
+        $this->assertStringContainsString('Peserta Audit', $csv);
+        $this->assertStringContainsString('Kampus Audit', $csv);
+
+        $pdf = $this->get(route('pembimbing.laporanbimbingan.export', ['format' => 'pdf']));
+        $pdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pdf->headers->get('Content-Type'));
+        $this->assertStringContainsString('.pdf', (string) $pdf->headers->get('Content-Disposition'));
+        $content = $pdf->streamedContent();
+        $this->assertStringStartsWith('%PDF-1.4', $content);
+        $this->assertStringContainsString('Peserta Audit', $content);
+        $this->assertStringContainsString('%%EOF', $content);
+
+        $this->get(route('pembimbing.laporanbimbingan.export', ['format' => 'word']))->assertNotFound();
     }
 
     public function test_detail_peserta_404_tanpa_peserta_ditugaskan(): void

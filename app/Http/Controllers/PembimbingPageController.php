@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Controller halaman role PEMBIMBING & PENGUJI (dashboard bersama).
@@ -370,6 +371,239 @@ class PembimbingPageController extends Controller
         ]);
     }
 
+    public function exportLaporanBimbingan(string $format): StreamedResponse
+    {
+        $peserta = $this->daftarPeserta();
+        $ringkasan = $this->ringkasan($peserta);
+        $mentor = $this->mentor();
+        $rekapAbsensi = $this->rekapAbsensiKumulatif(array_column($peserta, 'id'));
+        $kelengkapan = $this->kelengkapanLaporan($peserta);
+        $stamp = now()->timezone('Asia/Jakarta')->format('Ymd-His');
+        $baris = [];
+
+        foreach ($peserta as $p) {
+            $baris[] = [
+                $p['nama'],
+                $p['id_peserta'],
+                $p['institusi'],
+                $p['periode'],
+                (string) round((float) $p['skor']),
+                $p['kehadiran'].'%',
+                $p['laporan_harian'].' entri',
+                (string) $p['jumlah_penilaian'],
+                $p['gaya']['label'],
+            ];
+        }
+
+        if ($format === 'excel') {
+            $csv = [
+                ['Laporan Bimbingan - '.$mentor['role'].' '.$mentor['nama']],
+                ['Diekspor', now()->timezone('Asia/Jakarta')->translatedFormat('d F Y H.i').' WIB'],
+                ['Total peserta', $ringkasan['total']],
+                ['Rata-rata skor kinerja', $ringkasan['rata_skor']],
+                ['Rata-rata kehadiran', $ringkasan['rata_kehadiran'].'%'],
+                ['Rekap absensi', 'Hadir '.$rekapAbsensi['hadir'].' | Terlambat '.$rekapAbsensi['terlambat']
+                    .' | Izin/Sakit/Cuti '.$rekapAbsensi['izin'].' | Alpha '.$rekapAbsensi['alpha']],
+                ['Kelengkapan laporan harian', $kelengkapan['lengkap'].' dari '.$kelengkapan['total']
+                    .' peserta ('.$kelengkapan['persen'].'%)'],
+                [],
+                ['No', 'Peserta', 'ID Peserta', 'Institusi', 'Periode', 'Skor', 'Kehadiran',
+                    'Laporan Harian', 'Penilaian', 'Status'],
+            ];
+
+            foreach ($baris as $index => $row) {
+                array_unshift($row, (string) ($index + 1));
+                $csv[] = $row;
+            }
+
+            return $this->unduhCsv('laporan-bimbingan-'.$stamp.'.csv', $csv);
+        }
+
+        return $this->unduhPdfLaporanBimbingan(
+            'laporan-bimbingan-'.$stamp.'.pdf',
+            $mentor,
+            $ringkasan,
+            $rekapAbsensi,
+            $kelengkapan,
+            $baris,
+        );
+    }
+
+    private function unduhCsv(string $namaFile, array $baris): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($baris) {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            foreach ($baris as $b) {
+                fputcsv($handle, array_map(
+                    fn ($v) => is_scalar($v) || $v === null ? $v : json_encode($v, JSON_UNESCAPED_UNICODE),
+                    $b,
+                ));
+            }
+
+            fclose($handle);
+        }, $namaFile, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function unduhPdfLaporanBimbingan(
+        string $namaFile,
+        array $mentor,
+        array $ringkasan,
+        array $rekapAbsensi,
+        array $kelengkapan,
+        array $baris,
+    ): StreamedResponse {
+        $width = 842;
+        $height = 595;
+        $margin = 36;
+        $columns = [
+            ['label' => 'No', 'x' => 36, 'width' => 24],
+            ['label' => 'Peserta', 'x' => 62, 'width' => 135],
+            ['label' => 'ID Peserta', 'x' => 200, 'width' => 72],
+            ['label' => 'Institusi', 'x' => 275, 'width' => 132],
+            ['label' => 'Periode', 'x' => 410, 'width' => 104],
+            ['label' => 'Skor', 'x' => 517, 'width' => 39],
+            ['label' => 'Hadir', 'x' => 559, 'width' => 43],
+            ['label' => 'Laporan', 'x' => 605, 'width' => 48],
+            ['label' => 'Nilai', 'x' => 656, 'width' => 40],
+            ['label' => 'Status', 'x' => 699, 'width' => 106],
+        ];
+        $pages = [];
+        $ops = '';
+        $y = (float) ($height - $margin);
+
+        $newPage = function () use (&$pages, &$ops, &$y, $height, $margin): void {
+            if ($ops !== '') {
+                $pages[] = $ops;
+            }
+            $ops = '';
+            $y = (float) ($height - $margin);
+        };
+
+        $tableHeader = function () use (&$ops, &$y, $columns, $margin, $width): void {
+            $y -= 14;
+            foreach ($columns as $col) {
+                $ops .= $this->pdfTextAt($col['x'], $y, $col['label'], 8);
+            }
+            $y -= 5;
+            $ops .= sprintf("0.7 w %.2F %.2F m %.2F %.2F l S\n", $margin, $y, $width - $margin, $y);
+            $y -= 5;
+        };
+
+        $newPage();
+        $ops .= $this->pdfTextAt($margin, $y, 'LAPORAN BIMBINGAN', 16);
+        $y -= 20;
+        $ops .= $this->pdfTextAt($margin, $y, $mentor['role'].' - '.$mentor['nama'], 10);
+        $y -= 14;
+        $ops .= $this->pdfTextAt($margin, $y, $mentor['instansi'], 8);
+        $y -= 13;
+        $ops .= $this->pdfTextAt(
+            $margin,
+            $y,
+            'Diekspor '.now()->timezone('Asia/Jakarta')->translatedFormat('d F Y H.i').' WIB',
+            8,
+        );
+        $y -= 17;
+        $ops .= $this->pdfTextAt(
+            $margin,
+            $y,
+            'Total peserta: '.$ringkasan['total'].' | Rata-rata skor kinerja: '.$ringkasan['rata_skor']
+                .' | Rata-rata kehadiran: '.$ringkasan['rata_kehadiran'].'%',
+            8,
+        );
+        $y -= 13;
+        $ops .= $this->pdfTextAt(
+            $margin,
+            $y,
+            'Rekap absensi: Hadir '.$rekapAbsensi['hadir'].' | Terlambat '.$rekapAbsensi['terlambat']
+                .' | Izin/Sakit/Cuti '.$rekapAbsensi['izin'].' | Alpha '.$rekapAbsensi['alpha'],
+            8,
+        );
+        $y -= 13;
+        $ops .= $this->pdfTextAt(
+            $margin,
+            $y,
+            'Kelengkapan laporan harian: '.$kelengkapan['lengkap'].' dari '.$kelengkapan['total']
+                .' peserta ('.$kelengkapan['persen'].'%)',
+            8,
+        );
+        $tableHeader();
+
+        foreach ($baris as $index => $row) {
+            if ($y < $margin + 18) {
+                $newPage();
+                $ops .= $this->pdfTextAt($margin, $y, 'LAPORAN BIMBINGAN (lanjutan)', 12);
+                $y -= 12;
+                $tableHeader();
+            }
+
+            $y -= 14;
+            $cells = array_merge([(string) ($index + 1)], $row);
+            foreach ($columns as $i => $col) {
+                $maxChars = max(4, (int) floor($col['width'] / 4.4));
+                $value = Str::limit((string) ($cells[$i] ?? ''), $maxChars, '..');
+                $ops .= $this->pdfTextAt($col['x'], $y, $value, 8);
+            }
+        }
+
+        $pages[] = $ops;
+
+        $objects = [];
+        $kids = [];
+        $pageCount = count($pages);
+        for ($i = 0; $i < $pageCount; $i++) {
+            $kids[] = (4 + $i * 2).' 0 R';
+        }
+
+        $objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        $objects[2] = '<< /Type /Pages /Kids ['.implode(' ', $kids).'] /Count '.$pageCount.' >>';
+        $objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+
+        foreach ($pages as $i => $content) {
+            $pageObj = 4 + $i * 2;
+            $contentObj = $pageObj + 1;
+            $objects[$pageObj] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '.$width.' '.$height
+                .'] /Resources << /Font << /F1 3 0 R >> >> /Contents '.$contentObj.' 0 R >>';
+            $objects[$contentObj] = '<< /Length '.strlen($content)." >>\nstream\n".$content.'endstream';
+        }
+
+        ksort($objects);
+        $pdf = "%PDF-1.4\n";
+        $offsets = [];
+        foreach ($objects as $num => $body) {
+            $offsets[$num] = strlen($pdf);
+            $pdf .= $num." 0 obj\n".$body."\nendobj\n";
+        }
+
+        $xrefPos = strlen($pdf);
+        $maxNum = max(array_keys($objects));
+        $pdf .= "xref\n0 ".($maxNum + 1)."\n0000000000 65535 f \n";
+        for ($i = 1; $i <= $maxNum; $i++) {
+            $pdf .= sprintf("%010d 00000 n \n", $offsets[$i] ?? 0);
+        }
+        $pdf .= "trailer\n<< /Size ".($maxNum + 1)." /Root 1 0 R >>\nstartxref\n".$xrefPos."\n%%EOF";
+
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf;
+        }, $namaFile, ['Content-Type' => 'application/pdf']);
+    }
+
+    private function pdfTextAt(float $x, float $y, string $text, float $size = 9.0): string
+    {
+        $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $text);
+        if ($ascii === false) {
+            $ascii = preg_replace('/[^\x20-\x7E]/', '?', $text) ?? '';
+        }
+        $escaped = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $ascii);
+
+        return sprintf("BT /F1 %.2F Tf %.2F %.2F Td (%s) Tj ET\n", $size, $x, $y, $escaped);
+    }
+
     /**
      * Total akumulasi absensi seluruh peserta bimbingan — angka rekapitulasi
      * untuk laporan ke atas, bukan data per individu.
@@ -481,36 +715,8 @@ class PembimbingPageController extends Controller
 
     public function profile()
     {
-        $peserta = $this->daftarPeserta();
-        $ringkasan = $this->ringkasan($peserta);
-
         return view('fitur_pembimbing.profile', [
             'mentor' => $this->mentor(),
-            'jumlahPeserta' => count($peserta),
-            'statistik' => [
-                [
-                    'nilai' => (string) $ringkasan['total'],
-                    'warna' => 'text-white',
-                    'label' => 'Peserta Bimbingan',
-                    'tone' => $ringkasan['total'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral',
-                ],
-                [
-                    'nilai' => $ringkasan['rata_skor'],
-                    'warna' => 'text-emerald-400',
-                    'label' => 'Rata-rata Skor',
-                    'tone' => $ringkasan['rata_skor'] >= 75
-                        ? 'ui-stat-tone-success'
-                        : ($ringkasan['rata_skor'] >= 60
-                            ? 'ui-stat-tone-warning'
-                            : ($ringkasan['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral')),
-                ],
-                [
-                    'nilai' => (string) $ringkasan['penilaian_diberikan'],
-                    'warna' => 'text-komdigi-cerulean',
-                    'label' => 'Penilaian Diberikan',
-                    'tone' => $ringkasan['penilaian_diberikan'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral',
-                ],
-            ],
             'aktivitas' => ActivityLog::where('user_id', $this->user()->id)
                 ->terbaru()
                 ->take(6)
@@ -661,17 +867,32 @@ class PembimbingPageController extends Controller
     public function simpanProfil(Request $request)
     {
         $user = $this->user();
+        $diri = DataDiri::firstOrNew(['user_id' => $user->id]);
+
+        // Normalisasi nomor HP sebelum validasi unik agar format berpemisah
+        // tidak lolos pengecekan lalu bentrok di database.
+        $request->merge([
+            'telepon' => preg_replace('/\D+/', '', (string) $request->input('telepon')) ?? '',
+        ]);
 
         $validated = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
             'nip' => ['required', 'string', 'max:50'],
-            'email' => ['required', 'email', 'max:100', Rule::unique('users', 'email')->ignore($user->id)],
-            'telepon' => ['required', 'string', 'max:30'],
+            'email' => [
+                'required', 'email', 'max:100',
+                Rule::unique('users', 'email')->ignore($user->id),
+                Rule::unique('data_diri', 'email')->ignore($diri->id),
+            ],
+            'telepon' => [
+                'required', 'string', 'max:30',
+                Rule::unique('data_diri', 'no_hp')->ignore($diri->id),
+            ],
             'jabatan' => ['required', 'string', 'max:100'],
             'unit_kerja' => ['required', 'string', Rule::in(DataMagang::daftarUnitKerja())],
             'instansi' => ['required', 'string', 'max:150'],
         ], [
             'email.unique' => 'Email tersebut sudah dipakai akun lain.',
+            'telepon.unique' => 'Nomor HP tersebut sudah dipakai akun lain.',
         ], [
             'unit_kerja' => 'unit kerja',
         ]);
@@ -681,9 +902,12 @@ class PembimbingPageController extends Controller
             'email' => $validated['email'],
         ]);
 
-        $diri = DataDiri::firstOrNew(['user_id' => $user->id]);
         if (! $diri->exists) {
             $diri->nik = '1272'.str_pad((string) $user->id, 12, '0', STR_PAD_LEFT);
+            $diri->tempat_lahir = '-';
+            $diri->tanggal_lahir = '1990-01-01';
+            $diri->alamat = '-';
+            $diri->jenis_kelamin = 'L';
         }
         $diri->fill([
             'nama_lengkap' => $validated['nama'],

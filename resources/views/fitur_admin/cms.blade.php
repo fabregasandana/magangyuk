@@ -41,12 +41,9 @@
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <x-stat-card label="Total" :value="$kegiatanStats['total']" icon="file-text" tone="ui-stat-tone-primary" />
-            <x-stat-card label="Published" :value="$kegiatanStats['published']" icon="circle-check"
-                :tone="$kegiatanStats['published'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
-            <x-stat-card label="Draft" :value="$kegiatanStats['draft']" icon="square-pen"
-                :tone="$kegiatanStats['draft'] > 0 ? 'ui-stat-tone-warning' : 'ui-stat-tone-neutral'" />
-            <x-stat-card label="Pinned" :value="$kegiatanStats['pinned']" icon="pin"
-                :tone="$kegiatanStats['pinned'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Published" :value="$kegiatanStats['published']" icon="circle-check" tone="ui-stat-tone-success" />
+            <x-stat-card label="Draft" :value="$kegiatanStats['draft']" icon="square-pen" tone="ui-stat-tone-warning" />
+            <x-stat-card label="Pinned" :value="$kegiatanStats['pinned']" icon="pin" tone="ui-stat-tone-violet" />
         </div>
         <div class="glass-card rounded-2xl p-4">
             <input type="text" placeholder="Cari kegiatan..." class="form-input" data-action="filter-table"
@@ -146,12 +143,9 @@
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <x-stat-card label="Total Foto" :value="$dokumentasiStats['total']" icon="activity" tone="ui-stat-tone-primary" />
-            <x-stat-card label="Published" :value="$dokumentasiStats['published']" icon="circle-check"
-                :tone="$dokumentasiStats['published'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
-            <x-stat-card label="Unpublished" :value="$dokumentasiStats['unpublished']" icon="activity"
-                :tone="$dokumentasiStats['unpublished'] > 0 ? 'ui-stat-tone-warning' : 'ui-stat-tone-neutral'" />
-            <x-stat-card label="Kategori" :value="$dokumentasiStats['kategori']" icon="activity"
-                :tone="$dokumentasiStats['kategori'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral'" />
+            <x-stat-card label="Published" :value="$dokumentasiStats['published']" icon="circle-check" tone="ui-stat-tone-success" />
+            <x-stat-card label="Unpublished" :value="$dokumentasiStats['unpublished']" icon="activity" tone="ui-stat-tone-warning" />
+            <x-stat-card label="Kategori" :value="$dokumentasiStats['kategori']" icon="activity" tone="ui-stat-tone-violet" />
         </div>
         @if (count($dokumentasi) === 0)
             <div class="glass-card rounded-2xl p-8 text-center text-sm text-muted">

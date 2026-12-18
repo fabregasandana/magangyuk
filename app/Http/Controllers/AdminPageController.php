@@ -30,7 +30,6 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use SimpleXMLElement;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use ZipArchive;
 
 /**
  * AdminPageController
@@ -632,8 +631,13 @@ class AdminPageController extends Controller
 
     public function featurePendukung()
     {
+        $perHalaman = 25;
         $totalLog = ActivityLog::count();
-        $logs = $this->barisLog(ActivityLog::with('user')->terbaru()->limit(25)->get());
+        $jumlahHalamanLog = max(1, (int) ceil($totalLog / $perHalaman));
+        $halamanLog = min($jumlahHalamanLog, max(1, (int) request()->query('page', 1)));
+        $logs = $this->barisLog(
+            ActivityLog::with('user')->terbaru()->forPage($halamanLog, $perHalaman)->get(),
+        );
 
         return view('fitur_admin/featurependukung', [
             'sectionTitles' => [
@@ -643,6 +647,12 @@ class AdminPageController extends Controller
             ],
             'logs' => $logs,
             'logMeta' => ['ditampilkan' => count($logs), 'total' => $totalLog],
+            'logPagination' => [
+                'halaman_aktif' => $halamanLog,
+                'jumlah_halaman' => $jumlahHalamanLog,
+                'dari' => $totalLog === 0 ? 0 : (($halamanLog - 1) * $perHalaman) + 1,
+                'sampai' => $totalLog === 0 ? 0 : (($halamanLog - 1) * $perHalaman) + count($logs),
+            ],
             'roles' => $this->daftarRole(),
             'permissionMatrix' => $this->matriksPermission(),
             'pengaturan' => $this->dataPengaturan(),
@@ -706,6 +716,13 @@ class AdminPageController extends Controller
         $kode = trim((string) $request->input('id', ''));
         $magang = $kode !== '' ? DataMagang::where('id_kode', $kode)->first() : null;
         $user = $magang?->user;
+
+        // Normalisasi nomor HP sebelum cek unik agar "0812-345" dan "0812345"
+        // tidak lolos validasi lalu bentrok di database.
+        $hpInput = $request->input('hp');
+        if (is_scalar($hpInput)) {
+            $request->merge(['hp' => $this->normalisasiHp($hpInput)]);
+        }
 
         $data = $request->validate([
             'id' => ['nullable', 'string', 'max:30'],
@@ -908,12 +925,13 @@ class AdminPageController extends Controller
      */
     public function importPeserta(Request $request)
     {
-        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt,xlsx,xls', 'max:10240']]);
+        $request->validate(['file' => ['required', 'file', 'extensions:csv,txt,xlsx', 'max:5120']]);
 
         $file = $request->file('file');
-        $baris = str_ends_with(strtolower($file->getClientOriginalExtension()), 'csv') || $file->getMimeType() === 'text/plain'
-            ? $this->bacaCsv($file->getRealPath())
-            : $this->bacaXlsx($file->getRealPath());
+        $ekstensi = Str::lower((string) $file->getClientOriginalExtension());
+        $baris = $ekstensi === 'xlsx'
+            ? $this->bacaXlsx($file->getRealPath())
+            : $this->bacaCsv($file->getRealPath());
 
         if ($baris === []) {
             return back()->with('error', 'Berkas kosong atau format tidak dikenali.');
@@ -929,7 +947,7 @@ class AdminPageController extends Controller
 
         foreach ($baris as $i => $barisData) {
             $nomor = $i + 2;
-            $ambil = fn (string $kunci, $default = '') => trim((string) ($barisData[$kepala[$kunci]] ?? $default));
+            $ambil = fn (string $kunci, $default = '') => trim((string) ($barisData[$kepala[$kunci] ?? -1] ?? $default));
 
             $nama = $ambil('nama');
             $email = strtolower($ambil('email'));
@@ -982,6 +1000,11 @@ class AdminPageController extends Controller
         $kode = trim((string) $request->input('id', ''));
         $user = $kode !== '' ? $this->cariPenilai($kode) : null;
         $roleLama = $user?->role ?? $request->input('role', User::ROLE_PEMBIMBING);
+
+        $hpInput = $request->input('hp');
+        if (is_scalar($hpInput)) {
+            $request->merge(['hp' => $this->normalisasiHp($hpInput)]);
+        }
 
         $data = $request->validate([
             'id' => ['nullable', 'string', 'max:30'],
@@ -2835,6 +2858,12 @@ class AdminPageController extends Controller
                 ->all();
         }
 
+        if ($jenis === 'cta') {
+            foreach (['tombol1', 'link1', 'tombol2', 'link2'] as $kolom) {
+                $payload[$kolom] = (string) $request->input($kolom, '');
+            }
+        }
+
         if ($jenis === 'footer') {
             foreach (['alamat', 'copyright'] as $kolom) {
                 $payload[$kolom] = (string) $request->input($kolom, '');
@@ -3007,67 +3036,191 @@ class AdminPageController extends Controller
     }
 
     /**
-     * Pembaca XLSX minimal (ZipArchive + SimpleXML) — cukup untuk berkas
-     * ekspor Excel biasa tanpa perlu library eksternal.
+     * Pembaca XLSX minimal (pembaca ZIP pure-PHP + SimpleXML) — cukup untuk
+     * berkas ekspor Excel biasa tanpa perlu library eksternal, termasuk saat
+     * ekstensi zip/ZipArchive tidak tersedia di server.
      */
     private function bacaXlsx(string $path): array
     {
-        $zip = new ZipArchive;
-        if ($zip->open($path) !== true) {
+        try {
+            $entri = $this->bacaEntriZip($path);
+            if ($entri === []) {
+                return [];
+            }
+
+            $shared = [];
+            if (isset($entri['xl/sharedStrings.xml'])) {
+                $xml = @simplexml_load_string($entri['xl/sharedStrings.xml'], SimpleXMLElement::class, LIBXML_NOCDATA | LIBXML_NONET);
+                if ($xml !== false) {
+                    foreach ($xml->si as $si) {
+                        $shared[] = trim(strip_tags((string) $si->asXML()));
+                    }
+                }
+            }
+
+            $namaSheet = isset($entri['xl/worksheets/sheet1.xml'])
+                ? 'xl/worksheets/sheet1.xml'
+                : null;
+            if ($namaSheet === null) {
+                foreach (array_keys($entri) as $nama) {
+                    if (preg_match('#^xl/worksheets/sheet[^/]+\.xml$#i', (string) $nama)) {
+                        $namaSheet = (string) $nama;
+                        break;
+                    }
+                }
+            }
+
+            if ($namaSheet === null) {
+                return [];
+            }
+
+            $xml = @simplexml_load_string($entri[$namaSheet], SimpleXMLElement::class, LIBXML_NOCDATA | LIBXML_NONET);
+            if ($xml === false || ! isset($xml->sheetData)) {
+                return [];
+            }
+
+            $baris = [];
+            foreach ($xml->sheetData->row as $row) {
+                $sel = [];
+                $kolomTerakhir = -1;
+
+                foreach ($row->c as $c) {
+                    $indeks = $this->indeksKolom((string) ($c['r'] ?? ''));
+                    for ($k = $kolomTerakhir + 1; $k < $indeks; $k++) {
+                        $sel[$k] = '';
+                    }
+                    $kolomTerakhir = $indeks;
+
+                    $tipe = (string) ($c['t'] ?? '');
+                    $nilai = (string) ($c->v ?? '');
+
+                    if ($tipe === 's') {
+                        $nilai = $shared[(int) $nilai] ?? '';
+                    } elseif ($tipe === 'inlineStr' && isset($c->is)) {
+                        $nilai = trim(strip_tags((string) $c->is->asXML()));
+                    }
+
+                    $sel[$indeks] = trim($nilai);
+                }
+
+                $baris[] = $sel;
+            }
+
+            return $baris;
+        } catch (\Throwable) {
+            // Berkas rusak/terpotong tidak boleh menjatuhkan request.
+            return [];
+        }
+    }
+
+    /**
+     * Baca seluruh entri ZIP sebagai [nama => isi] tanpa ekstensi zip PHP.
+     * Mendukung metode stored (0) dan deflate (8), termasuk data descriptor.
+     *
+     * @return array<string, string>
+     */
+    private function bacaEntriZip(string $path): array
+    {
+        $isi = @file_get_contents($path);
+        if (! is_string($isi) || strlen($isi) < 22) {
             return [];
         }
 
-        $shared = [];
-        $stringXml = $zip->getFromName('xl/sharedStrings.xml');
-        if ($stringXml !== false) {
-            $xml = @simplexml_load_string($stringXml, SimpleXMLElement::class, LIBXML_NOCDATA | LIBXML_NONET);
-            if ($xml !== false) {
-                foreach ($xml->si as $si) {
-                    $shared[] = trim(strip_tags((string) $si->asXML()));
-                }
+        $panjang = strlen($isi);
+        $batas = max(0, $panjang - 65557);
+        $eocd = null;
+        for ($pos = $panjang - 22; $pos >= $batas; $pos--) {
+            if (substr($isi, $pos, 4) !== "PK\x05\x06") {
+                continue;
+            }
+
+            $meta = @unpack('vdisk/vcdDisk/ventriDisk/ventriTotal/VcdSize/VcdOffset/vkomentar', substr($isi, $pos + 4, 18));
+            if ($meta !== false && $pos + 22 + (int) $meta['komentar'] === $panjang) {
+                $eocd = $meta;
+                break;
             }
         }
 
-        $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
-        $zip->close();
-
-        if ($sheetXml === false) {
+        if ($eocd === null) {
             return [];
         }
 
-        $xml = @simplexml_load_string($sheetXml, SimpleXMLElement::class, LIBXML_NOCDATA | LIBXML_NONET);
-        if ($xml === false || ! isset($xml->sheetData)) {
-            return [];
-        }
+        $offset = (int) $eocd['cdOffset'];
+        $total = (int) $eocd['entriTotal'];
+        $entri = [];
 
-        $baris = [];
-        foreach ($xml->sheetData->row as $row) {
-            $sel = [];
-            $kolomTerakhir = -1;
-
-            foreach ($row->c as $c) {
-                $indeks = $this->indeksKolom((string) ($c['r'] ?? ''));
-                for ($k = $kolomTerakhir + 1; $k < $indeks; $k++) {
-                    $sel[$k] = '';
-                }
-                $kolomTerakhir = $indeks;
-
-                $tipe = (string) ($c['t'] ?? '');
-                $nilai = (string) ($c->v ?? '');
-
-                if ($tipe === 's') {
-                    $nilai = $shared[(int) $nilai] ?? '';
-                } elseif ($tipe === 'inlineStr' && isset($c->is)) {
-                    $nilai = trim(strip_tags((string) $c->is->asXML()));
-                }
-
-                $sel[$indeks] = trim($nilai);
+        for ($i = 0; $i < $total; $i++) {
+            if ($offset + 46 > $panjang || substr($isi, $offset, 4) !== "PK\x01\x02") {
+                break;
             }
 
-            $baris[] = $sel;
+            $h = @unpack(
+                'vmadeBy/vverNeed/vflags/vmethod/vtime/vdate/Vcrc/Vcsize/Vusize/vnameLen/vextraLen/vcommentLen/vdiskStart/vintAttr/VextAttr/VlocalOffset',
+                substr($isi, $offset + 4, 42),
+            );
+            if ($h === false) {
+                break;
+            }
+
+            $nama = substr($isi, $offset + 46, (int) $h['nameLen']);
+            $extra = substr($isi, $offset + 46 + (int) $h['nameLen'], (int) $h['extraLen']);
+            $offset += 46 + (int) $h['nameLen'] + (int) $h['extraLen'] + (int) $h['commentLen'];
+
+            $csize = (int) $h['csize'];
+            $localOffset = (int) $h['localOffset'];
+
+            // ZIP64: nilai ukuran/offset nyata ada di extra field 0x0001.
+            if ($csize === 0xFFFFFFFF || $localOffset === 0xFFFFFFFF) {
+                $p = 0;
+                while ($p + 4 <= strlen($extra)) {
+                    $field = @unpack('vid/vsize', substr($extra, $p, 4));
+                    if ($field === false) {
+                        break;
+                    }
+                    $data = substr($extra, $p + 4, (int) $field['size']);
+                    if ((int) $field['id'] === 0x0001 && strlen($data) >= 16) {
+                        $zip64 = @unpack('Pusize/Pcsize/PlocalOffset', substr($data, 0, 24));
+                        if ($zip64 !== false) {
+                            $csize = (int) $zip64['csize'];
+                            $localOffset = (int) $zip64['localOffset'];
+                        }
+                        break;
+                    }
+                    $p += 4 + (int) $field['size'];
+                }
+            }
+
+            if (((int) $h['flags'] & 1) !== 0) {
+                continue;
+            }
+
+            if ($localOffset + 30 > $panjang || substr($isi, $localOffset, 4) !== "PK\x03\x04") {
+                continue;
+            }
+
+            $local = @unpack('vver/vflags/vmethod/vtime/vdate/Vcrc/Vcsize/Vusize/vnameLen/vextraLen', substr($isi, $localOffset + 4, 26));
+            if ($local === false) {
+                continue;
+            }
+
+            $mulai = $localOffset + 30 + (int) $local['nameLen'] + (int) $local['extraLen'];
+            if ($mulai + $csize > $panjang) {
+                continue;
+            }
+
+            $terkompresi = substr($isi, $mulai, $csize);
+            $data = match ((int) $h['method']) {
+                0 => $terkompresi,
+                8 => @gzinflate($terkompresi),
+                default => false,
+            };
+
+            if (is_string($data)) {
+                $entri[$nama] = $data;
+            }
         }
 
-        return $baris;
+        return $entri;
     }
 
     /** "C3" -> 2 (indeks kolom basis 0). */

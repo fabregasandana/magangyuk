@@ -34,17 +34,16 @@
                     <form action="{{ route('login') }}" method="POST" id="login-form" class="login-form" data-anime-stagger>
                         @csrf
                         <div class="login-field">
-                            <label for="email">Alamat email</label>
+                            <label for="email">Email / NIK</label>
                             <div class="login-input-wrap">
-                                <span class="login-input-icon"><i data-lucide="mail" class="w-5 h-5" aria-hidden="true"></i></span>
+                                <span class="login-input-icon"><i data-lucide="id-card" class="w-5 h-5" aria-hidden="true"></i></span>
                                 <input
-                                    type="email"
+                                    type="text"
                                     id="email"
                                     name="email"
                                     value="{{ old('email') }}"
-                                    placeholder="nama@email.com"
+                                    placeholder="Email atau 16 digit NIK"
                                     autocomplete="username"
-                                    inputmode="email"
                                     autocapitalize="none"
                                     spellcheck="false"
                                     class="form-input login-input"
@@ -106,7 +105,7 @@
                         </button>
                     </form>
 
-                    <div class="login-account-note"><i data-lucide="shield-check" class="w-5 h-5" aria-hidden="true"></i><p><strong>Akses khusus peserta magang</strong>Gunakan akun yang diberikan admin.</p></div>
+                    <div class="login-account-note"><i data-lucide="shield-check" class="w-5 h-5" aria-hidden="true"></i><p><strong>Masuk sesuai peran</strong>Peserta menggunakan NIK, sedangkan pembimbing, penguji, dan admin menggunakan email.</p></div>
                 </div>
             </div>
 

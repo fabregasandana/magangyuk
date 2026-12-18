@@ -25,6 +25,10 @@
     --dash-hero-b: #0b5ed7;
     --dash-hero-c: #78acfa;
     --dash-chip: #eaf2ff;
+    --ui-tone-primary: #0b5ed7;
+    --ui-tone-violet: #6d28d9;
+    --ui-tone-cyan: #0e7490;
+    --ui-tone-neutral: #647185;
     --dash-gutter: clamp(1.5rem, 2.5vw, 3rem);
     --text-xs: 0.8125rem;
     --text-xs--line-height: 1.55;
@@ -59,6 +63,10 @@
     --ui-shadow: 0 18px 50px -26px rgb(0 0 0 / 65%);
     --dash-sidebar: #080b10;
     --dash-chip: #182b46;
+    --ui-tone-primary: #81b4ff;
+    --ui-tone-violet: #b39dff;
+    --ui-tone-cyan: #67e8f9;
+    --ui-tone-neutral: #a5b2c5;
 }
 
 /* Workspace bergeser mengikuti lebar rail, bukan tertimpa. */
@@ -760,13 +768,21 @@
     z-index: 1;
 }
 
-/* Tone kartu statistik: warna card mengikuti status datanya (aktif = biru,
-   baik = hijau, butuh perhatian = amber, kritis = merah, netral = abu). */
+/* Tone kartu statistik: warna card mengikuti jenis/status datanya (biru = utama,
+   ungu = laporan, cyan = data pendukung, hijau = baik, amber = perhatian,
+   merah = kritis, abu = belum ada data). Dalam satu grid tiap kartu memakai
+   tone berbeda agar tidak ada warna yang kembar. */
 .ui-stat-tone-primary {
-    --ui-tone: var(--ui-primary);
+    --ui-tone: var(--ui-tone-primary);
 }
 .ui-stat-tone-success {
     --ui-tone: var(--ui-success);
+}
+.ui-stat-tone-violet {
+    --ui-tone: var(--ui-tone-violet);
+}
+.ui-stat-tone-cyan {
+    --ui-tone: var(--ui-tone-cyan);
 }
 .ui-stat-tone-warning {
     --ui-tone: var(--ui-warning);
@@ -775,19 +791,48 @@
     --ui-tone: var(--ui-danger);
 }
 .ui-stat-tone-neutral {
-    --ui-tone: var(--ui-muted);
+    --ui-tone: var(--ui-tone-neutral);
 }
 .ui-stat[class*="ui-stat-tone-"]:not(.ui-stat-featured) {
-    background-color: color-mix(in srgb, var(--ui-tone) 14%, var(--ui-surface));
-    background-image: linear-gradient(
-        135deg,
-        color-mix(in srgb, var(--ui-tone) 26%, transparent),
-        color-mix(in srgb, var(--ui-tone) 7%, transparent)
-    );
-    border-color: color-mix(in srgb, var(--ui-tone) 38%, transparent);
+    --ui-text: #ffffff;
+    --ui-muted: rgb(255 255 255 / 82%);
+    --ui-border: rgb(255 255 255 / 24%);
+    --ui-elevated: rgb(255 255 255 / 16%);
+    --ui-primary: #ffffff;
+    --ui-primary-strong: #ffffff;
+    --ui-accent: rgb(255 255 255 / 78%);
+    --ui-stat-solid: var(--ui-tone);
+    background: var(--ui-stat-solid);
+    border-color: rgb(255 255 255 / 18%);
+    color: #ffffff;
+    isolation: isolate;
+}
+[data-theme="dark"] .dashboard-body .ui-stat[class*="ui-stat-tone-"]:not(.ui-stat-featured) {
+    --ui-stat-solid: color-mix(in srgb, var(--ui-tone) 48%, #0f172a);
+}
+.ui-stat[class*="ui-stat-tone-"]:not(.ui-stat-featured)::after {
+    content: "";
+    position: absolute;
+    width: 180px;
+    height: 180px;
+    right: -65px;
+    bottom: -90px;
+    border: 1px solid rgb(255 255 255 / 15%);
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 22px var(--ui-stat-solid),
+        0 0 0 23px rgb(255 255 255 / 12%),
+        0 0 0 45px var(--ui-stat-solid),
+        0 0 0 46px rgb(255 255 255 / 9%);
+    pointer-events: none;
+    z-index: 0;
+}
+.ui-stat[class*="ui-stat-tone-"]:not(.ui-stat-featured) > * {
+    position: relative;
+    z-index: 1;
 }
 .ui-stat[class*="ui-stat-tone-"]:not(.ui-stat-featured) .ui-stat-value {
-    color: var(--ui-tone);
+    color: #ffffff;
 }
 /* Label dan keterangan kartu dibuat lebih tegas agar tidak samar di atas
    latar berwarna, tetap kontras di mode terang maupun gelap. */
@@ -801,6 +846,18 @@
 .ui-stat:not(.ui-stat-featured) > p:not(.ui-stat-value) {
     color: color-mix(in srgb, var(--ui-text) 74%, var(--ui-tone));
 }
+.ui-stat[class*="ui-stat-tone-"]:not(.ui-stat-featured) > div:first-child > p {
+    color: rgb(255 255 255 / 88%);
+}
+.ui-stat[class*="ui-stat-tone-"]:not(.ui-stat-featured) > p:not(.ui-stat-value) {
+    color: rgb(255 255 255 / 80%);
+}
+.ui-stat[class*="ui-stat-tone-"]:not(.ui-stat-featured) .ui-badge-live {
+    color: #ffffff;
+}
+.ui-stat[class*="ui-stat-tone-"]:not(.ui-stat-featured) .ui-badge-live::before {
+    background: #ffffff;
+}
 .ui-stat > div:first-child > :is(i, svg) {
     width: 42px;
     height: 42px;
@@ -813,8 +870,8 @@
 .ui-stat[class*="ui-stat-tone-"]:not(.ui-stat-featured)
     > div:first-child
     > :is(i, svg) {
-    background: color-mix(in srgb, var(--ui-tone) 14%, transparent);
-    color: var(--ui-tone);
+    background: rgb(255 255 255 / 16%);
+    color: #ffffff;
 }
 .dashboard-main .ui-stat-value {
     font-size: clamp(2rem, 3vw, 2.85rem);

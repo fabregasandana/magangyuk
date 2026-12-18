@@ -35,7 +35,7 @@
                 <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $jumlahPeserta }}">{{ $jumlahPeserta }}</span></p>
                 <p class="mt-2 text-xs leading-relaxed text-muted">{{ $ringkasan['aktif'] }} Aktif · {{ $ringkasan['selesai'] }} Selesai</p>
             </section>
-            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5 {{ $ringkasan['laporan_harian'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral' }}" aria-label="Laporan harian">
+            <section class="glass-card ui-stat ui-stat-tone-violet rounded-2xl p-4 sm:p-5" aria-label="Laporan harian">
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <p class="text-sm font-medium text-muted">Laporan Harian</p>
                     <i data-lucide="file-text" class="w-5 h-5 shrink-0 text-primary" aria-hidden="true"></i>
@@ -51,7 +51,7 @@
                 <p class="ui-stat-value text-3xl font-semibold tabular-nums"><span data-counter="{{ $ringkasan['perhatian'] }}">{{ $ringkasan['perhatian'] }}</span></p>
                 <p class="mt-2 text-xs leading-relaxed text-muted">Kehadiran / skor rendah</p>
             </section>
-            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5 {{ $ringkasan['rata_skor'] >= 75 ? 'ui-stat-tone-success' : ($ringkasan['rata_skor'] >= 60 ? 'ui-stat-tone-warning' : ($ringkasan['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral')) }}" aria-label="Rata-rata skor">
+            <section class="glass-card ui-stat rounded-2xl p-4 sm:p-5 {{ $ringkasan['rata_skor'] >= 75 ? 'ui-stat-tone-success' : ($ringkasan['rata_skor'] >= 60 ? 'ui-stat-tone-cyan' : ($ringkasan['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral')) }}" aria-label="Rata-rata skor">
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <p class="text-sm font-medium text-muted">Rata-rata Skor</p>
                     <i data-lucide="trending-up" class="w-5 h-5 shrink-0 text-accent" aria-hidden="true"></i>

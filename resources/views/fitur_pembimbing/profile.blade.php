@@ -66,13 +66,6 @@
         </div>
     </div>
 
-    <!-- Stats -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        @foreach ($statistik as $stat)
-            <x-stat-card :label="$stat['label']" :value="$stat['nilai']" :icon="null" :tone="$stat['tone'] ?? null" />
-        @endforeach
-    </div>
-
     <!-- Content Grid -->
     <div class="grid grid-cols-1 xl:grid-cols-5 gap-6">
 

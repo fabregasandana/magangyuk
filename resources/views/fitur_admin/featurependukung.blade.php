@@ -6,7 +6,6 @@
     @php
         $aksiOptions = array_values(array_unique(array_column($logs, 'aksi')));
         sort($aksiOptions);
-        $jumlahHalamanLog = max(1, (int) ceil($logMeta['total'] / max(1, (int) $logMeta['ditampilkan'])));
         $timeoutOptions = ['30 menit', '1 jam', '2 jam'];
         $keamanan = $pengaturan['keamanan'];
     @endphp
@@ -102,25 +101,74 @@
                     </tbody>
                 </table>
             </div>
-            <!-- Pagination (tampilan statis dari data controller) -->
-            <div class="flex items-center justify-between px-5 py-4 border-t border-subtle">
-                <p class="text-xs text-muted">Menampilkan 1–{{ $logMeta['ditampilkan'] }} dari
-                    {{ number_format($logMeta['total'], 0, ',', '.') }} log</p>
-                <div class="flex gap-1.5">
-                    <button type="button" class="w-8 h-8 rounded-lg bg-surface text-muted text-xs font-bold"
-                        aria-label="Halaman sebelumnya" disabled><i data-lucide="chevron-left" class="w-4 h-4 inline-block align-middle" aria-hidden="true"></i></button>
-                    <button type="button"
-                        class="w-8 h-8 rounded-lg bg-komdigi-blue text-white text-xs font-bold">1</button>
-                    @if ($jumlahHalamanLog > 1)
-                        <button type="button"
-                            class="w-8 h-8 rounded-lg bg-surface text-muted text-xs font-bold hover:bg-elevated">2</button>
-                        <button type="button" aria-label="Halaman berikutnya"
-                            class="w-8 h-8 rounded-lg bg-surface text-muted text-xs font-bold hover:bg-elevated"><i data-lucide="chevron-right" class="w-4 h-4 inline-block align-middle" aria-hidden="true"></i></button>
+            <!-- Pagination -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 border-t border-subtle">
+                <p class="text-xs text-muted">
+                    @if ($logMeta['total'] === 0)
+                        Menampilkan 0 dari 0 log
                     @else
-                        <button type="button" class="w-8 h-8 rounded-lg bg-surface text-muted text-xs font-bold"
-                            aria-label="Halaman berikutnya" disabled><i data-lucide="chevron-right" class="w-4 h-4 inline-block align-middle" aria-hidden="true"></i></button>
+                        Menampilkan {{ $logPagination['dari'] }}–{{ $logPagination['sampai'] }} dari
+                        {{ number_format($logMeta['total'], 0, ',', '.') }} log
                     @endif
-                </div>
+                </p>
+                <nav class="flex items-center gap-1.5" aria-label="Navigasi halaman log aktivitas">
+                    @if ($logPagination['halaman_aktif'] > 1)
+                        <a href="{{ route('admin.feature-pendukung', ['page' => $logPagination['halaman_aktif'] - 1]) }}"
+                            class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface text-muted text-xs font-bold hover:bg-elevated"
+                            aria-label="Halaman sebelumnya">
+                            <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
+                        </a>
+                    @else
+                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface text-muted/40 text-xs font-bold cursor-not-allowed"
+                            aria-label="Halaman sebelumnya" aria-disabled="true">
+                            <i data-lucide="chevron-left" class="w-4 h-4" aria-hidden="true"></i>
+                        </span>
+                    @endif
+
+                    @php
+                        $mulaiHalaman = max(1, $logPagination['halaman_aktif'] - 2);
+                        $akhirHalaman = min($logPagination['jumlah_halaman'], $logPagination['halaman_aktif'] + 2);
+                    @endphp
+
+                    @if ($mulaiHalaman > 1)
+                        <a href="{{ route('admin.feature-pendukung', ['page' => 1]) }}"
+                            class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface text-muted text-xs font-bold hover:bg-elevated">1</a>
+                        @if ($mulaiHalaman > 2)
+                            <span class="px-1 text-xs text-muted" aria-hidden="true">…</span>
+                        @endif
+                    @endif
+
+                    @for ($halaman = $mulaiHalaman; $halaman <= $akhirHalaman; $halaman++)
+                        @if ($halaman === $logPagination['halaman_aktif'])
+                            <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-komdigi-blue text-white text-xs font-bold"
+                                aria-current="page">{{ $halaman }}</span>
+                        @else
+                            <a href="{{ route('admin.feature-pendukung', ['page' => $halaman]) }}"
+                                class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface text-muted text-xs font-bold hover:bg-elevated">{{ $halaman }}</a>
+                        @endif
+                    @endfor
+
+                    @if ($akhirHalaman < $logPagination['jumlah_halaman'])
+                        @if ($akhirHalaman < $logPagination['jumlah_halaman'] - 1)
+                            <span class="px-1 text-xs text-muted" aria-hidden="true">…</span>
+                        @endif
+                        <a href="{{ route('admin.feature-pendukung', ['page' => $logPagination['jumlah_halaman']]) }}"
+                            class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface text-muted text-xs font-bold hover:bg-elevated">{{ $logPagination['jumlah_halaman'] }}</a>
+                    @endif
+
+                    @if ($logPagination['halaman_aktif'] < $logPagination['jumlah_halaman'])
+                        <a href="{{ route('admin.feature-pendukung', ['page' => $logPagination['halaman_aktif'] + 1]) }}"
+                            class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface text-muted text-xs font-bold hover:bg-elevated"
+                            aria-label="Halaman berikutnya">
+                            <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
+                        </a>
+                    @else
+                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface text-muted/40 text-xs font-bold cursor-not-allowed"
+                            aria-label="Halaman berikutnya" aria-disabled="true">
+                            <i data-lucide="chevron-right" class="w-4 h-4" aria-hidden="true"></i>
+                        </span>
+                    @endif
+                </nav>
             </div>
         </div>
     </div>

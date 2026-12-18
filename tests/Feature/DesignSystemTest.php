@@ -17,6 +17,7 @@ class DesignSystemTest extends TestCase
             ->assertSee('data-theme="light"', false)
             ->assertSee('data-theme-toggle', false)
             ->assertSee('name="_token"', false)
+            ->assertSee('Email / NIK')
             ->assertSee('name="email"', false)
             ->assertSee('name="password"', false)
             ->assertSee('name="remember"', false)

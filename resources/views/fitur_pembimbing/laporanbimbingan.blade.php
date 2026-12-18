@@ -25,14 +25,14 @@
                 </select>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
-                <button type="button" data-action="export-pdf" class="ui-button-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm">
+                <a href="{{ route('pembimbing.laporanbimbingan.export', ['format' => 'pdf']) }}" data-action="export-pdf" class="ui-button-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm">
                     <i data-lucide="file" class="w-4 h-4" aria-hidden="true"></i>
                     Export PDF
-                </button>
-                <button type="button" data-action="export-excel" class="ui-button-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm">
+                </a>
+                <a href="{{ route('pembimbing.laporanbimbingan.export', ['format' => 'excel']) }}" data-action="export-excel" class="ui-button-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm">
                     <i data-lucide="file-down" class="w-4 h-4" aria-hidden="true"></i>
                     Export Excel
-                </button>
+                </a>
             </div>
         </div>
         <p id="exportStatus" class="hidden mt-3 text-xs font-medium text-foreground"></p>
@@ -42,11 +42,9 @@
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <x-stat-card label="Total Peserta Bimbingan" :value="$ringkasan['total']" icon="users" tone="ui-stat-tone-primary" />
         <x-stat-card label="Rata-rata Skor Kinerja" :value="$ringkasan['rata_skor']" icon="circle-check"
-            :tone="$ringkasan['rata_skor'] >= 75 ? 'ui-stat-tone-success' : ($ringkasan['rata_skor'] >= 60 ? 'ui-stat-tone-warning' : ($ringkasan['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'))" />
-        <x-stat-card label="Rata-rata Kehadiran" :value="$ringkasan['rata_kehadiran'].'%'" icon="clock-3"
-            :tone="$ringkasan['rata_kehadiran'] >= 75 ? 'ui-stat-tone-success' : ($ringkasan['rata_kehadiran'] >= 60 ? 'ui-stat-tone-warning' : ($ringkasan['rata_kehadiran'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'))" />
-        <x-stat-card label="Butuh Perhatian" :value="$ringkasan['perhatian']" icon="triangle-alert"
-            tone="ui-stat-tone-warning" />
+            :tone="$ringkasan['rata_skor'] >= 75 ? 'ui-stat-tone-success' : ($ringkasan['rata_skor'] >= 60 ? 'ui-stat-tone-cyan' : ($ringkasan['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'))" />
+        <x-stat-card label="Rata-rata Kehadiran" :value="$ringkasan['rata_kehadiran'].'%'" icon="clock-3" tone="ui-stat-tone-violet" />
+        <x-stat-card label="Butuh Perhatian" :value="$ringkasan['perhatian']" icon="triangle-alert" tone="ui-stat-tone-warning" />
     </div>
 
     <!-- Rekap Kumulatif: Absensi & Kelengkapan Laporan -->

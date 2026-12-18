@@ -63,6 +63,9 @@ Route::middleware(['auth', 'role:pembimbing,penguji'])->name('pembimbing.')->gro
         ->name('detailpeserta');
     Route::get('/absensi', [PembimbingPageController::class, 'absensi'])->name('absensi');
     Route::get('/laporanbimbingan', [PembimbingPageController::class, 'laporanBimbingan'])->name('laporanbimbingan');
+    Route::get('/laporanbimbingan/export/{format}', [PembimbingPageController::class, 'exportLaporanBimbingan'])
+        ->whereIn('format', ['pdf', 'excel'])
+        ->name('laporanbimbingan.export');
     Route::get('/profile', [PembimbingPageController::class, 'profile'])->name('profile');
 
     Route::post('/profile', [PembimbingPageController::class, 'simpanProfil'])->name('profile.update');

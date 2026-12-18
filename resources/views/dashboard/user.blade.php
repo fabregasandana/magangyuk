@@ -60,7 +60,7 @@
                 </div>
             </section>
 
-            <section class="glass-card ui-stat rounded-2xl p-5 {{ strtolower($peserta['status']) === 'aktif' ? 'ui-stat-tone-success' : (strtolower($peserta['status']) === 'nonaktif' ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral') }}" aria-label="Status magang">
+            <section class="glass-card ui-stat ui-stat-tone-cyan rounded-2xl p-5" aria-label="Status magang">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-sm font-medium text-muted">Status Magang</p>
                     <i data-lucide="shield-check" class="w-5 h-5 shrink-0 text-accent" aria-hidden="true"></i>
@@ -69,7 +69,7 @@
                 <p class="mt-2 text-xs text-muted">Status kepesertaan</p>
             </section>
 
-            <section class="glass-card ui-stat col-span-2 rounded-2xl p-5 xl:col-span-1 {{ $laporan['hari_ini'] ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral' }}" aria-label="Ringkasan laporan harian">
+            <section class="glass-card ui-stat col-span-2 rounded-2xl p-5 xl:col-span-1 ui-stat-tone-violet" aria-label="Ringkasan laporan harian">
                 <p class="text-sm font-medium text-muted">Laporan Harian</p>
                 <dl class="mt-3 flex gap-6">
                     <div>

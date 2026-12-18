@@ -5,10 +5,10 @@
 @section('content')
     @php
         $rekapKartu = [
-            ['label' => 'Total Hadir', 'value' => $rekap['hadir'], 'ikon' => 'check', 'warna' => 'text-emerald-400', 'tone' => $rekap['hadir'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'],
-            ['label' => 'Total Terlambat', 'value' => $rekap['terlambat'], 'ikon' => 'clock-3', 'warna' => 'text-amber-400', 'tone' => $rekap['terlambat'] > 0 ? 'ui-stat-tone-warning' : 'ui-stat-tone-neutral'],
-            ['label' => 'Izin / Sakit / Cuti', 'value' => $rekap['izin'], 'ikon' => 'notebook-pen', 'warna' => 'text-sky-400', 'tone' => $rekap['izin'] > 0 ? 'ui-stat-tone-warning' : 'ui-stat-tone-neutral'],
-            ['label' => 'Alpha', 'value' => $rekap['alpha'], 'ikon' => 'x', 'warna' => 'text-rose-400', 'tone' => $rekap['alpha'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'],
+            ['label' => 'Total Hadir', 'value' => $rekap['hadir'], 'ikon' => 'check', 'warna' => 'text-emerald-400', 'tone' => 'ui-stat-tone-success'],
+            ['label' => 'Total Terlambat', 'value' => $rekap['terlambat'], 'ikon' => 'clock-3', 'warna' => 'text-amber-400', 'tone' => 'ui-stat-tone-warning'],
+            ['label' => 'Izin / Sakit / Cuti', 'value' => $rekap['izin'], 'ikon' => 'notebook-pen', 'warna' => 'text-sky-400', 'tone' => 'ui-stat-tone-primary'],
+            ['label' => 'Alpha', 'value' => $rekap['alpha'], 'ikon' => 'x', 'warna' => 'text-rose-400', 'tone' => 'ui-stat-tone-danger'],
             ['label' => 'Belum Absen', 'value' => $rekap['belum'], 'ikon' => 'circle-dashed', 'warna' => 'text-slate-400', 'tone' => 'ui-stat-tone-neutral'],
         ];
     @endphp

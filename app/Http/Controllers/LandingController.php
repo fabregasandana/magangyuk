@@ -6,6 +6,7 @@ use App\Models\CmsKonten;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Landing page publik.
@@ -76,7 +77,7 @@ class LandingController extends Controller
             $tanggal = $k->published_at;
 
             return [
-                'img' => $k->gambar_path ?: ($payload['img'] ?? $this->gambarPlaceholder()),
+                'img' => $this->urlGambar($k->gambar_path, $payload['img'] ?? $this->gambarPlaceholder()),
                 'badge' => $tanggal?->translatedFormat('j M') ?: strtoupper((string) ($payload['badge'] ?? '—')),
                 'kategori' => $k->kategori ?: ($payload['kategori'] ?? 'Umum'),
                 'kategoriClass' => $this->kategoriClass($k->kategori),
@@ -105,7 +106,7 @@ class LandingController extends Controller
         ];
 
         return $baris->values()->map(fn (CmsKonten $d, int $i) => [
-            'img' => $d->gambar_path ?: ($d->payloadData['img'] ?? 'images/alip5.jpeg'),
+            'img' => $this->urlGambar($d->gambar_path, $d->payloadData['img'] ?? 'images/alip5.jpeg'),
             'judul' => $d->judul,
             'ringClass' => $ringClasses[$i % count($ringClasses)],
         ])->all();
@@ -262,6 +263,25 @@ class LandingController extends Controller
         };
     }
 
+    private function urlGambar(?string $path, ?string $fallback = null): string
+    {
+        $path = trim((string) ($path ?: $fallback));
+
+        if ($path === '') {
+            return $this->gambarPlaceholder();
+        }
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, 'data:')) {
+            return $path;
+        }
+
+        if (str_starts_with($path, '/') || str_starts_with($path, 'images/') || str_starts_with($path, 'storage/')) {
+            return asset(ltrim($path, '/'));
+        }
+
+        return Storage::disk('public')->url($path);
+    }
+
     private function gambarPlaceholder(): string
     {
         return 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&h=400&fit=crop';
@@ -283,10 +303,10 @@ class LandingController extends Controller
     private function dokumentasiFallback(): array
     {
         return [
-            ['img' => 'images/alip5.jpeg', 'judul' => 'Dokumentasi 1', 'ringClass' => 'hover:ring-komdigi-blue/30'],
-            ['img' => 'images/alip2.jpg', 'judul' => 'Dokumentasi 2', 'ringClass' => 'hover:ring-purple-400/30'],
-            ['img' => 'images/alip3.jpg', 'judul' => 'Dokumentasi 3', 'ringClass' => 'hover:ring-pink-400/30'],
-            ['img' => 'images/alip4.jpeg', 'judul' => 'Dokumentasi 4', 'ringClass' => 'hover:ring-komdigi-gold/40'],
+            ['img' => asset('images/alip5.jpeg'), 'judul' => 'Dokumentasi 1', 'ringClass' => 'hover:ring-komdigi-blue/30'],
+            ['img' => asset('images/alip2.jpg'), 'judul' => 'Dokumentasi 2', 'ringClass' => 'hover:ring-purple-400/30'],
+            ['img' => asset('images/alip3.jpg'), 'judul' => 'Dokumentasi 3', 'ringClass' => 'hover:ring-pink-400/30'],
+            ['img' => asset('images/alip4.jpeg'), 'judul' => 'Dokumentasi 4', 'ringClass' => 'hover:ring-komdigi-gold/40'],
         ];
     }
 }

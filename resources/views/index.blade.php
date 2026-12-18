@@ -524,13 +524,13 @@
                             @forelse ($dokumentasis as $dokumentasi)
                                 <a
                                     class="landing-gallery-panel{{ $loop->first ? ' is-active' : '' }}"
-                                    href="{{ asset($dokumentasi['img']) }}"
+                                    href="{{ $dokumentasi['img'] }}"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     data-gallery-panel
                                     aria-label="Lihat {{ $dokumentasi['judul'] }} dalam ukuran penuh (tab baru)"
                                 >
-                                    <img src="{{ asset($dokumentasi['img']) }}" alt="{{ $dokumentasi['judul'] }}" loading="lazy" decoding="async" width="600" height="800" draggable="false">
+                                    <img src="{{ $dokumentasi['img'] }}" alt="{{ $dokumentasi['judul'] }}" loading="lazy" decoding="async" width="600" height="800" draggable="false">
                                     <span class="landing-gallery-panel-shade" aria-hidden="true"></span>
                                     <span class="landing-gallery-panel-number" aria-hidden="true">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
                                     <span class="landing-gallery-panel-label">

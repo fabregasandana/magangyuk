@@ -81,6 +81,41 @@ class AdminPerformanceTest extends TestCase
         $this->assertSame($unlinked->name, $data['logs'][0]['user']);
     }
 
+    public function test_activity_log_pagination_shows_real_pages_newest_first(): void
+    {
+        $admin = $this->user('Admin Log', User::ROLE_ADMIN);
+        $this->actingAs($admin);
+
+        for ($i = 1; $i <= 30; $i++) {
+            ActivityLog::create([
+                'user_id' => $admin->id,
+                'role' => 'admin',
+                'aksi' => 'login',
+                'deskripsi' => 'Log '.$i,
+            ]);
+        }
+
+        $this->get(route('admin.feature-pendukung'))
+            ->assertOk()
+            ->assertSee('Menampilkan 1–25 dari', false)
+            ->assertSee('Log 30</td>', false)
+            ->assertDontSee('Log 1</td>', false)
+            ->assertSee(route('admin.feature-pendukung', ['page' => 2]), false);
+
+        $this->get(route('admin.feature-pendukung', ['page' => 2]))
+            ->assertOk()
+            ->assertSee('Menampilkan 26–30 dari', false)
+            ->assertSee('Log 5</td>', false)
+            ->assertDontSee('Log 30</td>', false)
+            ->assertSee('aria-current="page">2', false)
+            ->assertSee(route('admin.feature-pendukung', ['page' => 1]), false);
+
+        // Halaman di luar jangkauan dikembalikan ke halaman terakhir.
+        $this->get(route('admin.feature-pendukung', ['page' => 99]))
+            ->assertOk()
+            ->assertSee('Menampilkan 26–30 dari', false);
+    }
+
     #[DataProvider('ratingScales')]
     public function test_rating_list_batches_internship_codes_and_preserves_latest_thirty(int $size): void
     {

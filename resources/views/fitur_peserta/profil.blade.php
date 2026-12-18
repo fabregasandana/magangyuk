@@ -80,7 +80,7 @@
         <div class="glass-card rounded-2xl p-6">
             <div class="flex items-center justify-between mb-5">
                 <h3 class="font-bold text-foreground">Data Pribadi</h3>
-                <button type="button" class="text-sm font-semibold text-komdigi-cerulean hover:text-foreground transition">Edit</button>
+                <span class="text-xs text-muted">Perubahan data pribadi dikelola admin</span>
             </div>
             <div class="grid sm:grid-cols-2 gap-x-8 gap-y-5">
                 <div>

@@ -75,20 +75,24 @@
     <!-- STATS ROW -->
     @php
         $toneStatistik = function (array $stat): string {
-            $angka = (int) preg_replace('/[^0-9]/', '', (string) $stat['nilai']);
+            if (str_contains($stat['label'], 'Skor Kinerja')) {
+                $angka = (int) preg_replace('/[^0-9]/', '', (string) $stat['nilai']);
 
-            if (str_contains($stat['label'], 'Skor Kinerja') || str_contains($stat['label'], 'Kehadiran')) {
                 return $stat['nilai'] === '—' || $angka <= 0
                     ? 'ui-stat-tone-neutral'
                     : ($angka >= 75 ? 'ui-stat-tone-success' : ($angka >= 60 ? 'ui-stat-tone-warning' : 'ui-stat-tone-danger'));
             }
 
+            if (str_contains($stat['label'], 'Kehadiran')) {
+                return 'ui-stat-tone-violet';
+            }
+
             if (str_contains($stat['label'], 'Laporan Harian')) {
-                return $angka > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral';
+                return 'ui-stat-tone-primary';
             }
 
             if (str_contains($stat['label'], 'Penilaian')) {
-                return $stat['nilai'] !== '—' ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral';
+                return 'ui-stat-tone-cyan';
             }
 
             return 'ui-stat-tone-neutral';

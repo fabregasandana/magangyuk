@@ -23,10 +23,8 @@
     <!-- Stats -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <x-stat-card label="Total Pembimbing" :value="$pembimbingStats['total']" icon="users-round" tone="ui-stat-tone-primary" />
-        <x-stat-card label="Aktif" :value="$pembimbingStats['aktif']" icon="user-check"
-            :tone="$pembimbingStats['aktif'] > 0 ? 'ui-stat-tone-success' : 'ui-stat-tone-neutral'" />
-        <x-stat-card label="Peserta Dibimbing" :value="$pembimbingStats['peserta_dibimbing']" icon="user-round-check"
-            :tone="$pembimbingStats['peserta_dibimbing'] > 0 ? 'ui-stat-tone-primary' : 'ui-stat-tone-neutral'" />
+        <x-stat-card label="Aktif" :value="$pembimbingStats['aktif']" icon="user-check" tone="ui-stat-tone-cyan" />
+        <x-stat-card label="Peserta Dibimbing" :value="$pembimbingStats['peserta_dibimbing']" icon="user-round-check" tone="ui-stat-tone-violet" />
         <x-stat-card label="Rata-rata Skor" :value="$pembimbingStats['rata_skor']" icon="trending-up"
             :tone="$pembimbingStats['rata_skor'] >= 75 ? 'ui-stat-tone-success' : ($pembimbingStats['rata_skor'] >= 60 ? 'ui-stat-tone-warning' : ($pembimbingStats['rata_skor'] > 0 ? 'ui-stat-tone-danger' : 'ui-stat-tone-neutral'))" />
     </div>
